@@ -218,3 +218,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Secrets
+.env
+secrets/
+service-account*.json
+
+# Data (too large for Git; lives on your laptop and the server)
+data/
+*.parquet
+*.csv
