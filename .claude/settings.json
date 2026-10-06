@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "mcp__claude-in-chrome",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)"
+    ]
+  }
+}
