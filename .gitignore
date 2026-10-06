@@ -228,3 +228,4 @@ service-account*.json
 data/
 *.parquet
 *.csv
+.DS_Store
