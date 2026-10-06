@@ -68,9 +68,13 @@ def run_query(
     approved: bool = False,
     max_bytes_billed: int = DEFAULT_MAX_BYTES_BILLED,
     params: list[Any] | None = None,
+    destination: str | None = None,
     client: bigquery.Client | None = None,
 ) -> bigquery.table.RowIterator:
     """Dry-run a query, check it against the cap, then run it only if approved.
+
+    If `destination` ("project.dataset.table") is given, results are saved to
+    that table. It must not exist yet, so paid results are never overwritten.
 
     Raises CostLimitError if the estimate is over `max_bytes_billed`, and
     NotApprovedError if `approved` is False. In both cases nothing is billed.
@@ -91,4 +95,7 @@ def run_query(
         maximum_bytes_billed=max_bytes_billed,
         query_parameters=params or [],
     )
+    if destination:
+        config.destination = destination
+        config.write_disposition = bigquery.WriteDisposition.WRITE_EMPTY
     return client.query(sql, job_config=config).result()

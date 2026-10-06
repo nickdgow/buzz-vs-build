@@ -59,3 +59,16 @@ def test_approved_query_sends_byte_cap_to_bigquery():
     assert dry.dry_run is True
     assert not real.dry_run
     assert real.maximum_bytes_billed == 10 * GIB
+
+
+def test_destination_writes_to_table_and_never_overwrites():
+    client = FakeClient(bytes_processed=GIB)
+    run_query(
+        "SELECT 1",
+        approved=True,
+        destination="hn-github-chatter-tracker.gh_index.repo_month_raw",
+        client=client,
+    )
+    real = client.configs[-1]
+    assert real.destination.table_id == "repo_month_raw"
+    assert real.write_disposition == "WRITE_EMPTY"
