@@ -1,8 +1,9 @@
 """Build the GitHub repo-by-month index in BigQuery (one-time, Week 1).
 
-Two steps, run in order. Each one dry-runs by default (free):
-    python -m pipeline.build_gh_index index [--approve]  # ~$4.29 as of Oct 2026
-    python -m pipeline.build_gh_index trim  [--approve]  # ~$0.22 as of Oct 2026
+Three steps, run in order. Each one dry-runs by default (free):
+    python -m pipeline.build_gh_index index  [--approve]  # ~$4.29 as of Oct 2026
+    python -m pipeline.build_gh_index trim   [--approve]  # ~$0.22 as of Oct 2026
+    python -m pipeline.build_gh_index totals [--approve]  # ~$0.01 as of Oct 2026
 """
 
 from __future__ import annotations
@@ -37,10 +38,23 @@ WHERE TRUE
 QUALIFY MAX(contributors) OVER (PARTITION BY repo_id) >= 2
 """
 
+# Monthly totals over the same trimmed repos, so shares use one filter.
+# No contributor total: summing per-repo distinct counts would double-count.
+TOTALS_SQL = f"""
+SELECT
+  month,
+  SUM(pushes) AS pushes,
+  SUM(prs)    AS prs,
+  COUNT(*)    AS active_repos
+FROM `{DATASET}.repo_month`
+GROUP BY month
+"""
+
 # step name -> (sql, destination table, one-time cap just above the estimate)
 STEPS = {
     "index": (INDEX_SQL, f"{DATASET}.repo_month_raw", 750 * GIB),
     "trim": (TRIM_SQL, f"{DATASET}.repo_month", 40 * GIB),
+    "totals": (TOTALS_SQL, f"{DATASET}.totals", 3 * GIB),
 }
 
 
