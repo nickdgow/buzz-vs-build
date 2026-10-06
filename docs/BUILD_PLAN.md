@@ -1,0 +1,184 @@
+# HN × GitHub Chatter Tracker — Lean Build Plan v2
+
+Oct 5, 2026 · @Nicholas Gow
+
+## What changed and why
+
+v2 gets you a working local demo by October 25, a public link by November 1, and a launch kit by November 8. That's about 56 hours at roughly 12 hours a week.
+
+The 3-week version I suggested earlier doesn't hold up, for two reasons:
+
+1. **The hours didn't add up.** Three weeks at 8–10 hours is 24–30 hours. The scope I kept (Phases 0–4 trimmed, plus hosting and a launch kit) is closer to 55–60 hours, even with an AI coding assistant.
+2. **The free hosting was a false economy.** Streamlit Community Cloud allows roughly 690 MB–2.7 GB of memory and puts idle apps to sleep ([Streamlit docs](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app)). GitHub also rejects files over 100 MB, so a 1–2 GB index doesn't fit cleanly. A visitor clicking a link and seeing a "wake this app up" screen is a bad first impression.
+
+| Area | Original plan | v2 | Why |
+| --- | --- | --- | --- |
+| Timeline | MVP end of week 5, polish by week 7, ~96 hours | Local demo end of week 3, public end of week 4, launch kit week 5, ~56 hours | A screen-shared local demo plus the build story is enough before public launch |
+| Weekly hours | 16 | ~12, flexes down in busy weeks | Other commitments come first |
+| AI feature | None; avoids paid AI APIs | AI search assist added in week 4 | Makes the AI-native claim concrete, for pennies a month |
+| Lead/lag metric | In the MVP | After launch | The weakest statistics in the app; a shaky headline in front of visitors is a liability |
+| Hosting | $5–10/month VPS with Docker and Caddy | Same; my free-hosting suggestion is reversed | About $7/month buys an always-on, fast link |
+| Monthly auto-refresh | Week 5 | After launch | Data through August 2026 is current enough for a demo |
+| Shareable URLs, methodology page | MVP | Short About panel in MVP; URL state after launch | Saves 3–4 hours |
+| Search logging (no personal data) | Week 7 polish | Week 4, at launch | Starts collecting "what real users searched" from day one |
+
+## Hour budget and milestones
+
+Five weeks, about 56 hours. Week 3's local demo is the milestone that matters most.
+
+| Week | Dates | Hours | Milestone |
+| --- | --- | --- | --- |
+| 1 | Oct 5–11 | 12 | GitHub index on your laptop; HN backfill running |
+| 2 | Oct 12–18 | 12 | `search()` returns all chart data; tests pass |
+| 3 | Oct 19–25 | 12 | Local Streamlit demo; 3 user tests done |
+| 4 | Oct 26–Nov 1 | 12 | AI search assist; public URL live |
+| 5 | Nov 2–8 | 8 | README, 2-minute video, case study post |
+
+**Priority rule:** other commitments come first, then the project. In a busy week, the project drops to 4 hours or less and the dates slide.
+
+**If a week runs long, cut in this order:**
+
+1. Move the case study post to after launch (keep the README and video).
+2. Slide the AI search assist to week 5 and launch without it.
+3. Ship with fewer "Try" chips (three taxonomies instead of five).
+
+**Never cut:** the cost guardrails, the search tests, the three-person user test, and the public link. These are what make the project credible.
+
+## Week 1 (Oct 5–11): guardrails and the GitHub index
+
+Make overspending impossible, then build the index once. Start the HN backfill early so it runs in the background.
+
+**Guardrails (~3 hours, original Phase 0, unchanged)**
+
+- [ ] Revoke the exposed Kaggle key; move secrets to a `.env` file listed in `.gitignore`
+- [ ] Create the repo with `pipeline/`, `core/`, `app/`, and `archive/` (original notebook)
+- [ ] Add `maximum_bytes_billed` to every query, a daily project quota, and budget alerts at $5 and $20
+- [ ] Update the dry-run helper's price to $6.25 per TiB; confirm a deliberately oversized query gets refused
+
+**GitHub index (~8 hours, original Phase 1 with fixes)**
+
+- [ ] Dry-run the index query with bot accounts filtered out (see Technical fixes); record the byte estimate
+- [ ] Run it into a table in your own dataset
+- [ ] Trim inside BigQuery before export: keep repos with 2+ human contributors in any month
+- [ ] Export as sharded Parquet to Cloud Storage, download, merge locally, then delete the cloud copies
+- [ ] Build `gh_totals.parquet` (monthly totals across all repos)
+
+**HN backfill kickoff (~1 hour)**
+
+- [ ] Point `fetch_month` at 2006 through last month and let it run unattended, writing one file per month
+
+**Done when:** both GitHub Parquet files are on your laptop, the five original taxonomies trend broadly like the notebook, and the HN backfill is running.
+
+## Week 2 (Oct 12–18): finish HN data and build the search engine
+
+One function, `search(terms, start, end)`, returns every number the charts need. Lead/lag waits until after launch.
+
+**HN data (~2 hours)**
+
+- [ ] Combine monthly files into `hn_stories.parquet` and `hn_totals.parquet`
+- [ ] Run the gap check (flag any month down more than 40% from its neighbors) and re-fetch flagged months
+- [ ] Retire the Kaggle CSV
+
+**Search engine (~10 hours, original Phase 3 minus lead/lag)**
+
+- [ ] Parse input: commas for OR, a leading minus to exclude, spaces/hyphens/underscores treated as equal
+- [ ] Escape user text and use word boundaries; pass terms to DuckDB as parameters, never pasted into SQL
+- [ ] Return volume, share, 3-month rolling average, growth over the window, and the signal-to-code ratio
+- [ ] Return the top 20 HN titles and top 20 repos behind each result (the "what matched" data)
+- [ ] Write the four pytest cases from the original plan; add a fifth: an excluded term really removes matches
+
+**Done when:** `search()` returns chart data for all five taxonomies in under 2 seconds from a notebook, and all tests pass.
+
+## Week 3 (Oct 19–25): local Streamlit demo
+
+By Sunday you can screen-share a working app.
+
+**App (~10 hours, original Phase 4 trimmed)**
+
+- [ ] Search bar, month-range slider, and "Try" chips for your curated taxonomies
+- [ ] Headline tiles: HN growth, GitHub growth, today's signal-to-code reading
+- [ ] Buzz vs. code chart: both series indexed to 100 at the window start, on one axis (Plotly)
+- [ ] Signal-to-code over time, plus small raw-volume bars
+- [ ] "What matched" panel with linked HN titles and repos
+- [ ] Short About panel: data sources, what a match means, known blind spots
+- [ ] Cache search results; query Parquet through DuckDB from disk instead of loading it all into memory
+
+**User test (~2 hours)**
+
+- [ ] Three people who've never seen it type a topic and explain the result back to you; note where each got stuck and fix the top issue
+
+**Done when:** the three testers explain results without help, and you can demo a search in under 60 seconds.
+
+## Week 4 (Oct 26–Nov 1): AI search assist and public launch
+
+Add one AI feature that clearly earns its place, then put the app online.
+
+**AI search assist (~5 hours)**
+
+- [ ] A fuzzy topic ("small robots that see") goes to Claude Haiku, which returns include and exclude terms as JSON
+- [ ] Show the suggested terms as editable chips before the search runs, so the user stays in control
+- [ ] Cache each expansion, rate-limit per visitor, and set a monthly spend cap in the Anthropic Console
+- [ ] If the API fails, fall back silently to plain search
+
+**Deploy (~6 hours, original Phase 5 minus automation)**
+
+- [ ] Rent a ~2 vCPU / 4 GB server (about $5–10 a month); check current prices at signup
+- [ ] Package with Docker; put Caddy in front for automatic HTTPS
+- [ ] Copy the Parquet files up manually; store the API key as a server environment variable
+- [ ] Buy a custom domain (about $10–15 a year); it reads better than a hosting subdomain
+
+**Search logging (~1 hour)**
+
+- [ ] Log search text and timestamp only, with no IP addresses or personal data
+
+**Done when:** the public URL loads in under 3 seconds on a phone, and the AI assist turns a vague topic into a sensible term list.
+
+## Week 5 (Nov 2–8): launch kit
+
+Package the story so a visitor gets the point in two minutes without clicking anything.
+
+- [ ] **README (~2 hours):** architecture diagram, a 30-second search GIF, one-line setup
+- [ ] **2-minute demo video (~2 hours):** problem, one live search, the AI assist, one trade-off you made
+- [ ] **Case study post (~3 hours):** v1 at Stern, the $165-per-query wall, the redesign to about $0 per search, the user-test findings, when you chose AI and when you didn't, and what's next
+- [ ] **Distribution (~1 hour):** share the link and post the case study once
+
+**Done when:** you can walk someone from problem to live demo to trade-offs in 5 minutes.
+
+## Technical fixes folded in
+
+Five issues in the original plan that would cost time or credibility if found late.
+
+1. **Bots inflate GitHub activity.** Accounts like `dependabot[bot]` open huge numbers of PRs and count as contributors. Filter them in the index query (below).
+2. **Trim before you export, not after.** The untrimmed repo-by-month table could be tens of GB to download. Run the contributor filter as a second query in BigQuery and export only what survives.
+3. **Exports over 1 GB must be sharded.** BigQuery won't write one file that large, so use a wildcard path (for example `gh_repo_month-*.parquet`) and merge the pieces locally.
+4. **Contributor counts don't add up across months.** The same person appears in many months, so summing monthly distinct contributors overcounts. Push and PR counts add correctly; compute any multi-month contributor totals directly in BigQuery.
+5. **Don't load the Parquet files into memory.** The original says to load them once at startup. Instead, open DuckDB views over the files and let it read from disk, so a 1–2 GB index runs comfortably on a 4 GB server.
+
+Updated index query (bot filter added):
+
+```sql
+SELECT
+  repo.id                               AS repo_id,
+  ANY_VALUE(repo.name)                  AS repo_name,
+  DATE_TRUNC(DATE(created_at), MONTH)   AS month,
+  COUNTIF(type = 'PushEvent')           AS pushes,
+  COUNTIF(type = 'PullRequestEvent')    AS prs,
+  COUNT(DISTINCT actor.login)           AS contributors
+FROM `githubarchive.month.*`
+WHERE _TABLE_SUFFIX BETWEEN '201301' AND '202608'
+  AND type IN ('PushEvent', 'PullRequestEvent')
+  AND NOT ENDS_WITH(actor.login, '[bot]')
+GROUP BY repo_id, month
+```
+
+The AI assist's output passes through the same escaping and parameterized queries as typed input, so a strange model response can't break a search.
+
+## Post-launch backlog
+
+Pick these up only after launch and only in quieter weeks, in this order.
+
+1. **Lead/lag metric (~4 hours):** correlation at ±12-month offsets, shown only above a minimum volume and labeled as correlation, not cause.
+2. **Monthly auto-refresh (~5 hours):** the GitHub Actions job from the original Phase 5, with a byte cap, sanity checks, and email on failure.
+3. **Repo metadata upgrade (~12 hours):** the original Phase 6: descriptions, topic tags, language filter, related-term suggestions, and the 50-match precision check.
+4. **Shareable URLs (~2 hours):** search terms and dates in the page URL.
+5. **Insight write-ups (~2 hours each):** for example, revisit your 2024 Edge AI and Robotics calls with 2026 data.
