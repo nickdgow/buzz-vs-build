@@ -18,7 +18,7 @@ The 3-week version I suggested earlier doesn't hold up, for two reasons:
 | AI feature | None; avoids paid AI APIs | AI search assist added in week 4 | Makes the AI-native claim concrete, for pennies a month |
 | Lead/lag metric | In the MVP | After launch | The weakest statistics in the app; a shaky headline in front of visitors is a liability |
 | Hosting | $5–10/month VPS with Docker and Caddy | Same; my free-hosting suggestion is reversed | About $7/month buys an always-on, fast link |
-| Monthly auto-refresh | Week 5 | After launch | Data through August 2026 is current enough for a demo |
+| Monthly auto-refresh | Week 5 | After launch | Data through May 2026 is current enough for a demo (GitHub data after that is unreliable; see `docs/DATA_NOTES.md`) |
 | Shareable URLs, methodology page | MVP | Short About panel in MVP; URL state after launch | Saves 3–4 hours |
 | Search logging (no personal data) | Week 7 polish | Week 4, at launch | Starts collecting "what real users searched" from day one |
 
@@ -84,6 +84,7 @@ One function, `search(terms, start, end)`, returns every number the charts need.
 - [ ] Parse input: commas for OR, a leading minus to exclude, spaces/hyphens/underscores treated as equal
 - [ ] Escape user text and use word boundaries; pass terms to DuckDB as parameters, never pasted into SQL
 - [ ] Return volume, share, 3-month rolling average, growth over the window, and the signal-to-code ratio
+- [ ] GitHub metrics use pushes only and end at May 2026 (decided Oct 6; see `docs/DATA_NOTES.md`)
 - [ ] Return the top 20 HN titles and top 20 repos behind each result (the "what matched" data)
 - [ ] Write the four pytest cases from the original plan; add a fifth: an excluded term really removes matches
 
