@@ -81,10 +81,10 @@ Docker and Caddy for hosting.
   through May 2026), HN backfill (240 monthly CSVs in `data/hn_months/`),
   taxonomy check. Open: BigQuery daily quota, blocked on the free tier.
 - **Week 2 (started early, Oct 7).** Done: HN data combined; search design
-  spec (`docs/specs/2026-10-07-search-design.md`); build step 1, search-box
-  parser (`core/query.py`); build step 2, matching (`core/search.py`,
-  `data/gh_repo_names.parquet`). Next: build step 3, monthly metrics and
-  headline tiles. Known: searches take 9–11s on 2 threads (target 2s); the
-  GitHub join on repo names is ~7.6s of it. Step 4 adds integer name IDs
-  and pre-cleaned HN titles.
+  spec (`docs/specs/2026-10-07-search-design.md`); build steps 1–3: parser
+  (`core/query.py`), matching (`core/search.py`, `data/gh_repo_names.parquet`),
+  and `search()` with monthly metrics and tiles (`core/metrics.py`). Next:
+  build step 4, what-matched lists, concentration, speed levers, and the
+  per-query freshness check (may take two sessions). Known: searches take
+  9–11 s on 2 threads (target 2 s).
 - Update this section at the end of each week.
