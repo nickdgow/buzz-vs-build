@@ -8,7 +8,7 @@ from datetime import date, datetime
 import pytest
 
 from core.query import parse_query
-from core.search import hn_monthly_matches, open_data
+from core.search import gh_monthly_matches, hn_monthly_matches, open_data
 from pipeline.build_gh_names import build_names
 
 DEC, JAN, FEB, MAR = date(2019, 12, 1), date(2020, 1, 1), date(2020, 2, 1), date(2020, 3, 1)
@@ -78,3 +78,57 @@ def test_hn_hostile_text_is_just_text(make_data):
     hostile = parse_query("robert'); drop table hn_stories;")
     assert hn_monthly_matches(con, hostile, JAN, JAN) == {}
     assert hn_monthly_matches(con, parse_query("ros"), JAN, JAN) == {JAN: 1}
+
+
+def test_gh_sums_pushes_of_matching_repos_per_month(make_data):
+    con = make_data(repo_months=[
+        (1, "ros-planning/navigation2", JAN, 10),   # owner matches
+        (1, "ros-planning/navigation2", FEB, 20),
+        (2, "acme/ROS_Tutorials", JAN, 5),         # mixed case
+        (3, "acme/across", JAN, 100),              # not a whole word
+    ])
+    assert gh_monthly_matches(con, parse_query("ros"), JAN, FEB) == {JAN: 15, FEB: 20}
+
+
+def test_gh_renamed_repo_counts_only_in_months_its_name_matched(make_data):
+    con = make_data(repo_months=[(4, "acme/ros-demo", JAN, 7), (4, "acme/website", FEB, 50)])
+    assert gh_monthly_matches(con, parse_query("ros"), JAN, FEB) == {JAN: 7}
+
+
+def test_gh_excluded_term_removes_matches(make_data):
+    con = make_data(repo_months=[(5, "acme/ros-minecraft-mod", JAN, 3),
+                                 (2, "acme/ros_tutorials", JAN, 5)])
+    assert gh_monthly_matches(con, parse_query("ros"), JAN, JAN) == {JAN: 8}
+    assert gh_monthly_matches(con, parse_query("ros, -minecraft"), JAN, JAN) == {JAN: 5}
+
+
+def test_gh_ignores_months_outside_the_range(make_data):
+    con = make_data(repo_months=[(6, "acme/ros", DEC, 1000), (6, "acme/ros", JAN, 1),
+                                 (6, "acme/ros", MAR, 9)])
+    assert gh_monthly_matches(con, parse_query("ros"), JAN, FEB) == {JAN: 1}
+
+
+def all_rows_reference(con, query, start, end) -> dict:
+    """The slow, obvious way: match every row against its own name that month."""
+    sql = ("SELECT month, sum(pushes) FROM gh_repo_month WHERE month BETWEEN ? AND ? "
+           "AND regexp_matches(lower(repo_name), ?)")
+    params = [start, end, query.include_pattern]
+    if query.exclude_pattern is not None:
+        sql += " AND NOT regexp_matches(lower(repo_name), ?)"
+        params.append(query.exclude_pattern)
+    return dict(con.execute(sql + " GROUP BY month", params).fetchall())
+
+
+def test_gh_name_file_search_equals_all_rows_search(make_data):
+    # Sync guard: the fast path must give exactly the slow path's answer.
+    con = make_data(repo_months=[
+        (1, "ros-planning/navigation2", JAN, 10), (1, "ros-planning/navigation2", FEB, 20),
+        (1, "ros-planning/navigation2", MAR, 30),
+        (2, "acme/ROS_Tutorials", JAN, 5), (3, "acme/across", JAN, 100),
+        (4, "acme/ros-demo", JAN, 7), (4, "acme/website", FEB, 50), (4, "acme/ros-demo", MAR, 2),
+        (5, "acme/ros-minecraft-mod", FEB, 3), (6, "acme/ros", DEC, 1000),
+    ])
+    for text in ["ros", "ros, -minecraft", "website", "navigation2, tutorials", "nothing here"]:
+        q = parse_query(text)
+        assert gh_monthly_matches(con, q, JAN, MAR) == all_rows_reference(con, q, JAN, MAR), text
+    assert all_rows_reference(con, parse_query("ros"), JAN, MAR)   # not trivially empty

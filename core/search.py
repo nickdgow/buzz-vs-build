@@ -20,6 +20,7 @@ VIEWS = ("hn_stories", "gh_repo_month", "gh_repo_names")
 # Titles: lowercase, and collapse whitespace runs (including non-breaking
 # spaces, which RE2's \s misses) so multi-word terms still match.
 HN_TEXT = r"lower(regexp_replace(title, '[\s\p{Z}]+', ' ', 'g'))"
+GH_TEXT = "lower(repo_name)"
 
 
 def open_data(data_dir: Path = DATA_DIR) -> duckdb.DuckDBPyConnection:
@@ -64,3 +65,22 @@ def hn_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
         GROUP BY month
     """, {**params, "start": start, "end": end}).fetchall()
     return dict(rows)
+
+
+def gh_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
+                       start: date, end: date) -> dict[date, int]:
+    """Matched GitHub pushes per month, start to end inclusive; months with none are absent.
+
+    Names are matched once in gh_repo_names (one row per repo and name), then
+    pushes are summed for the months when the repo had that name. A semi join
+    adds each repo-month at most once.
+    """
+    condition, params = match_condition(GH_TEXT, query)
+    rows = con.execute(f"""
+        WITH matched AS (SELECT repo_id, repo_name FROM gh_repo_names WHERE {condition})
+        SELECT g.month, sum(g.pushes) FROM gh_repo_month g
+        SEMI JOIN matched m ON g.repo_id = m.repo_id AND g.repo_name = m.repo_name
+        WHERE g.month BETWEEN $start AND $end
+        GROUP BY g.month
+    """, {**params, "start": start, "end": end}).fetchall()
+    return {month: int(pushes) for month, pushes in rows}
