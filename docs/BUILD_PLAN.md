@@ -77,9 +77,9 @@ One function, `search(terms, start, end)`, returns every number the charts need.
 
 **HN data (~2 hours)**
 
-- [ ] Combine monthly files into `hn_stories.parquet` and `hn_totals.parquet`
-- [ ] Run the gap check (flag any month down more than 40% from its neighbors) and re-fetch flagged months
-- [ ] Retire the Kaggle CSV
+- [x] Combine monthly files into `hn_stories.parquet` and `hn_totals.parquet` (Oct 7: 4,788,280 stories)
+- [x] Run the gap check (flag any month down more than 40% from its neighbors) and re-fetch flagged months (only pre-launch 2006–07 months flagged; nothing to re-fetch)
+- [x] Retire the Kaggle CSV (never copied into this project; the Algolia backfill replaces it)
 
 **Search engine (~10 hours, original Phase 3 minus lead/lag)**
 

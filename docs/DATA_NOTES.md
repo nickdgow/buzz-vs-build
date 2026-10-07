@@ -40,6 +40,28 @@ contributors in a month (350–450K) show only normal seasonal variation.
 from pushes only, and extend the window once GH Archive's PR coverage is
 understood.
 
+## Hacker News (Algolia API), combined Oct 7, 2026
+
+`pipeline/hn_combine.py` turned 240 monthly CSVs (Oct 2006 – Sep 2026) into
+`hn_stories.parquet` (4,788,280 stories, every ID unique) and
+`hn_totals.parquet` (238 months).
+
+- **Pre-launch months.** HN launched publicly in February 2007. Oct 2006 has
+  45 test stories, Dec 2006 has 1, and Nov 2006 and Jan 2007 have none, so
+  they are absent from `hn_totals` rather than stored as 0. `search()` should
+  fill missing months with 0.
+- **Gap check.** Only Dec 2006 and Feb 2007 are flagged (more than 40% below
+  their neighbors' average), both because of the pre-launch months above.
+  From launch on, no month is flagged; nothing was re-fetched.
+- **Backfill log counts run slightly high.** The log counted lines, and a few
+  titles contain line breaks. The Parquet row counts are the real numbers.
+- **CSV format is stated, not guessed.** DuckDB's auto-detection decided from
+  the first file that there was no escape character and then failed on
+  doubled quotes in Sep 2014. `hn_combine` sets `quote` and `escape`
+  explicitly.
+- 9 stories have empty titles. They can never match a search, so they're
+  left in.
+
 ## Taxonomy check against the Stern notebook, Oct 7, 2026
 
 The Week 1 "done when" check: run the notebook's five GitHub regex lists
