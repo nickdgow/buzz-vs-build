@@ -36,7 +36,8 @@ def make_data(tmp_path, write_parquet):
         write_parquet(tmp_path / "hn_totals.parquet", HN_TOTALS_SCHEMA, list(hn_totals))
         write_parquet(tmp_path / "gh_totals.parquet", GH_TOTALS_SCHEMA,
                       [(m, pushes, 0, 0) for m, pushes in gh_totals])
-        build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet")
+        build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
+                    tmp_path / "gh_name_month.parquet")
         return open_data(tmp_path)
 
     return _make

@@ -71,8 +71,9 @@ def merge() -> None:
         )
         rows = duckdb.sql(f"SELECT COUNT(*) FROM '{out}'").fetchone()[0]
         print(f"{out}: {rows:,} rows, {out.stat().st_size / 2**20:,.0f} MiB")
-    build_names(DATA_DIR / "gh_repo_month.parquet", DATA_DIR / "gh_repo_names.parquet")
-    print("Rebuilt data/gh_repo_names.parquet")
+    build_names(DATA_DIR / "gh_repo_month.parquet", DATA_DIR / "gh_repo_names.parquet",
+                DATA_DIR / "gh_name_month.parquet")
+    print("Rebuilt the GitHub search files")
 
 
 def cleanup() -> None:
