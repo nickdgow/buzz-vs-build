@@ -67,9 +67,13 @@ box text and `start`/`end` are first-of-month dates.
 
 - `gh_repo_names.parquet`: `name_id`, `repo_id`, `repo_name`, `name_lc`
   (lowercased name). One row per distinct `(repo_id, repo_name)`.
-- `gh_name_month.parquet`: `name_id`, `month`, `pushes`.
+- `gh_name_month.parquet`: `name_id`, `repo_id`, `month`, `pushes`. Carrying
+  `repo_id` lets search group renamed repos without another join (measured:
+  a join adds about 0.7 s at 2 threads).
 - `gh_totals.parquet`, `hn_totals.parquet`.
-- `hn_stories.parquet`, including `title_lc` (cleaned, lowercased title).
+- `hn_stories.parquet`: `title` is the display title, with HTML entities
+  decoded (`&#8217;` becomes `’`) and soft hyphens (U+00AD) removed at build
+  time. `title_lc` is that title, cleaned and lowercased.
 
 `pipeline/build_gh_names.py` builds both GitHub files from
 `gh_repo_month.parquet` (the BigQuery export). Search never reads
@@ -130,20 +134,38 @@ real data, "+355%" Simulation talk growth rested on 3 → 17 stories.
 has fewer than 30 HN stories (`MIN_STORIES`), the tile is still shown, with a
 note: "Talk growth is rough: it rests on fewer than 30 Hacker News stories at
 the start or end of the range. Try a wider range or more terms." The app
-always shows the counts next to the growth figure. Thin GitHub windows are
-judged in step 4 with concentration (distinct repos), because one repo can
-push thousands of times.
+always shows the counts next to the growth figure.
+
+**Thin code counts (decided Oct 7).** The GitHub version counts distinct
+repos, not pushes, because one repo can push thousands of times. If code
+growth exists but either window has pushes from fewer than 30 distinct repos
+(`MIN_REPOS`), the tile is still shown, with a note (skipped when code has
+vanished by the end, since that note already says so): "Code growth is rough: it
+rests on fewer than 30 GitHub repos at the start or end of the range. Try a
+wider range or more terms." `SearchResult` returns `gh_start_repos` and
+`gh_end_repos`. On real data from Jan 2020, `bun` (10 → 106 repos) is
+labeled; Edge AI (35) and Simulation (64) are not.
+
+**Concentration.** If the top repo has more than 50% of matched pushes in the
+range (`CONCENTRATION`), add a note: "71% of matched GitHub pushes come from
+one repo, owner/name. This trend may reflect one project, not the whole
+field." On real data from Jan 2020, Edge AI (56%) and `bun` (60%) get this
+note.
 
 **What matched.**
 
 - `top_stories`: up to 20 matched HN stories in the range by points
   (descending; ties by newest), with id, title, date, points, comments,
   story URL, and HN link (`https://news.ycombinator.com/item?id=<id>`).
-- `top_repos`: up to 20 matched repos by pushes in the range (descending;
-  ties by name), grouped by `repo_id`, shown with the latest matching name
-  and a GitHub link.
+- `top_repos`: up to 20 matched repos by pushes in the range (descending),
+  grouped by `repo_id`, shown with the latest matching name in the range and
+  a GitHub link (`https://github.com/<name>`). Repos tied in pushes are listed
+  by name. At the 20th-place cutoff, ties are broken by repo ID, so names are
+  looked up only for the repos shown (about 0.4 s cheaper at 2 threads).
 - `top_repo_share`: the top repo's pushes ÷ all matched pushes in the range
-  (None when there are no matched pushes). The app warns above 50%.
+  (None when there are no matched pushes). Above 50%, see "Concentration".
+- One combined query per source matches once and returns the monthly series,
+  the top list, and the window counts together.
 
 **Result object.** `SearchResult` is a plain Python dataclass: the parsed
 `Query`, `start`, `end`, the monthly rows, the tiles, the reasons, and the
