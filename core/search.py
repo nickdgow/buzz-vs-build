@@ -24,9 +24,10 @@ BUILD_PAIRS = {
     ("hn_stories", "hn_totals"): "python -m pipeline.hn_combine",
 }
 
-# The comparison window: GitHub data starts Jan 2013 and is reliable through
-# May 2026 (docs/DATA_NOTES.md). Both sources use the same months.
-FIRST_MONTH = date(2013, 1, 1)
+# The comparison window (docs/DATA_NOTES.md). GitHub repo names include the
+# owner only from Jan 2015, so owner matches (ros-planning/*) would fake a jump
+# there; GitHub data is reliable through May 2026. Both sources use the same months.
+FIRST_MONTH = date(2015, 1, 1)
 LAST_MONTH = date(2026, 5, 1)
 MIN_MONTHS = 6
 # Talk growth resting on fewer stories than this in its start or end window
@@ -235,7 +236,7 @@ def check_range(start: date, end: date) -> None:
     if start.day != 1 or end.day != 1:
         raise ValueError("Start and end must be the first day of a month.")
     if start < FIRST_MONTH:
-        raise ValueError("Pick a start month from January 2013 on.")
+        raise ValueError("Pick a start month from January 2015 on.")
     if end > LAST_MONTH:
         raise ValueError("Pick an end month no later than May 2026.")
     if len(month_range(start, end)) < MIN_MONTHS:

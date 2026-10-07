@@ -86,7 +86,7 @@ One function, `search(terms, start, end)`, returns every number the charts need.
 - [ ] Parse input: commas for OR, a leading minus to exclude, spaces/hyphens/underscores treated as equal
 - [ ] Escape user text and use word boundaries; pass terms to DuckDB as parameters, never pasted into SQL
 - [ ] Return volume, share, 3-month rolling average, growth over the window, and the signal-to-code ratio
-- [ ] GitHub metrics use pushes only and end at May 2026 (decided Oct 6; see `docs/DATA_NOTES.md`)
+- [ ] GitHub metrics use pushes only, start Jan 2015, and end at May 2026 (decided Oct 6 and Oct 7; see `docs/DATA_NOTES.md`)
 - [ ] Return the top 20 HN titles and top 20 repos behind each result (the "what matched" data)
 - [ ] Write the four pytest cases from the original plan; add a fifth: an excluded term really removes matches
 

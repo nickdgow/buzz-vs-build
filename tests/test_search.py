@@ -138,7 +138,7 @@ def test_open_data_exposes_totals(make_data):
 
 
 @pytest.mark.parametrize("start, end, message", [
-    (date(2012, 12, 1), date(2013, 6, 1), "January 2013"),
+    (date(2014, 12, 1), date(2015, 6, 1), "January 2015"),
     (date(2026, 1, 1), date(2026, 6, 1), "May 2026"),
     (date(2020, 3, 1), date(2020, 7, 1), "at least 6 months"),
     (date(2020, 8, 1), date(2020, 3, 1), "at least 6 months"),
@@ -150,7 +150,7 @@ def test_check_range_rejects(start, end, message):
 
 
 def test_check_range_accepts_the_full_window_and_six_months():
-    check_range(date(2013, 1, 1), date(2026, 5, 1))
+    check_range(date(2015, 1, 1), date(2026, 5, 1))
     check_range(date(2020, 3, 1), date(2020, 8, 1))
 
 
@@ -210,9 +210,9 @@ def test_months_without_matches_are_zero_rows(make_data):
     assert rows[1].hn_share == 0.0
 
 
-def test_range_starting_jan_2013_averages_only_available_months(make_data):
-    d = [date(2012, 12, 1)] + [date(2013, m, 1) for m in range(1, 7)]
-    con = make_data(stories=ros_stories({d[0]: 9, d[1]: 1, d[2]: 3}),   # Dec 2012 must be ignored
+def test_range_starting_jan_2015_averages_only_available_months(make_data):
+    d = [date(2014, 12, 1)] + [date(2015, m, 1) for m in range(1, 7)]
+    con = make_data(stories=ros_stories({d[0]: 9, d[1]: 1, d[2]: 3}),   # Dec 2014 must be ignored
                     repo_months=ros_pushes({m: 10 for m in d[1:]}),
                     hn_totals=flat_totals(d, 100), gh_totals=flat_totals(d[1:], 1000 * REPOS))
     rows = search("ros", d[1], d[6], con).months
@@ -285,8 +285,8 @@ def test_tiles_report_the_counts_behind_the_start_and_end_averages(make_data):
     assert (r.gh_start_pushes, r.gh_end_pushes) == (30 * REPOS, 45 * REPOS)
 
 
-def test_start_window_counts_never_reach_before_jan_2013(make_data):
-    d = [date(2012, 12, 1)] + [date(2013, m, 1) for m in range(1, 7)]
+def test_start_window_counts_never_reach_before_jan_2015(make_data):
+    d = [date(2014, 12, 1)] + [date(2015, m, 1) for m in range(1, 7)]
     con = make_data(stories=ros_stories({d[0]: 9, d[1]: 1, d[2]: 3}),
                     repo_months=ros_pushes({m: 10 for m in d[1:]}),
                     hn_totals=flat_totals(d, 100), gh_totals=flat_totals(d[1:], 1000 * REPOS))
