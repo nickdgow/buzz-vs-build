@@ -1,7 +1,8 @@
 """Search the local data for one topic (docs/specs/2026-10-07-search-design.md).
 
-Build steps 2–3: matching (HN titles; GitHub repo names in each month) and
-monthly metrics with headline tiles. Step 4 adds the what-matched lists.
+Build steps 2–4: matching (HN titles; GitHub repo names in each month),
+monthly metrics with headline tiles and notes, the what-matched lists, and
+build-ID checks on every search.
 """
 
 from __future__ import annotations
@@ -33,6 +34,11 @@ MIN_MONTHS = 6
 MIN_STORIES = 30
 # Length of the what-matched lists (spec section 2, "What matched").
 TOP_N = 20
+# Code growth resting on fewer distinct repos than this in its start or end
+# window is labeled rough; a top repo with more than this share of matched
+# pushes gets a concentration note (decided Oct 7; spec section 2).
+MIN_REPOS = 30
+CONCENTRATION = 0.5
 
 # Matched columns, prepared once at build time (spec section 2, "Matching"):
 # title_lc is lowercased and whitespace-collapsed by pipeline/hn_combine.py;
@@ -270,6 +276,12 @@ class SearchResult:
     hn_end_stories: int
     gh_start_pushes: int
     gh_end_pushes: int
+    gh_start_repos: int
+    gh_end_repos: int
+    # What matched (spec section 2): top stories and repos in start..end.
+    top_stories: tuple[StoryMatch, ...]
+    top_repos: tuple[RepoMatch, ...]
+    top_repo_share: float | None
 
 
 def monthly_totals(con: duckdb.DuckDBPyConnection, start: date,
@@ -298,15 +310,16 @@ def search(terms: str, start: date, end: date,
     lookback = max(add_months(start, -2), FIRST_MONTH)
     months = month_range(lookback, end)
     first = months.index(start)
-    hn_matches = hn_monthly_matches(con, query, lookback, end)
-    gh_matches = gh_monthly_matches(con, query, lookback, end)
+    hn = hn_matches(con, query, lookback, start, end)
+    gh = gh_matches(con, query, lookback, start, end)
+    hn_monthly, gh_monthly = hn.monthly, gh.monthly
     hn_totals, gh_totals = monthly_totals(con, lookback, end)
     # Check again: a file replaced while the queries above ran (a refresh
     # finishing mid-search) would otherwise mix builds in this one result.
     check_builds(con)
 
-    hn_share = shares(hn_matches, hn_totals, months)
-    gh_share = shares(gh_matches, gh_totals, months)
+    hn_share = shares(hn_monthly, hn_totals, months)
+    gh_share = shares(gh_monthly, gh_totals, months)
     hn_avg = trailing_average(hn_share)[first:]
     gh_avg = trailing_average(gh_share)[first:]
     hn_index = indexed(hn_avg)
@@ -319,8 +332,8 @@ def search(terms: str, start: date, end: date,
     # Matches in the windows behind the start and end averages. months[:first + 1]
     # is exactly the start window (lookback never reaches before FIRST_MONTH);
     # the range is at least 6 months, so months[-3:] is inside it.
-    hn_start_stories = sum(hn_matches.get(m, 0) for m in months[:first + 1])
-    hn_end_stories = sum(hn_matches.get(m, 0) for m in months[-3:])
+    hn_start_stories = sum(hn_monthly.get(m, 0) for m in months[:first + 1])
+    hn_end_stories = sum(hn_monthly.get(m, 0) for m in months[-3:])
 
     # A later start only helps if matches exist later in the range.
     in_range = months[first:]
@@ -328,24 +341,33 @@ def search(terms: str, start: date, end: date,
     if hn_index is None:
         notes.append(
             "No Hacker News matches at the start of the range. Try a later start month."
-            if any(hn_matches.get(m) for m in in_range)
+            if any(hn_monthly.get(m) for m in in_range)
             else "No Hacker News stories match this search in the selected months.")
     if gh_index is None:
         notes.append(
             "No GitHub matches at the start of the range. Try a later start month."
-            if any(gh_matches.get(m) for m in in_range)
+            if any(gh_monthly.get(m) for m in in_range)
             else "No GitHub repos match this search in the selected months.")
     elif hn_index is not None and gh_index[-1] == 0:
         notes.append("No GitHub matches at the end of the range, so talk and code can't be compared.")
     if hn_index is not None and min(hn_start_stories, hn_end_stories) < MIN_STORIES:
         notes.append(f"Talk growth is rough: it rests on fewer than {MIN_STORIES} Hacker News "
                      "stories at the start or end of the range. Try a wider range or more terms.")
+    # Skipped when code vanished by the end: that note already says it.
+    if gh_index is not None and gh_index[-1] != 0 and min(gh.start_repos, gh.end_repos) < MIN_REPOS:
+        notes.append(f"Code growth is rough: it rests on fewer than {MIN_REPOS} GitHub repos "
+                     "at the start or end of the range. Try a wider range or more terms.")
+    top_share = gh.top_repos[0].pushes / gh.range_pushes if gh.top_repos else None
+    if top_share is not None and top_share > CONCENTRATION:
+        notes.append(f"{top_share:.0%} of matched GitHub pushes come from one repo, "
+                     f"{gh.top_repos[0].name}. This trend may reflect one project, "
+                     "not the whole field.")
 
     rows = tuple(
         MonthRow(
             month=m,
-            hn_stories=hn_matches.get(m, 0),
-            gh_pushes=gh_matches.get(m, 0),
+            hn_stories=hn_monthly.get(m, 0),
+            gh_pushes=gh_monthly.get(m, 0),
             hn_share=hn_share[first + i],
             gh_share=gh_share[first + i],
             hn_avg=hn_avg[i],
@@ -366,8 +388,13 @@ def search(terms: str, start: date, end: date,
         notes=tuple(notes),
         hn_start_stories=hn_start_stories,
         hn_end_stories=hn_end_stories,
-        gh_start_pushes=sum(gh_matches.get(m, 0) for m in months[:first + 1]),
-        gh_end_pushes=sum(gh_matches.get(m, 0) for m in months[-3:]),
+        gh_start_pushes=sum(gh_monthly.get(m, 0) for m in months[:first + 1]),
+        gh_end_pushes=sum(gh_monthly.get(m, 0) for m in months[-3:]),
+        gh_start_repos=gh.start_repos,
+        gh_end_repos=gh.end_repos,
+        top_stories=hn.top_stories,
+        top_repos=gh.top_repos,
+        top_repo_share=top_share,
     )
 
 
