@@ -17,6 +17,12 @@ _SEPARATORS = re.compile(r"[\s_-]+")
 _JOIN = "[ _-]?"
 _BEFORE = r"(^|[^\p{L}\p{N}])"
 _AFTER = r"([^\p{L}\p{N}]|$)"
+# HN titles switched from mostly curly to straight apostrophes in 2024, and
+# phones type curly ones, so all three must match each other.
+_CURLY_TO_STRAIGHT = str.maketrans("‘’", "''")
+_ANY_APOSTROPHE = "['‘’]"
+# "ros -slam", search-engine style; would otherwise become the phrase "ros slam".
+_MINUS_AFTER_SPACE = re.compile(r"\s-\S")
 MAX_TERMS = 20
 MAX_TERM_LENGTH = 60
 
@@ -24,7 +30,8 @@ MAX_TERM_LENGTH = 60
 def term_pattern(term: str) -> str:
     """One term as a regex: escaped words joined by an optional separator."""
     words = [w for w in _SEPARATORS.split(term) if w]
-    return _JOIN.join(re.escape(w) for w in words)
+    # re.escape leaves ' alone, so it can be widened to any apostrophe.
+    return _JOIN.join(re.escape(w).replace("'", _ANY_APOSTROPHE) for w in words)
 
 
 def build_pattern(terms: list[str]) -> str:
@@ -52,11 +59,13 @@ def parse_query(text: str) -> Query:
     """
     include: list[str] = []
     exclude: list[str] = []
-    for piece in text.lower().split(","):
+    for piece in text.lower().translate(_CURLY_TO_STRAIGHT).split(","):
         piece = piece.strip()
         target = include
         if piece.startswith("-"):
             target, piece = exclude, piece[1:]
+        if _MINUS_AFTER_SPACE.search(piece):
+            raise ValueError("To leave out a word, put it after a comma: ros, -slam")
         term = " ".join(w for w in _SEPARATORS.split(piece) if w)
         if not term:
             continue

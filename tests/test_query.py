@@ -71,6 +71,17 @@ def test_hyphen_inside_a_term_is_a_separator_not_an_exclusion():
     assert q.exclude == ()
 
 
+@pytest.mark.parametrize("text", ["ros -slam", "ros, -gazebo -slam", "ros\t-slam"])
+def test_search_engine_style_minus_after_a_space_is_rejected_with_guidance(text):
+    # Without this, "ros -slam" silently becomes the phrase "ros slam".
+    with pytest.raises(ValueError, match="after a comma"):
+        parse_query(text)
+
+
+def test_dash_between_spaces_is_still_a_separator():
+    assert parse_query("ros - slam").include == ("ros slam",)
+
+
 def test_blank_pieces_and_whitespace_are_ignored():
     assert parse_query(" ros ,, ,\n\tslam, ").include == ("ros", "slam")
 
@@ -84,6 +95,17 @@ def test_patterns_match_included_and_excluded_terms():
     assert matches(q.include_pattern, "acme/ros_tutorials") is True
     assert matches(q.exclude_pattern, "rosbag tools") is True
     assert matches(q.exclude_pattern, "acme/ros_tutorials") is False
+
+
+def test_straight_and_curly_apostrophes_match_each_other():
+    # HN titles were ~50% curly apostrophes until 2023 and ~1% from 2024, and
+    # phones type curly ones, so treating them differently fakes a 2024 jump.
+    typed_straight, typed_curly = parse_query("let's encrypt"), parse_query("let’s encrypt")
+    assert typed_curly.include == ("let's encrypt",)
+    for q in (typed_straight, typed_curly):
+        assert matches(q.include_pattern, "let's encrypt is free") is True
+        assert matches(q.include_pattern, "let’s encrypt is free") is True
+        assert matches(q.include_pattern, "let‘s encrypt is free") is True
 
 
 def test_no_exclusions_means_no_exclude_pattern():
