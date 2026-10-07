@@ -8,7 +8,7 @@ from datetime import date, datetime
 import pytest
 
 from core.query import parse_query
-from core.search import gh_monthly_matches, hn_monthly_matches, open_data
+from core.search import check_range, gh_monthly_matches, hn_monthly_matches, open_data
 from pipeline.build_gh_names import build_names
 
 DEC, JAN, FEB, MAR = date(2019, 12, 1), date(2020, 1, 1), date(2020, 2, 1), date(2020, 3, 1)
@@ -17,18 +17,23 @@ STORY_SCHEMA = ("id BIGINT, title VARCHAR, author VARCHAR, created_at TIMESTAMP,
                 "points INTEGER, num_comments INTEGER, month DATE")
 REPO_MONTH_SCHEMA = ("repo_id BIGINT, repo_name VARCHAR, month DATE, pushes BIGINT, "
                      "prs BIGINT, contributors BIGINT")
+HN_TOTALS_SCHEMA = "month DATE, stories BIGINT"
+GH_TOTALS_SCHEMA = "month DATE, pushes BIGINT, prs BIGINT, active_repos BIGINT"
 
 
 @pytest.fixture
 def make_data(tmp_path, write_parquet):
-    """Write stories and repo-months to tmp_path, build the name file, and open it."""
+    """Write stories, repo-months, and totals to tmp_path, build the name file, and open it."""
 
-    def _make(stories=(), repo_months=()):
+    def _make(stories=(), repo_months=(), hn_totals=(), gh_totals=()):
         write_parquet(tmp_path / "hn_stories.parquet", STORY_SCHEMA, [
             (i, title, "pg", datetime(m.year, m.month, 1), "", 1, 0, m)
             for i, (title, m) in enumerate(stories)])
         write_parquet(tmp_path / "gh_repo_month.parquet", REPO_MONTH_SCHEMA, [
             (repo_id, name, m, pushes, 0, 2) for repo_id, name, m, pushes in repo_months])
+        write_parquet(tmp_path / "hn_totals.parquet", HN_TOTALS_SCHEMA, list(hn_totals))
+        write_parquet(tmp_path / "gh_totals.parquet", GH_TOTALS_SCHEMA,
+                      [(m, pushes, 0, 0) for m, pushes in gh_totals])
         build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet")
         return open_data(tmp_path)
 
@@ -132,3 +137,26 @@ def test_gh_name_file_search_equals_all_rows_search(make_data):
         q = parse_query(text)
         assert gh_monthly_matches(con, q, JAN, MAR) == all_rows_reference(con, q, JAN, MAR), text
     assert all_rows_reference(con, parse_query("ros"), JAN, MAR)   # not trivially empty
+
+
+def test_open_data_exposes_totals(make_data):
+    con = make_data(hn_totals=[(JAN, 100)], gh_totals=[(JAN, 1000)])
+    assert con.execute("SELECT stories FROM hn_totals").fetchall() == [(100,)]
+    assert con.execute("SELECT pushes FROM gh_totals").fetchall() == [(1000,)]
+
+
+@pytest.mark.parametrize("start, end, message", [
+    (date(2012, 12, 1), date(2013, 6, 1), "January 2013"),
+    (date(2026, 1, 1), date(2026, 6, 1), "May 2026"),
+    (date(2020, 3, 1), date(2020, 7, 1), "at least 6 months"),
+    (date(2020, 8, 1), date(2020, 3, 1), "at least 6 months"),
+    (date(2020, 3, 15), date(2020, 8, 1), "first day of a month"),
+])
+def test_check_range_rejects(start, end, message):
+    with pytest.raises(ValueError, match=message):
+        check_range(start, end)
+
+
+def test_check_range_accepts_the_full_window_and_six_months():
+    check_range(date(2013, 1, 1), date(2026, 5, 1))
+    check_range(date(2020, 3, 1), date(2020, 8, 1))

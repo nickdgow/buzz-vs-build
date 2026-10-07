@@ -13,9 +13,16 @@ from pathlib import Path
 import duckdb
 
 from core.query import Query
+from core.metrics import month_range
 
 DATA_DIR = Path("data")
-VIEWS = ("hn_stories", "gh_repo_month", "gh_repo_names")
+VIEWS = ("hn_stories", "gh_repo_month", "gh_repo_names", "hn_totals", "gh_totals")
+
+# The comparison window: GitHub data starts Jan 2013 and is reliable through
+# May 2026 (docs/DATA_NOTES.md). Both sources use the same months.
+FIRST_MONTH = date(2013, 1, 1)
+LAST_MONTH = date(2026, 5, 1)
+MIN_MONTHS = 6
 
 # Titles: lowercase, and collapse whitespace runs (including non-breaking
 # spaces, which RE2's \s misses) so multi-word terms still match.
@@ -84,3 +91,15 @@ def gh_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
         GROUP BY g.month
     """, {**params, "start": start, "end": end}).fetchall()
     return {month: int(pushes) for month, pushes in rows}
+
+
+def check_range(start: date, end: date) -> None:
+    """Raise ValueError, with a message for the user, unless start–end is a valid range."""
+    if start.day != 1 or end.day != 1:
+        raise ValueError("Start and end must be the first day of a month.")
+    if start < FIRST_MONTH:
+        raise ValueError("Pick a start month from January 2013 on.")
+    if end > LAST_MONTH:
+        raise ValueError("Pick an end month no later than May 2026.")
+    if len(month_range(start, end)) < MIN_MONTHS:
+        raise ValueError(f"Pick a range of at least {MIN_MONTHS} months.")
