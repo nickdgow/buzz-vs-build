@@ -7,7 +7,7 @@ monthly metrics with headline tiles. Step 4 adds the what-matched lists.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import duckdb
@@ -31,6 +31,8 @@ MIN_MONTHS = 6
 # Talk growth resting on fewer stories than this in its start or end window
 # is shown but labeled rough (decided Oct 7; spec section 2).
 MIN_STORIES = 30
+# Length of the what-matched lists (spec section 2, "What matched").
+TOP_N = 20
 
 # Matched columns, prepared once at build time (spec section 2, "Matching"):
 # title_lc is lowercased and whitespace-collapsed by pipeline/hn_combine.py;
@@ -92,16 +94,59 @@ def match_condition(text_sql: str, query: Query) -> tuple[str, dict[str, str]]:
     return condition, params
 
 
+@dataclass(frozen=True)
+class StoryMatch:
+    """One matched HN story for the what-matched list."""
+
+    id: int
+    title: str
+    created_at: datetime
+    points: int
+    num_comments: int
+    url: str
+    hn_url: str
+
+
+@dataclass(frozen=True)
+class HnMatches:
+    """Matched stories per month (lookback..end) and the top stories (start..end)."""
+
+    monthly: dict[date, int]
+    top_stories: tuple[StoryMatch, ...]
+
+
+def hn_matches(con: duckdb.DuckDBPyConnection, query: Query,
+               lookback: date, start: date, end: date) -> HnMatches:
+    """Match HN titles once; return the monthly series and the top stories by points.
+
+    Top stories are ordered by points, then newest, then ID, and come only from
+    start..end; the lookback months only feed the monthly series.
+    """
+    condition, params = match_condition(HN_TEXT, query)
+    monthly, top = con.execute(f"""
+        WITH hits AS MATERIALIZED (
+            SELECT id, title, created_at, points, num_comments, url, month FROM hn_stories
+            WHERE month BETWEEN $lookback AND $end AND {condition})
+        SELECT
+            (SELECT list({{'month': month, 'n': n}})
+               FROM (SELECT month, count(*) AS n FROM hits GROUP BY month)),
+            (SELECT list({{'id': id, 'title': title, 'created_at': created_at, 'points': points,
+                          'num_comments': num_comments, 'url': url}}
+                         ORDER BY points DESC, created_at DESC, id)
+               FROM (SELECT * FROM hits WHERE month >= $start
+                     ORDER BY points DESC, created_at DESC, id LIMIT {TOP_N}))
+    """, {**params, "lookback": lookback, "start": start, "end": end}).fetchone()
+    return HnMatches(
+        monthly={row["month"]: row["n"] for row in monthly or []},
+        top_stories=tuple(
+            StoryMatch(**story, hn_url=f"https://news.ycombinator.com/item?id={story['id']}")
+            for story in top or []))
+
+
 def hn_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
                        start: date, end: date) -> dict[date, int]:
     """Matched HN stories per month, start to end inclusive; months with none are absent."""
-    condition, params = match_condition(HN_TEXT, query)
-    rows = con.execute(f"""
-        SELECT month, count(*) FROM hn_stories
-        WHERE month BETWEEN $start AND $end AND {condition}
-        GROUP BY month
-    """, {**params, "start": start, "end": end}).fetchall()
-    return dict(rows)
+    return hn_matches(con, query, start, start, end).monthly
 
 
 def gh_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
@@ -268,3 +313,4 @@ def search(terms: str, start: date, end: date,
         gh_start_pushes=sum(gh_matches.get(m, 0) for m in months[:first + 1]),
         gh_end_pushes=sum(gh_matches.get(m, 0) for m in months[-3:]),
     )
+

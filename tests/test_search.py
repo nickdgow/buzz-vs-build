@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import duckdb
 import pytest
 
 from core.query import parse_query
-from core.search import (check_range, gh_monthly_matches, hn_monthly_matches, open_data,
-                         search)
+from core.search import (check_range, gh_monthly_matches, hn_matches, hn_monthly_matches,
+                         open_data, search)
 from pipeline.build_gh_names import build_names
 from pipeline.hn_combine import CLEAN_TITLE
 
@@ -30,8 +30,9 @@ def make_data(tmp_path, write_parquet):
 
     def _make(stories=(), repo_months=(), hn_totals=(), gh_totals=()):
         write_parquet(tmp_path / "hn_stories.parquet", STORY_SCHEMA, [
-            (i, title, "pg", datetime(m.year, m.month, 1), "", 1, 0, m)
-            for i, (title, m) in enumerate(stories)],
+            (i, s[0], "pg", datetime(s[1].year, s[1].month, 1) + timedelta(seconds=i), "",
+             s[2] if len(s) > 2 else 1, 0, s[1])
+            for i, s in enumerate(stories)],
             select=f"*, {CLEAN_TITLE} AS title_lc", build_id="hn-test")
         write_parquet(tmp_path / "gh_repo_month.parquet", REPO_MONTH_SCHEMA, [
             (repo_id, name, m, pushes, 0, 2) for repo_id, name, m, pushes in repo_months])
@@ -358,3 +359,18 @@ def test_files_swapped_during_a_search_are_refused(tmp_path, make_data, monkeypa
     monkeypatch.setattr(core.search, "gh_monthly_matches", gh_then_swap)
     with pytest.raises(RuntimeError, match="different builds"):
         search("ros", MAR, AUG, con)
+
+
+def test_top_stories_rank_by_points_then_newest_within_the_range(make_data):
+    con = make_data(stories=[("ros old", JAN, 100), ("ros a", MAR, 5), ("ros b", APR, 9),
+                             ("ros c", MAY, 9), ("ros d", AUG, 1), ("python", MAY, 500)])
+    hn = hn_matches(con, parse_query("ros"), JAN, MAR, AUG)
+    assert [s.title for s in hn.top_stories] == ["ros c", "ros b", "ros a", "ros d"]
+    assert hn.top_stories[0].points == 9
+    assert hn.top_stories[0].hn_url == f"https://news.ycombinator.com/item?id={hn.top_stories[0].id}"
+    assert hn.monthly == {JAN: 1, MAR: 1, APR: 1, MAY: 1, AUG: 1}   # lookback counts monthly
+
+
+def test_top_stories_are_capped_at_20(make_data):
+    con = make_data(stories=[("ros", MAR, p) for p in range(25)])
+    assert len(hn_matches(con, parse_query("ros"), MAR, MAR, AUG).top_stories) == 20
