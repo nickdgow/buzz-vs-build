@@ -106,7 +106,26 @@ sides stop at May 2026 so every comparison covers the same months (see
 **Empty start.** If either source's average at the start is 0, its index and
 growth are None and `signal_to_code` is None, with a reason string ("No
 GitHub matches at the start of the range"), so the app can suggest a later
-start. Volume and share are still returned.
+start. Volume and share are still returned. If that source has no matches
+anywhere in the selected months, the note says so instead ("No GitHub repos
+match this search in the selected months"), because a later start wouldn't
+help. If GitHub's average is 0 at the end, signal-to-code is None with a
+note that talk and code can't be compared.
+
+**Counts behind the tiles.** `SearchResult` also returns the matches in the
+two 3-month windows the growth figures rest on: `hn_start_stories`,
+`hn_end_stories`, `gh_start_pushes`, `gh_end_pushes`. The start window
+includes the up-to-2 months before `start`, which aren't in the monthly rows,
+so the app can't rebuild these counts itself. Added Oct 7 after review: on
+real data, "+355%" Simulation talk growth rested on 3 → 17 stories.
+
+**Thin talk counts (decided Oct 7).** If talk growth exists but either window
+has fewer than 30 HN stories (`MIN_STORIES`), the tile is still shown, with a
+note: "Talk growth is rough: it rests on fewer than 30 Hacker News stories at
+the start or end of the range. Try a wider range or more terms." The app
+always shows the counts next to the growth figure. Thin GitHub windows are
+judged in step 4 with concentration (distinct repos), because one repo can
+push thousands of times.
 
 **What matched.**
 
