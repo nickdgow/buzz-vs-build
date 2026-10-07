@@ -64,8 +64,16 @@ when there are no exclusions).
 box text and `start`/`end` are first-of-month dates.
 
 **Inputs on disk** (paths configurable so tests can use small fixtures):
-`gh_repo_month.parquet`, `gh_totals.parquet`, `gh_repo_names.parquet`,
-`hn_stories.parquet`, `hn_totals.parquet`.
+
+- `gh_repo_names.parquet`: `name_id`, `repo_id`, `repo_name`, `name_lc`
+  (lowercased name). One row per distinct `(repo_id, repo_name)`.
+- `gh_name_month.parquet`: `name_id`, `month`, `pushes`.
+- `gh_totals.parquet`, `hn_totals.parquet`.
+- `hn_stories.parquet`, including `title_lc` (cleaned, lowercased title).
+
+`pipeline/build_gh_names.py` builds both GitHub files from
+`gh_repo_month.parquet` (the BigQuery export). Search never reads
+`gh_repo_month.parquet`, so the 1.8 GB file doesn't need to be on the server.
 
 **Date range.** Jan 2013 – May 2026 inclusive, at least 6 months. Out of
 bounds or too short raises `ValueError`. HN data runs to Sep 2026, but both
@@ -74,16 +82,15 @@ sides stop at May 2026 so every comparison covers the same months (see
 
 **Matching.**
 
-- HN: a story matches if its lowercased title matches `include_pattern` and
-  does not match `exclude_pattern`. Collapse runs of whitespace (including
-  non-breaking spaces) in titles to one space before matching; about 2,250
-  titles have double or non-breaking spaces that would otherwise miss
-  multi-word terms.
-- GitHub: match lowercased names in `gh_repo_names.parquet` (one row per
-  distinct `repo_id, repo_name` pair), then sum pushes from
-  `gh_repo_month.parquet` joining on **both** `repo_id` and `repo_name`.
-  A repo counts only in the months when its name matched. Pushes only; PRs
-  are never used.
+- HN: a story matches if its `title_lc` matches `include_pattern` and does
+  not match `exclude_pattern`. `pipeline/hn_combine.py` builds `title_lc` once
+  by lowercasing and collapsing runs of whitespace (including non-breaking
+  spaces) to one space. About 2,250 titles have double or non-breaking spaces
+  that would otherwise miss multi-word terms.
+- GitHub: match `name_lc` in `gh_repo_names.parquet`, then sum pushes from
+  `gh_name_month.parquet` for the matching `name_id`s. Each `name_id` is one
+  `(repo_id, repo_name)` pair, so a repo counts only in the months when its
+  name matched. Pushes only; PRs are never used.
 
 **Monthly rows**, one per month in the range; a month with no matches is 0:
 
@@ -175,29 +182,36 @@ real data, once with default threads and once with DuckDB limited to 2
 threads (to mimic the server). Target: under 2 seconds per search at 2
 threads.
 
-Measured after step 2 (Oct 7, 2 threads, `ros, slam, gazebo`): 9–11 s per
-search. GitHub took 9.0 s (name match 1.4 s, join on repo names over 90M rows
-about 7.6 s), and HN took 1.8 s (whitespace cleanup 1.2 s). A join on IDs alone
-measured 2.2 s, so step 4 needs several levers. Benchmark each one separately;
-none of them may change results, and the sync guard proves that:
+**Speed levers (measured Oct 7).** After step 2, a search took 9–11 s at 2
+threads: the GitHub join on repo names over 90M rows took about 7.6 s, and HN
+whitespace cleanup took 1.2 s. A spike on trial files measured each lever. All
+of them returned identical results to today's code.
 
-- An integer ID per `(repo_id, repo_name)` pair in both files, so the join
-  compares numbers instead of text.
-- Lowercased names stored in the name file, so `lower()` doesn't run on every
-  search.
-- A cleaned, lowercased HN title column built once in `pipeline/hn_combine.py`:
-  whitespace collapsed, soft hyphens (U+00AD, 183 titles) removed, and HTML
-  entities (`&#8217;`, 412 titles) unescaped.
-- HN and GitHub queries run at the same time on two cursors.
+| Lever | Decision | Effect at 2 threads |
+| --- | --- | --- |
+| Integer `name_id` per name + `name_lc` stored | **Use** | GitHub 8 s → 1.6–1.9 s |
+| `title_lc` built once in `hn_combine` | **Use** | HN 1.8 s → 0.34 s |
+| Literal-substring pre-filter before the regex | Drop | Mixed: −0.4 s to +0.1 s |
+| HN and GitHub on two cursors at once | Drop | No gain on 2 threads |
 
-**Data freshness check per query (required in step 4).** `open_data` checks
-file dates only when it opens the data, but the views re-read the files on
-every query. Once the app keeps a connection open (Week 3), a data refresh
-could pair a new index with an old name file and silently undercount pushes.
-Step 4 replaces the date check with a fingerprint of `gh_repo_month` (for
-example its size and row count) stored in the name file's Parquet metadata,
-and checks it on every GitHub query. Add a test that swaps
-`gh_repo_month.parquet` after opening and expects an error.
+The result is about 0.5 s on the laptop (meets the build plan's "under 2 s"),
+about 1.1 s at 4 threads, and about 2 s at 2 threads. Server size is decided
+at deploy (Week 4). The app caches results, so repeat searches and "Try" chips
+are instant. Removing soft hyphens (U+00AD, 183 titles) and unescaping HTML
+entities (`&#8217;`, 412 titles) *changes* results, so it moves to step 4b as
+its own change with its own test and its own before/after count.
+
+**Build IDs and a check on every search.** `build_gh_names` stamps both GitHub
+files with one new `build_id` in their Parquet metadata, and `hn_combine` does
+the same for `hn_stories` and `hn_totals`. `open_data` and every `search()`
+call check that each pair shares one ID. If not, they raise `RuntimeError`
+naming the rebuild command. The views re-read the files on every query, so a
+file replaced while the app runs (for example, mid-copy during a refresh) is
+caught instead of silently miscounted. This replaces the step-2 file-date
+check, which a `touch` or a copy could fool. A test swaps a file after opening
+and expects the next search to fail. `gh_totals` isn't part of a pair: it
+comes from the same BigQuery export, and a mismatch would only shift shares
+slightly. That's accepted and recorded here.
 
 **Build order** (one session each, about 10 hours total)
 
@@ -205,8 +219,11 @@ and checks it on every GitHub query. Add a test that swaps
 2. `gh_repo_names.parquet`, matching, and the exclude, owner, rename, and
    sync-guard tests.
 3. Monthly rows and headline tiles.
-4. What matched, concentration, the benchmark and speed levers, and the
-   per-query data freshness check. This may split into two sessions.
+4. Two parts:
+   - **4a:** speed levers, build IDs with the per-search check, and
+     `pipeline/benchmark_search.py`. Results identical before and after.
+   - **4b:** what matched, concentration, the GitHub thin-window rule, and the
+     soft-hyphen and HTML-entity title cleanup.
 
 **Done when:** `search()` returns chart data for all five taxonomies in under
 2 seconds and all tests pass (`docs/BUILD_PLAN.md`, Week 2).
