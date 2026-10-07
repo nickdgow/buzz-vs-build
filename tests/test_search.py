@@ -256,3 +256,43 @@ def test_search_rejects_bad_input_before_reading_data(make_data):
         search("", MAR, AUG, con)
     with pytest.raises(ValueError, match="at least 6 months"):
         search("ros", MAR, MAY, con)
+
+
+def test_no_matches_anywhere_says_so_instead_of_suggesting_a_later_start(make_data):
+    con = make_data(stories=ros_stories({m: 2 for m in ALL_2020}),
+                    repo_months=ros_pushes({m: 5 for m in ALL_2020}),
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    result = search("kubernetse zzqx", MAR, AUG, con)
+    assert result.notes == ("No Hacker News stories match this search in the selected months.",
+                            "No GitHub repos match this search in the selected months.")
+
+
+def test_hn_empty_start_suggests_a_later_start(make_data):
+    con = make_data(stories=ros_stories({MAY: 2, JUN: 2, JUL: 2, AUG: 2}),
+                    repo_months=ros_pushes({m: 5 for m in ALL_2020}),
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    result = search("ros", MAR, AUG, con)
+    assert result.hn_growth is None
+    assert result.notes == (
+        "No Hacker News matches at the start of the range. Try a later start month.",)
+
+
+def test_tiles_report_the_counts_behind_the_start_and_end_averages(make_data):
+    # So the app can say "+200% (6 → 18 stories)". The start window includes
+    # the 2 months before the range, which aren't in result.months.
+    con = make_data(
+        stories=ros_stories({JAN: 1, FEB: 2, MAR: 3, APR: 3, MAY: 3, JUN: 6, JUL: 6, AUG: 6}),
+        repo_months=ros_pushes({JAN: 10, FEB: 10, MAR: 10, APR: 15, MAY: 15, JUN: 15,
+                                JUL: 15, AUG: 15}),
+        hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    r = search("ros", MAR, AUG, con)
+    assert (r.hn_start_stories, r.hn_end_stories) == (6, 18)
+    assert (r.gh_start_pushes, r.gh_end_pushes) == (30, 45)
+
+
+def test_start_window_counts_never_reach_before_jan_2013(make_data):
+    d = [date(2012, 12, 1)] + [date(2013, m, 1) for m in range(1, 7)]
+    con = make_data(stories=ros_stories({d[0]: 9, d[1]: 1, d[2]: 3}),
+                    repo_months=ros_pushes({m: 10 for m in d[1:]}),
+                    hn_totals=flat_totals(d, 100), gh_totals=flat_totals(d[1:], 1000))
+    assert search("ros", d[1], d[6], con).hn_start_stories == 1

@@ -133,6 +133,12 @@ class SearchResult:
     gh_growth: float | None
     signal_to_code_now: float | None
     notes: tuple[str, ...]
+    # Matches in the 3-month windows behind the start and end averages, so
+    # the app can show how many stories or pushes a growth figure rests on.
+    hn_start_stories: int
+    hn_end_stories: int
+    gh_start_pushes: int
+    gh_end_pushes: int
 
 
 def monthly_totals(con: duckdb.DuckDBPyConnection, start: date,
@@ -175,11 +181,19 @@ def search(terms: str, start: date, end: date,
     if hn_index is not None and gh_index is not None:
         signal = [h / g if g else None for h, g in zip(hn_index, gh_index)]
 
+    # A later start only helps if matches exist later in the range.
+    in_range = months[first:]
     notes = []
     if hn_index is None:
-        notes.append("No Hacker News matches at the start of the range. Try a later start month.")
+        notes.append(
+            "No Hacker News matches at the start of the range. Try a later start month."
+            if any(hn_matches.get(m) for m in in_range)
+            else "No Hacker News stories match this search in the selected months.")
     if gh_index is None:
-        notes.append("No GitHub matches at the start of the range. Try a later start month.")
+        notes.append(
+            "No GitHub matches at the start of the range. Try a later start month."
+            if any(gh_matches.get(m) for m in in_range)
+            else "No GitHub repos match this search in the selected months.")
     elif hn_index is not None and gh_index[-1] == 0:
         notes.append("No GitHub matches at the end of the range, so talk and code can't be compared.")
 
@@ -206,4 +220,10 @@ def search(terms: str, start: date, end: date,
         gh_growth=gh_index[-1] / 100 - 1 if gh_index else None,
         signal_to_code_now=signal[-1],
         notes=tuple(notes),
+        # months[:first + 1] is exactly the start average's window (lookback
+        # never reaches before FIRST_MONTH); the range is at least 6 months.
+        hn_start_stories=sum(hn_matches.get(m, 0) for m in months[:first + 1]),
+        hn_end_stories=sum(hn_matches.get(m, 0) for m in months[-3:]),
+        gh_start_pushes=sum(gh_matches.get(m, 0) for m in months[:first + 1]),
+        gh_end_pushes=sum(gh_matches.get(m, 0) for m in months[-3:]),
     )
