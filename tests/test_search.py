@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-import os
 from datetime import date, datetime
 
+import duckdb
 import pytest
 
 from core.query import parse_query
 from core.search import (check_range, gh_monthly_matches, hn_monthly_matches, open_data,
                          search)
 from pipeline.build_gh_names import build_names
+from pipeline.hn_combine import CLEAN_TITLE
 
 DEC, JAN, FEB, MAR = date(2019, 12, 1), date(2020, 1, 1), date(2020, 2, 1), date(2020, 3, 1)
 APR, MAY, JUN, JUL, AUG = (date(2020, m, 1) for m in range(4, 9))
@@ -30,32 +31,19 @@ def make_data(tmp_path, write_parquet):
     def _make(stories=(), repo_months=(), hn_totals=(), gh_totals=()):
         write_parquet(tmp_path / "hn_stories.parquet", STORY_SCHEMA, [
             (i, title, "pg", datetime(m.year, m.month, 1), "", 1, 0, m)
-            for i, (title, m) in enumerate(stories)])
+            for i, (title, m) in enumerate(stories)],
+            select=f"*, {CLEAN_TITLE} AS title_lc", build_id="hn-test")
         write_parquet(tmp_path / "gh_repo_month.parquet", REPO_MONTH_SCHEMA, [
             (repo_id, name, m, pushes, 0, 2) for repo_id, name, m, pushes in repo_months])
-        write_parquet(tmp_path / "hn_totals.parquet", HN_TOTALS_SCHEMA, list(hn_totals))
+        write_parquet(tmp_path / "hn_totals.parquet", HN_TOTALS_SCHEMA, list(hn_totals),
+                      build_id="hn-test")
         write_parquet(tmp_path / "gh_totals.parquet", GH_TOTALS_SCHEMA,
                       [(m, pushes, 0, 0) for m, pushes in gh_totals])
-        build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet")
+        build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
+                    tmp_path / "gh_name_month.parquet")
         return open_data(tmp_path)
 
     return _make
-
-
-def test_stale_name_file_is_refused(tmp_path, make_data):
-    make_data(repo_months=[(1, "acme/ros", JAN, 1)])
-    repo_month = tmp_path / "gh_repo_month.parquet"
-    newer = (tmp_path / "gh_repo_names.parquet").stat().st_mtime + 60
-    os.utime(repo_month, (newer, newer))   # index rebuilt after the name file
-    with pytest.raises(RuntimeError, match="python -m pipeline.build_gh_names"):
-        open_data(tmp_path)
-
-
-def test_missing_name_file_is_refused(tmp_path, make_data):
-    make_data(repo_months=[(1, "acme/ros", JAN, 1)])
-    (tmp_path / "gh_repo_names.parquet").unlink()
-    with pytest.raises(RuntimeError, match="python -m pipeline.build_gh_names"):
-        open_data(tmp_path)
 
 
 def test_hn_counts_matching_stories_per_month(make_data):
@@ -115,18 +103,18 @@ def test_gh_ignores_months_outside_the_range(make_data):
     assert gh_monthly_matches(con, parse_query("ros"), JAN, FEB) == {JAN: 1}
 
 
-def all_rows_reference(con, query, start, end) -> dict:
+def all_rows_reference(repo_month, query, start, end) -> dict:
     """The slow, obvious way: match every row against its own name that month."""
-    sql = ("SELECT month, sum(pushes) FROM gh_repo_month WHERE month BETWEEN ? AND ? "
+    sql = ("SELECT month, sum(pushes) FROM read_parquet(?) WHERE month BETWEEN ? AND ? "
            "AND regexp_matches(lower(repo_name), ?)")
-    params = [start, end, query.include_pattern]
+    params = [str(repo_month), start, end, query.include_pattern]
     if query.exclude_pattern is not None:
         sql += " AND NOT regexp_matches(lower(repo_name), ?)"
         params.append(query.exclude_pattern)
-    return dict(con.execute(sql + " GROUP BY month", params).fetchall())
+    return dict(duckdb.execute(sql + " GROUP BY month", params).fetchall())
 
 
-def test_gh_name_file_search_equals_all_rows_search(make_data):
+def test_gh_name_file_search_equals_all_rows_search(tmp_path, make_data):
     # Sync guard: the fast path must give exactly the slow path's answer.
     con = make_data(repo_months=[
         (1, "ros-planning/navigation2", JAN, 10), (1, "ros-planning/navigation2", FEB, 20),
@@ -135,10 +123,11 @@ def test_gh_name_file_search_equals_all_rows_search(make_data):
         (4, "acme/ros-demo", JAN, 7), (4, "acme/website", FEB, 50), (4, "acme/ros-demo", MAR, 2),
         (5, "acme/ros-minecraft-mod", FEB, 3), (6, "acme/ros", DEC, 1000),
     ])
+    repo_month = tmp_path / "gh_repo_month.parquet"
     for text in ["ros", "ros, -minecraft", "website", "navigation2, tutorials", "nothing here"]:
         q = parse_query(text)
-        assert gh_monthly_matches(con, q, JAN, MAR) == all_rows_reference(con, q, JAN, MAR), text
-    assert all_rows_reference(con, parse_query("ros"), JAN, MAR)   # not trivially empty
+        assert gh_monthly_matches(con, q, JAN, MAR) == all_rows_reference(repo_month, q, JAN, MAR), text
+    assert all_rows_reference(repo_month, parse_query("ros"), JAN, MAR)   # not trivially empty
 
 
 def test_open_data_exposes_totals(make_data):
@@ -318,3 +307,54 @@ def test_thirty_stories_in_each_window_is_not_rough(make_data):
                     repo_months=ros_pushes({m: 5 for m in ALL_2020}),
                     hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
     assert search("ros", MAR, AUG, con).notes == ()
+
+
+def test_gh_files_from_different_builds_are_refused(tmp_path, make_data):
+    make_data(repo_months=[(1, "acme/ros", JAN, 1)])
+    old_names = (tmp_path / "gh_repo_names.parquet").read_bytes()
+    build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
+                tmp_path / "gh_name_month.parquet")                  # a newer build
+    (tmp_path / "gh_repo_names.parquet").write_bytes(old_names)      # pair it with an old file
+    with pytest.raises(RuntimeError, match="python -m pipeline.build_gh_names"):
+        open_data(tmp_path)
+
+
+def test_files_swapped_after_opening_are_refused_on_next_search(tmp_path, make_data):
+    con = make_data(stories=ros_stories({m: 20 for m in ALL_2020}),
+                    repo_months=ros_pushes({m: 5 for m in ALL_2020}),
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    search("ros", MAR, AUG, con)                                     # works before the swap
+    old_names = (tmp_path / "gh_repo_names.parquet").read_bytes()
+    build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
+                tmp_path / "gh_name_month.parquet")
+    (tmp_path / "gh_repo_names.parquet").write_bytes(old_names)
+    with pytest.raises(RuntimeError, match="different builds"):
+        search("ros", MAR, AUG, con)
+
+
+def test_hn_files_without_build_ids_are_refused(tmp_path, make_data, write_parquet):
+    make_data(hn_totals=[(JAN, 100)])
+    write_parquet(tmp_path / "hn_totals.parquet", HN_TOTALS_SCHEMA, [(JAN, 100)])  # no build ID
+    with pytest.raises(RuntimeError, match="python -m pipeline.hn_combine"):
+        open_data(tmp_path)
+
+
+def test_files_swapped_during_a_search_are_refused(tmp_path, make_data, monkeypatch):
+    # A copy that finishes while a search is reading must not yield mixed numbers.
+    import core.search
+    con = make_data(stories=ros_stories({m: 20 for m in ALL_2020}),
+                    repo_months=ros_pushes({m: 5 for m in ALL_2020}),
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    real_gh = core.search.gh_monthly_matches
+
+    def gh_then_swap(*args):
+        result = real_gh(*args)
+        old_names = (tmp_path / "gh_repo_names.parquet").read_bytes()
+        build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
+                    tmp_path / "gh_name_month.parquet")
+        (tmp_path / "gh_repo_names.parquet").write_bytes(old_names)
+        return result
+
+    monkeypatch.setattr(core.search, "gh_monthly_matches", gh_then_swap)
+    with pytest.raises(RuntimeError, match="different builds"):
+        search("ros", MAR, AUG, con)

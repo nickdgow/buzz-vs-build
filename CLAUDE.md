@@ -57,9 +57,14 @@ docs/       BUILD_PLAN.md
 
 - `gh_repo_month.parquet`: repo_id, repo_name, month, pushes, prs,
   contributors. Bots excluded; repos with 2+ human contributors in any month.
+  Source for the two search files below; search doesn't read it.
+- `gh_repo_names.parquet` and `gh_name_month.parquet`: search-ready GitHub
+  files (integer name IDs, lowercase names, pushes by name per month), built
+  by `python -m pipeline.build_gh_names`. They share a build ID.
 - `gh_totals.parquet`: monthly totals across all repos.
-- `hn_stories.parquet` and `hn_totals.parquet`: Hacker News stories and
-  monthly totals.
+- `hn_stories.parquet` (with a cleaned `title_lc`) and `hn_totals.parquet`:
+  Hacker News stories and monthly totals, built by
+  `python -m pipeline.hn_combine`. They share a build ID.
 
 **Stack:** Python 3 (in `.venv`), DuckDB, pandas, Plotly, Streamlit, pytest.
 Data sources: Google BigQuery (GH Archive) and the Hacker News Algolia API.
@@ -80,11 +85,11 @@ Docker and Caddy for hosting.
 - **Week 1 (Oct 5–11). Done Oct 7.** Guardrails, GitHub index (pushes only,
   through May 2026), HN backfill (240 monthly CSVs in `data/hn_months/`),
   taxonomy check. Open: BigQuery daily quota, blocked on the free tier.
-- **Week 2 (started early, Oct 7).** Done: HN data combined; search design
-  spec (`docs/specs/2026-10-07-search-design.md`); build steps 1–3: parser
-  (`core/query.py`), matching (`core/search.py`, `data/gh_repo_names.parquet`),
-  and `search()` with monthly metrics and tiles (`core/metrics.py`). Next:
-  build step 4, what-matched lists, concentration, speed levers, and the
-  per-query freshness check (may take two sessions). Known: searches take
-  9–11 s on 2 threads (target 2 s).
+- **Week 2 (started early, Oct 7).** Done: HN data; search design spec;
+  build steps 1–3 and 4a: parser, matching, `search()` with metrics and
+  tiles, and speed (about 0.5 s on the laptop, about 2 s at 2 threads) with
+  build-ID checks on every search. Next: step 4b, the what-matched lists,
+  concentration, GitHub thin-window rule, and title cleanup (soft hyphens,
+  HTML entities). Then the bare-bones Streamlit prototype (user's choice,
+  Oct 7).
 - Update this section at the end of each week.

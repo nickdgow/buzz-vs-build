@@ -16,7 +16,12 @@ from core.metrics import add_months, indexed, month_range, shares, trailing_aver
 from core.query import Query, parse_query
 
 DATA_DIR = Path("data")
-VIEWS = ("hn_stories", "gh_repo_month", "gh_repo_names", "hn_totals", "gh_totals")
+VIEWS = ("hn_stories", "hn_totals", "gh_repo_names", "gh_name_month", "gh_totals")
+# File pairs that must come from one build, and the command that rebuilds each.
+BUILD_PAIRS = {
+    ("gh_repo_names", "gh_name_month"): "python -m pipeline.build_gh_names",
+    ("hn_stories", "hn_totals"): "python -m pipeline.hn_combine",
+}
 
 # The comparison window: GitHub data starts Jan 2013 and is reliable through
 # May 2026 (docs/DATA_NOTES.md). Both sources use the same months.
@@ -27,32 +32,54 @@ MIN_MONTHS = 6
 # is shown but labeled rough (decided Oct 7; spec section 2).
 MIN_STORIES = 30
 
-# Titles: lowercase, and collapse whitespace runs (including non-breaking
-# spaces, which RE2's \s misses) so multi-word terms still match.
-HN_TEXT = r"lower(regexp_replace(title, '[\s\p{Z}]+', ' ', 'g'))"
-GH_TEXT = "lower(repo_name)"
+# Matched columns, prepared once at build time (spec section 2, "Matching"):
+# title_lc is lowercased and whitespace-collapsed by pipeline/hn_combine.py;
+# name_lc is lowercased by pipeline/build_gh_names.py.
+HN_TEXT = "title_lc"
+GH_TEXT = "name_lc"
+
+
+def _sql_path(path: Path) -> str:
+    """A file path as a SQL string literal. Paths come from our code, never from users."""
+    return "'" + str(path).replace("'", "''") + "'"
 
 
 def open_data(data_dir: Path = DATA_DIR) -> duckdb.DuckDBPyConnection:
     """Connect to DuckDB with one view per Parquet file, read from disk.
 
-    Refuses to open if gh_repo_names.parquet is missing or older than
-    gh_repo_month.parquet, since GitHub matches would then silently come from
-    an outdated list of names.
+    Also creates a build_ids view over the files' Parquet metadata. Raises
+    RuntimeError if paired files come from different builds (check_builds).
     """
     data_dir = Path(data_dir)
-    names = data_dir / "gh_repo_names.parquet"
-    repo_month = data_dir / "gh_repo_month.parquet"
-    if not names.exists() or names.stat().st_mtime < repo_month.stat().st_mtime:
-        raise RuntimeError(
-            "gh_repo_names.parquet is missing or older than gh_repo_month.parquet. "
-            "Rebuild it: python -m pipeline.build_gh_names")
     con = duckdb.connect()
     for view in VIEWS:
-        # Paths come from this module, never from user input.
-        path = str(data_dir / f"{view}.parquet").replace("'", "''")
-        con.execute(f"CREATE VIEW {view} AS SELECT * FROM read_parquet('{path}')")
+        con.execute(f"CREATE VIEW {view} AS SELECT * FROM read_parquet("
+                    f"{_sql_path(data_dir / f'{view}.parquet')})")
+    parts = []
+    for pair in BUILD_PAIRS:
+        files = ", ".join(_sql_path(data_dir / f"{view}.parquet") for view in pair)
+        parts.append(f"SELECT '{pair[0]}' AS pair, decode(value) AS build_id "
+                     f"FROM parquet_kv_metadata([{files}]) WHERE decode(key) = 'build_id'")
+    con.execute("CREATE VIEW build_ids AS " + " UNION ALL ".join(parts))
+    check_builds(con)
     return con
+
+
+def check_builds(con: duckdb.DuckDBPyConnection) -> None:
+    """Raise RuntimeError unless each file pair carries one shared build ID.
+
+    Called on every search: the views re-read the files on each query, so a
+    file replaced while the app runs (say, mid-copy) is caught, not miscounted.
+    A file with no build ID counts as a mismatch.
+    """
+    ok = dict(con.execute(
+        "SELECT pair, count(*) = 2 AND count(DISTINCT build_id) = 1 FROM build_ids GROUP BY pair"
+    ).fetchall())
+    for (first, second), command in BUILD_PAIRS.items():
+        if not ok.get(first):
+            raise RuntimeError(
+                f"{first}.parquet and {second}.parquet come from different builds "
+                f"(or predate build IDs). Rebuild both: {command}")
 
 
 def match_condition(text_sql: str, query: Query) -> tuple[str, dict[str, str]]:
@@ -81,15 +108,15 @@ def gh_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
                        start: date, end: date) -> dict[date, int]:
     """Matched GitHub pushes per month, start to end inclusive; months with none are absent.
 
-    Names are matched once in gh_repo_names (one row per repo and name), then
-    pushes are summed for the months when the repo had that name. A semi join
-    adds each repo-month at most once.
+    Lowercase names are matched once in gh_repo_names, then pushes are summed
+    in gh_name_month by integer name_id. Each name_id is one (repo_id,
+    repo_name) pair, so a repo counts only in the months it had that name.
     """
     condition, params = match_condition(GH_TEXT, query)
     rows = con.execute(f"""
-        WITH matched AS (SELECT repo_id, repo_name FROM gh_repo_names WHERE {condition})
-        SELECT g.month, sum(g.pushes) FROM gh_repo_month g
-        SEMI JOIN matched m ON g.repo_id = m.repo_id AND g.repo_name = m.repo_name
+        WITH matched AS (SELECT name_id FROM gh_repo_names WHERE {condition})
+        SELECT g.month, sum(g.pushes) FROM gh_name_month g
+        SEMI JOIN matched m ON g.name_id = m.name_id
         WHERE g.month BETWEEN $start AND $end
         GROUP BY g.month
     """, {**params, "start": start, "end": end}).fetchall()
@@ -165,6 +192,7 @@ def search(terms: str, start: date, end: date,
     query = parse_query(terms)
     check_range(start, end)
     con = con if con is not None else open_data()
+    check_builds(con)
 
     lookback = max(add_months(start, -2), FIRST_MONTH)
     months = month_range(lookback, end)
@@ -172,6 +200,9 @@ def search(terms: str, start: date, end: date,
     hn_matches = hn_monthly_matches(con, query, lookback, end)
     gh_matches = gh_monthly_matches(con, query, lookback, end)
     hn_totals, gh_totals = monthly_totals(con, lookback, end)
+    # Check again: a file replaced while the queries above ran (a refresh
+    # finishing mid-search) would otherwise mix builds in this one result.
+    check_builds(con)
 
     hn_share = shares(hn_matches, hn_totals, months)
     gh_share = shares(gh_matches, gh_totals, months)

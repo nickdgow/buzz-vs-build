@@ -79,3 +79,29 @@ def test_neighbors_are_averaged_not_compared_one_by_one():
 def test_last_month_is_compared_with_its_one_neighbor():
     counts = [(date(2010, 1, 1), 100), (date(2010, 2, 1), 100), (date(2010, 3, 1), 50)]
     assert flag_gaps(counts) == [date(2010, 3, 1)]
+
+
+def build_id_of(path) -> str:
+    return duckdb.execute("SELECT decode(value) FROM parquet_kv_metadata(?) "
+                          "WHERE decode(key) = 'build_id'", [str(path)]).fetchone()[0]
+
+
+def test_title_lc_is_lowercased_with_whitespace_collapsed(tmp_path):
+    months = tmp_path / "hn_months"
+    months.mkdir()
+    write_month(months, "hn_2007-01.csv", [
+        (1, "Digital Twin  Rocks", "pg", "2007-01-01 00:00:00", "", 1, 0)])
+    stories = tmp_path / "stories.parquet"
+    combine(months, stories, tmp_path / "totals.parquet")
+    assert duckdb.execute("SELECT title, title_lc FROM read_parquet(?)",
+                          [str(stories)]).fetchone() == ("Digital Twin  Rocks",
+                                                         "digital twin rocks")
+
+
+def test_stories_and_totals_share_the_returned_build_id(tmp_path):
+    months = tmp_path / "hn_months"
+    months.mkdir()
+    write_month(months, "hn_2007-01.csv", [(1, "Hello", "pg", "2007-01-01 00:00:00", "", 1, 0)])
+    stories, totals = tmp_path / "stories.parquet", tmp_path / "totals.parquet"
+    build_id = combine(months, stories, totals)
+    assert build_id and build_id_of(stories) == build_id_of(totals) == build_id
