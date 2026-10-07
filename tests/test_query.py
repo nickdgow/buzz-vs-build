@@ -9,7 +9,7 @@ from __future__ import annotations
 import duckdb
 import pytest
 
-from core.query import build_pattern
+from core.query import build_pattern, parse_query
 
 
 def matches(pattern: str, text: str) -> bool:
@@ -49,3 +49,61 @@ def matches(pattern: str, text: str) -> bool:
 ])
 def test_build_pattern_matching_rules(terms, text, expected):
     assert matches(build_pattern(terms), text) is expected
+
+
+def test_commas_separate_terms():
+    assert parse_query("ros, slam").include == ("ros", "slam")
+
+
+def test_leading_minus_excludes():
+    q = parse_query("ros, -rosbag, - gazebo")
+    assert q.include == ("ros",)
+    assert q.exclude == ("rosbag", "gazebo")
+
+
+def test_terms_are_lowercased_and_separators_normalized():
+    assert parse_query("Digital-Twin, ROS_Tutorials").include == ("digital twin", "ros tutorials")
+
+
+def test_hyphen_inside_a_term_is_a_separator_not_an_exclusion():
+    q = parse_query("state-of-the-art")
+    assert q.include == ("state of the art",)
+    assert q.exclude == ()
+
+
+def test_blank_pieces_and_whitespace_are_ignored():
+    assert parse_query(" ros ,, ,\n\tslam, ").include == ("ros", "slam")
+
+
+def test_duplicate_terms_collapse():
+    assert parse_query("ros, ROS, Ros").include == ("ros",)
+
+
+def test_patterns_match_included_and_excluded_terms():
+    q = parse_query("ros, -rosbag")
+    assert matches(q.include_pattern, "acme/ros_tutorials") is True
+    assert matches(q.exclude_pattern, "rosbag tools") is True
+    assert matches(q.exclude_pattern, "acme/ros_tutorials") is False
+
+
+def test_no_exclusions_means_no_exclude_pattern():
+    assert parse_query("ros").exclude_pattern is None
+
+
+@pytest.mark.parametrize("text", ["", "  , ,", "-minecraft", "-"])
+def test_input_without_an_included_term_is_rejected(text):
+    with pytest.raises(ValueError, match="at least one topic"):
+        parse_query(text)
+
+
+def test_twenty_terms_are_allowed_and_twenty_one_are_rejected():
+    twenty = ", ".join(f"term{i}" for i in range(20))
+    assert len(parse_query(twenty).include) == 20
+    with pytest.raises(ValueError, match="at most 20"):
+        parse_query(twenty + ", -term20")
+
+
+def test_sixty_character_term_is_allowed_and_sixty_one_is_rejected():
+    assert parse_query("a" * 60).include == ("a" * 60,)
+    with pytest.raises(ValueError, match="60 characters"):
+        parse_query("a" * 61)
