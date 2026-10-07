@@ -39,3 +39,41 @@ contributors in a month (350–450K) show only normal seasonal variation.
 **Possible later fix:** rebuild the index (about $4.50) counting contributors
 from pushes only, and extend the window once GH Archive's PR coverage is
 understood.
+
+## Taxonomy check against the Stern notebook, Oct 7, 2026
+
+The Week 1 "done when" check: run the notebook's five GitHub regex lists
+against `gh_repo_month.parquet` (Jan 2013 – Apr 2025) and compare with the
+notebook's saved charts. Free; local DuckDB only.
+
+The methods differ, so only the shape is comparable. The notebook matched
+repo names **or** the full event payload (commit messages, PR text), counted
+pushes and PRs, and kept bots. Our index matches repo names only, counts
+pushes only, and drops bots and one-person repos.
+
+| Taxonomy | GH growth 2020→24, ours | Notebook | Result |
+| --- | --- | --- | --- |
+| Simulation | +18.9% | +23.3% | Matches |
+| Robotics | +23.2% | +14.1% | Matches direction |
+| Embedded | +5.1% | +13.7% | Weaker |
+| Polymer AM | +0.9% | +11.8% | Flat, not rising |
+| Edge AI | −13.9% | +23.5% | Reversed |
+
+**Why Edge AI reverses:** in our index it is almost entirely Apache TVM and
+its forks (`apache/tvm`, `tqchen/tvm`, `masahi/tvm`, ...), so it tracks one
+project's life cycle, which peaked in 2022. The notebook's payload match
+caught any commit that mentioned these terms. The notebook's headline Edge AI
+insight does not replicate with repo-name matching.
+
+**Conclusion:** no pipeline bug. Repo-name matching is narrower, and a
+narrow taxonomy can end up measuring a single project.
+
+**Implications for search and taxonomies (Week 2–3):**
+
+- Patterns like `onnx[-_ ]runtime` need the separator to be optional
+  (`onnx[-_ ]?runtime`); as written, they miss `microsoft/onnxruntime`.
+- Short tokens such as `tvm` let one project dominate a category. The "what
+  matched" panel should make this visible, and curated "Try" chips should be
+  checked for single-project dominance.
+- Forks count as separate repos. Consider collapsing them later (needs fork
+  metadata; see the post-launch repo metadata upgrade).

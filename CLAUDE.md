@@ -77,6 +77,9 @@ Docker and Caddy for hosting.
 
 ## Current status
 
-- **Week 1 (Oct 5–11).** Done: repo, `.gitignore`, `.venv`, Claude Code
-  permission rules. Next: Phase 0 guardrails, then the GitHub index build.
+- **Week 1 (Oct 5–11). Done Oct 7.** Guardrails, GitHub index (pushes only,
+  through May 2026), HN backfill (240 monthly CSVs in `data/hn_months/`),
+  taxonomy check. Open: BigQuery daily quota, blocked on the free tier.
+- **Week 2 (started early, Oct 7).** Next: combine HN monthly files into
+  `hn_stories.parquet` and `hn_totals.parquet`, then the gap check.
 - Update this section at the end of each week.

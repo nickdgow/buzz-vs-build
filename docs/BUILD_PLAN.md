@@ -50,22 +50,24 @@ Make overspending impossible, then build the index once. Start the HN backfill e
 
 **Guardrails (~3 hours, original Phase 0, unchanged)**
 
-- [ ] Revoke the exposed Kaggle key; move secrets to a `.env` file listed in `.gitignore`
-- [ ] Create the repo with `pipeline/`, `core/`, `app/`, and `archive/` (original notebook)
-- [ ] Add `maximum_bytes_billed` to every query, a daily project quota, and budget alerts at $5 and $20
-- [ ] Update the dry-run helper's price to $6.25 per TiB; confirm a deliberately oversized query gets refused
+- [x] Revoke the exposed Kaggle key; move secrets to a `.env` file listed in `.gitignore`
+- [x] Create the repo with `pipeline/`, `core/`, `app/`, and `archive/` (original notebook); `core/` and `app/` appear with their first files, since Git doesn't track empty folders
+- [x] Add `maximum_bytes_billed` to every query and budget alerts at $5 and $20
+- [ ] Daily project quota: **blocked** until the account leaves the free tier (Google Cloud won't allow it yet); the per-query byte cap in `pipeline/bq_guard.py` is the backstop until then
+- [x] Update the dry-run helper's price to $6.25 per TiB; confirm a deliberately oversized query gets refused
 
 **GitHub index (~8 hours, original Phase 1 with fixes)**
 
-- [ ] Dry-run the index query with bot accounts filtered out (see Technical fixes); record the byte estimate
-- [ ] Run it into a table in your own dataset
-- [ ] Trim inside BigQuery before export: keep repos with 2+ human contributors in any month
-- [ ] Export as sharded Parquet to Cloud Storage, download, merge locally, then delete the cloud copies
-- [ ] Build `gh_totals.parquet` (monthly totals across all repos)
+- [x] Dry-run the index query with bot accounts filtered out (see Technical fixes); record the byte estimate
+- [x] Run it into a table in your own dataset
+- [x] Trim inside BigQuery before export: keep repos with 2+ human contributors in any month
+- [x] Export as sharded Parquet to Cloud Storage, download, merge locally, then delete the cloud copies
+- [x] Build `gh_totals.parquet` (monthly totals across all repos)
+- [x] Taxonomy check against the notebook (Oct 7): 3 of 5 match; Edge AI reverses because repo-name matching narrows it to one project. See `docs/DATA_NOTES.md`
 
 **HN backfill kickoff (~1 hour)**
 
-- [ ] Point `fetch_month` at 2006 through last month and let it run unattended, writing one file per month
+- [x] Point `fetch_month` at 2006 through last month and let it run unattended, writing one file per month (finished Oct 6: 240 months, no failures)
 
 **Done when:** both GitHub Parquet files are on your laptop, the five original taxonomies trend broadly like the notebook, and the HN backfill is running.
 
