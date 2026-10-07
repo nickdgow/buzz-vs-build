@@ -149,23 +149,79 @@ def hn_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
     return hn_matches(con, query, start, start, end).monthly
 
 
-def gh_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
-                       start: date, end: date) -> dict[date, int]:
-    """Matched GitHub pushes per month, start to end inclusive; months with none are absent.
+@dataclass(frozen=True)
+class RepoMatch:
+    """One matched GitHub repo for the what-matched list, under its latest matching name."""
 
-    Lowercase names are matched once in gh_repo_names, then pushes are summed
-    in gh_name_month by integer name_id. Each name_id is one (repo_id,
-    repo_name) pair, so a repo counts only in the months it had that name.
+    name: str
+    pushes: int
+    url: str
+
+
+@dataclass(frozen=True)
+class GhMatches:
+    """Matched pushes per month (lookback..end), plus repo facts for the tiles and lists."""
+
+    monthly: dict[date, int]
+    top_repos: tuple[RepoMatch, ...]
+    range_pushes: int
+    start_repos: int
+    end_repos: int
+
+
+def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
+               lookback: date, start: date, end: date) -> GhMatches:
+    """Match lowercase names once; return the monthly series, top repos, and repo counts.
+
+    Pushes are read from gh_name_month by integer name_id (a semi join, the fast
+    path). Each name_id is one (repo_id, repo_name) pair, so a repo counts only
+    in the months it had a matching name. The file also carries repo_id, so
+    renamed repos group as one without another join. Top repos and
+    range_pushes cover start..end. start_repos and end_repos count distinct
+    repos with pushes in the 3-month windows behind the start and end averages.
+    Names are looked up only for the repos shown; ties at the TOP_N cutoff
+    fall back to repo ID.
     """
     condition, params = match_condition(GH_TEXT, query)
-    rows = con.execute(f"""
-        WITH matched AS (SELECT name_id FROM gh_repo_names WHERE {condition})
-        SELECT g.month, sum(g.pushes) FROM gh_name_month g
-        SEMI JOIN matched m ON g.name_id = m.name_id
-        WHERE g.month BETWEEN $start AND $end
-        GROUP BY g.month
-    """, {**params, "start": start, "end": end}).fetchall()
-    return {month: int(pushes) for month, pushes in rows}
+    monthly, top, range_pushes, start_repos, end_repos = con.execute(f"""
+        WITH matched AS MATERIALIZED (SELECT name_id FROM gh_repo_names WHERE {condition}),
+        hits AS MATERIALIZED (
+            SELECT g.name_id, g.repo_id, g.month, g.pushes FROM gh_name_month g
+            SEMI JOIN matched m ON g.name_id = m.name_id
+            WHERE g.month BETWEEN $lookback AND $end),
+        per_repo AS MATERIALIZED (
+            SELECT repo_id,
+                   arg_max(name_id, month) FILTER (WHERE month >= $start) AS name_id,
+                   coalesce(sum(pushes) FILTER (WHERE month >= $start), 0) AS pushes,
+                   bool_or(pushes > 0 AND month <= $start) AS in_start,
+                   bool_or(pushes > 0 AND month >= $end_window) AS in_end
+            FROM hits GROUP BY repo_id),
+        top AS MATERIALIZED (
+            SELECT * FROM per_repo WHERE pushes > 0 ORDER BY pushes DESC, repo_id LIMIT {TOP_N})
+        SELECT
+            (SELECT list({{'month': month, 'pushes': pushes}})
+               FROM (SELECT month, sum(pushes) AS pushes FROM hits GROUP BY month)),
+            (SELECT list({{'name': n.repo_name, 'pushes': t.pushes}}
+                         ORDER BY t.pushes DESC, n.repo_name)
+               FROM top t JOIN gh_repo_names n ON n.name_id = t.name_id),
+            (SELECT coalesce(sum(pushes), 0) FROM per_repo),
+            (SELECT count(*) FILTER (WHERE in_start) FROM per_repo),
+            (SELECT count(*) FILTER (WHERE in_end) FROM per_repo)
+    """, {**params, "lookback": lookback, "start": start, "end": end,
+          "end_window": add_months(end, -2)}).fetchone()
+    return GhMatches(
+        monthly={row["month"]: int(row["pushes"]) for row in monthly or []},
+        top_repos=tuple(RepoMatch(name=r["name"], pushes=int(r["pushes"]),
+                                  url=f"https://github.com/{r['name']}") for r in top or []),
+        range_pushes=int(range_pushes),
+        start_repos=start_repos,
+        end_repos=end_repos)
+
+
+def gh_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
+                       start: date, end: date) -> dict[date, int]:
+    """Matched GitHub pushes per month, start to end inclusive; months with none are absent."""
+    return gh_matches(con, query, start, start, end).monthly
 
 
 def check_range(start: date, end: date) -> None:
@@ -313,4 +369,5 @@ def search(terms: str, start: date, end: date,
         gh_start_pushes=sum(gh_matches.get(m, 0) for m in months[:first + 1]),
         gh_end_pushes=sum(gh_matches.get(m, 0) for m in months[-3:]),
     )
+
 

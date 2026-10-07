@@ -8,8 +8,8 @@ import duckdb
 import pytest
 
 from core.query import parse_query
-from core.search import (check_range, gh_monthly_matches, hn_matches, hn_monthly_matches,
-                         open_data, search)
+from core.search import (check_range, gh_matches, gh_monthly_matches, hn_matches,
+                         hn_monthly_matches, open_data, search)
 from pipeline.build_gh_names import build_names
 from pipeline.hn_combine import CLEAN_TITLE
 
@@ -374,3 +374,25 @@ def test_top_stories_rank_by_points_then_newest_within_the_range(make_data):
 def test_top_stories_are_capped_at_20(make_data):
     con = make_data(stories=[("ros", MAR, p) for p in range(25)])
     assert len(hn_matches(con, parse_query("ros"), MAR, MAR, AUG).top_stories) == 20
+
+
+def test_top_repos_group_renames_and_show_the_latest_matching_name(make_data):
+    con = make_data(repo_months=[
+        (1, "acme/ros-old", MAR, 5), (1, "acme/ros-new", APR, 5),   # one repo, renamed
+        (2, "x/ros", MAR, 7),
+        (3, "y/ros", JAN, 50),                                     # lookback only
+        (4, "z/website", MAR, 99)])                                 # no match
+    gh = gh_matches(con, parse_query("ros"), JAN, MAR, AUG)
+    assert [(r.name, r.pushes) for r in gh.top_repos] == [("acme/ros-new", 10), ("x/ros", 7)]
+    assert gh.top_repos[0].url == "https://github.com/acme/ros-new"
+    assert gh.range_pushes == 17
+    assert gh.monthly == {JAN: 50, MAR: 12, APR: 5}
+
+
+def test_repo_counts_cover_the_windows_behind_the_averages(make_data):
+    con = make_data(repo_months=[
+        (1, "a/ros", JAN, 1), (2, "b/ros", MAR, 1), (2, "b/ros", AUG, 1),
+        (3, "c/ros", JUL, 1), (4, "d/ros", MAY, 1),
+        (5, "e/ros", FEB, 0)])                                      # a PR-only month
+    gh = gh_matches(con, parse_query("ros"), JAN, MAR, AUG)
+    assert (gh.start_repos, gh.end_repos) == (2, 2)   # Jan–Mar: a, b; Jun–Aug: b, c
