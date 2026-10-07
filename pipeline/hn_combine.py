@@ -1,8 +1,9 @@
 """Combine the monthly HN CSVs into Parquet, then flag months that look incomplete.
 
 Reads data/hn_months/hn_YYYY-MM.csv (written by pipeline.hn_backfill) and writes:
-    data/hn_stories.parquet  one row per story, sorted by time
+    data/hn_stories.parquet  one row per story, sorted by time, with title_lc for matching
     data/hn_totals.parquet   stories per month (the denominator for share)
+Both files carry one build_id in their Parquet metadata; search refuses a mismatched pair.
 
 DuckDB streams from disk to disk, so the 4.8M stories never sit in memory.
 
@@ -12,6 +13,7 @@ Usage:
 
 from __future__ import annotations
 
+import uuid
 from datetime import date
 from pathlib import Path
 
@@ -21,9 +23,14 @@ MONTHS_DIR = Path("data/hn_months")
 STORIES_PATH = Path("data/hn_stories.parquet")
 TOTALS_PATH = Path("data/hn_totals.parquet")
 
+# Titles for matching: lowercase, with whitespace runs (including non-breaking
+# spaces, which RE2's \s misses) collapsed, so multi-word terms match. Built
+# once here so search() doesn't redo it for 4.8M titles on every query.
+CLEAN_TITLE = r"lower(regexp_replace(title, '[\s\p{Z}]+', ' ', 'g'))"
+
 # Quote and escape are stated, not auto-detected: Python's csv module escapes
 # a quote inside a title by doubling it, and DuckDB's guess missed that.
-STORIES_SQL = """
+STORIES_SQL = f"""
 SELECT
   CAST("Object ID" AS BIGINT)                         AS id,
   Title                                               AS title,
@@ -32,7 +39,8 @@ SELECT
   URL                                                 AS url,
   CAST(Points AS INTEGER)                             AS points,
   CAST("Number of Comments" AS INTEGER)               AS num_comments,
-  CAST(date_trunc('month', CAST("Created At" AS TIMESTAMP)) AS DATE) AS month
+  CAST(date_trunc('month', CAST("Created At" AS TIMESTAMP)) AS DATE) AS month,
+  {CLEAN_TITLE}                                       AS title_lc
 FROM read_csv($glob, header = true, all_varchar = true,
               quote = '"', escape = '"', strict_mode = true)
 ORDER BY created_at
@@ -46,12 +54,21 @@ ORDER BY month
 """
 
 
-def combine(months_dir: Path, stories_path: Path, totals_path: Path) -> None:
-    """Write the stories and monthly-totals Parquet files from the monthly CSVs."""
+def sql_path(path: Path) -> str:
+    """A file path as a SQL string literal. Paths come from our code, never from users."""
+    return "'" + str(path).replace("'", "''") + "'"
+
+
+def combine(months_dir: Path, stories_path: Path, totals_path: Path) -> str:
+    """Write the stories and monthly-totals Parquet files, stamped with one build ID; return it."""
+    build_id = uuid.uuid4().hex
+    options = f"FORMAT parquet, KV_METADATA {{build_id: '{build_id}'}}"
     con = duckdb.connect()
     glob = str(Path(months_dir) / "hn_*.csv")
-    con.sql(STORIES_SQL, params={"glob": glob}).write_parquet(str(stories_path))
-    con.sql(TOTALS_SQL, params={"stories": str(stories_path)}).write_parquet(str(totals_path))
+    con.execute(f"COPY ({STORIES_SQL}) TO {sql_path(stories_path)} ({options})", {"glob": glob})
+    con.execute(f"COPY ({TOTALS_SQL}) TO {sql_path(totals_path)} ({options})",
+                {"stories": str(stories_path)})
+    return build_id
 
 
 def flag_gaps(counts: list[tuple[date, int]], drop: float = 0.4) -> list[date]:

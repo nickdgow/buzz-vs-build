@@ -11,6 +11,7 @@ from core.query import parse_query
 from core.search import (check_range, gh_monthly_matches, hn_monthly_matches, open_data,
                          search)
 from pipeline.build_gh_names import build_names
+from pipeline.hn_combine import CLEAN_TITLE
 
 DEC, JAN, FEB, MAR = date(2019, 12, 1), date(2020, 1, 1), date(2020, 2, 1), date(2020, 3, 1)
 APR, MAY, JUN, JUL, AUG = (date(2020, m, 1) for m in range(4, 9))
@@ -30,10 +31,12 @@ def make_data(tmp_path, write_parquet):
     def _make(stories=(), repo_months=(), hn_totals=(), gh_totals=()):
         write_parquet(tmp_path / "hn_stories.parquet", STORY_SCHEMA, [
             (i, title, "pg", datetime(m.year, m.month, 1), "", 1, 0, m)
-            for i, (title, m) in enumerate(stories)])
+            for i, (title, m) in enumerate(stories)],
+            select=f"*, {CLEAN_TITLE} AS title_lc", build_id="hn-test")
         write_parquet(tmp_path / "gh_repo_month.parquet", REPO_MONTH_SCHEMA, [
             (repo_id, name, m, pushes, 0, 2) for repo_id, name, m, pushes in repo_months])
-        write_parquet(tmp_path / "hn_totals.parquet", HN_TOTALS_SCHEMA, list(hn_totals))
+        write_parquet(tmp_path / "hn_totals.parquet", HN_TOTALS_SCHEMA, list(hn_totals),
+                      build_id="hn-test")
         write_parquet(tmp_path / "gh_totals.parquet", GH_TOTALS_SCHEMA,
                       [(m, pushes, 0, 0) for m, pushes in gh_totals])
         build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
