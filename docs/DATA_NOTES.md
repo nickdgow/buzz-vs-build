@@ -61,6 +61,12 @@ understood.
   explicitly.
 - 9 stories have empty titles. They can never match a search, so they're
   left in.
+- **Apostrophes changed in 2024.** Curly apostrophes (’) were 30–51% of
+  apostrophe titles from 2013 to 2023, then about 1% from 2024 on, so the
+  source apparently started straightening them. A straight-only match made
+  "moore's law" look like it rose from 17 stories (2022) to 41 (2024); the
+  real numbers are 54 → 41. `core/query.py` treats all apostrophes as equal
+  (found by the Oct 7 code review).
 
 ## Taxonomy check against the Stern notebook, Oct 7, 2026
 

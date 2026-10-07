@@ -119,6 +119,7 @@ Add one AI feature that clearly earns its place, then put the app online.
 **AI search assist (~5 hours)**
 
 - [ ] A fuzzy topic ("small robots that see") goes to Claude Haiku, which returns include and exclude terms as JSON
+- [ ] Suggest versioned and spelling variants automatically (`c++` → `c++20, c++17`; `node.js` → `nodejs`), since search treats digits and dots literally (decided Oct 7; about 1,700 HN titles say "c++" followed by a version number)
 - [ ] Show the suggested terms as editable chips before the search runs, so the user stays in control
 - [ ] Cache each expansion, rate-limit per visitor, and set a monthly spend cap in the Anthropic Console
 - [ ] If the API fails, fall back silently to plain search

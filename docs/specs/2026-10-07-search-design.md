@@ -27,17 +27,24 @@ first-time user.
 - **Commas mean OR.** Each comma-separated piece is a term. Blank pieces and
   surrounding spaces are ignored.
 - **A leading minus means exclude.** A story or repo matching any excluded
-  term is dropped, even if it also matches an included term.
+  term is dropped, even if it also matches an included term. A minus right
+  after a space inside a piece (`ros -slam`, search-engine style) raises an
+  error that says to use a comma, instead of silently becoming the phrase
+  `ros slam`.
+- **Apostrophes.** Straight `'` and curly `‘` `’` match each other. HN titles
+  were about half curly until 2023 and about 1% curly from 2024 (see
+  `docs/DATA_NOTES.md`), and phones type curly ones.
 - **Lowercase.** All comparison is case-insensitive.
 - **Flexible joins.** A term is split into words on runs of spaces, hyphens,
   and underscores. Between words, the pattern accepts one space, hyphen, or
   underscore, or nothing: `digital twin` matches `Digital Twin`,
   `digital-twin`, `digital_twin`, `digitaltwin`.
-- **Whole words.** The character before and after a match must be a
-  non-letter, non-digit, or the start or end of the text: `ros` matches
-  `ros_tutorials` and `ros-planning/x`, but not `across`, `rosetta`, or
-  `ros2`. Boundaries use `[^a-z0-9]`, not regex `\b`, because `\b` treats `_`
-  as part of a word and would miss `ros_tutorials`.
+- **Whole words.** The character before and after a match must not be a
+  letter or digit in any language (RE2 `\p{L}`, `\p{N}`), or must be the
+  start or end of the text: `ros` matches `ros_tutorials` and
+  `ros-planning/x`, but not `across`, `rosetta`, or `ros2`, and `caf` does
+  not match `café`. Regex `\b` is not used because it treats `_` as part of
+  a word and would miss `ros_tutorials`.
 - **Escaping.** Every word is regex-escaped, so `c++` and `node.js` match
   those exact characters. User text can never act as pattern syntax.
 - **Parameters only.** The finished patterns reach DuckDB as query
@@ -68,7 +75,10 @@ sides stop at May 2026 so every comparison covers the same months (see
 **Matching.**
 
 - HN: a story matches if its lowercased title matches `include_pattern` and
-  does not match `exclude_pattern`.
+  does not match `exclude_pattern`. Collapse runs of whitespace (including
+  non-breaking spaces) in titles to one space before matching; about 2,250
+  titles have double or non-breaking spaces that would otherwise miss
+  multi-word terms.
 - GitHub: match lowercased names in `gh_repo_names.parquet` (one row per
   distinct `repo_id, repo_name` pair), then sum pushes from
   `gh_repo_month.parquet` joining on **both** `repo_id` and `repo_name`.

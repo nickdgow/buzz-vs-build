@@ -80,7 +80,8 @@ Docker and Caddy for hosting.
 - **Week 1 (Oct 5–11). Done Oct 7.** Guardrails, GitHub index (pushes only,
   through May 2026), HN backfill (240 monthly CSVs in `data/hn_months/`),
   taxonomy check. Open: BigQuery daily quota, blocked on the free tier.
-- **Week 2 (started early, Oct 7).** Done: HN data combined into
-  `hn_stories.parquet` and `hn_totals.parquet`; gap check clean. Next: the
-  search engine, `core/search.py` (input parsing first).
+- **Week 2 (started early, Oct 7).** Done: HN data combined; search design
+  spec (`docs/specs/2026-10-07-search-design.md`); search-box parser
+  (`core/query.py`). Next: build step 2, `gh_repo_names.parquet` and
+  matching in `core/search.py`.
 - Update this section at the end of each week.
