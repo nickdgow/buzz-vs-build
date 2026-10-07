@@ -13,6 +13,7 @@ Usage:
 
 from __future__ import annotations
 
+import html
 import uuid
 from datetime import date
 from pathlib import Path
@@ -30,19 +31,31 @@ CLEAN_TITLE = r"lower(regexp_replace(title, '[\s\p{Z}]+', ' ', 'g'))"
 
 # Quote and escape are stated, not auto-detected: Python's csv module escapes
 # a quote inside a title by doubling it, and DuckDB's guess missed that.
+CSV_SOURCE = """read_csv($glob, header = true, all_varchar = true,
+                         quote = '"', escape = '"', strict_mode = true)"""
+
+# Titles that may hold HTML entities (&#8217;) or soft hyphens (U+00AD):
+# about 650 of 4.8M. They're fixed in Python (display_title) and joined back.
+NEEDS_CLEANUP_SQL = f"""
+SELECT CAST("Object ID" AS BIGINT) AS id, Title AS title
+FROM {CSV_SOURCE}
+WHERE contains(Title, '&') OR contains(Title, chr(173))
+"""
+
 STORIES_SQL = f"""
-SELECT
-  CAST("Object ID" AS BIGINT)                         AS id,
-  Title                                               AS title,
-  Author                                              AS author,
-  CAST("Created At" AS TIMESTAMP)                     AS created_at,
-  URL                                                 AS url,
-  CAST(Points AS INTEGER)                             AS points,
-  CAST("Number of Comments" AS INTEGER)               AS num_comments,
-  CAST(date_trunc('month', CAST("Created At" AS TIMESTAMP)) AS DATE) AS month,
-  {CLEAN_TITLE}                                       AS title_lc
-FROM read_csv($glob, header = true, all_varchar = true,
-              quote = '"', escape = '"', strict_mode = true)
+SELECT *, {CLEAN_TITLE} AS title_lc FROM (
+  SELECT
+    CAST(r."Object ID" AS BIGINT)                       AS id,
+    coalesce(f.title, r.Title)                          AS title,
+    r.Author                                            AS author,
+    CAST(r."Created At" AS TIMESTAMP)                   AS created_at,
+    r.URL                                               AS url,
+    CAST(r.Points AS INTEGER)                           AS points,
+    CAST(r."Number of Comments" AS INTEGER)             AS num_comments,
+    CAST(date_trunc('month', CAST(r."Created At" AS TIMESTAMP)) AS DATE) AS month
+  FROM {CSV_SOURCE} r
+  LEFT JOIN title_fixes f ON f.id = CAST(r."Object ID" AS BIGINT)
+)
 ORDER BY created_at
 """
 
@@ -52,6 +65,12 @@ FROM read_parquet($stories)
 GROUP BY month
 ORDER BY month
 """
+
+
+def display_title(raw: str) -> str:
+    """A title as readers should see it: HTML entities decoded (&#8217; becomes ’)
+    and invisible soft hyphens (U+00AD) removed, so words also match search."""
+    return html.unescape(raw).replace("\u00ad", "")
 
 
 def sql_path(path: Path) -> str:
@@ -65,6 +84,11 @@ def combine(months_dir: Path, stories_path: Path, totals_path: Path) -> str:
     options = f"FORMAT parquet, KV_METADATA {{build_id: '{build_id}'}}"
     con = duckdb.connect()
     glob = str(Path(months_dir) / "hn_*.csv")
+    fixes = [(story_id, display_title(title)) for story_id, title
+             in con.execute(NEEDS_CLEANUP_SQL, {"glob": glob}).fetchall()]
+    con.execute("CREATE TEMP TABLE title_fixes (id BIGINT, title VARCHAR)")
+    if fixes:
+        con.executemany("INSERT INTO title_fixes VALUES (?, ?)", fixes)
     con.execute(f"COPY ({STORIES_SQL}) TO {sql_path(stories_path)} ({options})", {"glob": glob})
     con.execute(f"COPY ({TOTALS_SQL}) TO {sql_path(totals_path)} ({options})",
                 {"stories": str(stories_path)})
