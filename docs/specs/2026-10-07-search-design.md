@@ -79,7 +79,9 @@ box text and `start`/`end` are first-of-month dates.
 `gh_repo_month.parquet` (the BigQuery export). Search never reads
 `gh_repo_month.parquet`, so the 1.8 GB file doesn't need to be on the server.
 
-**Date range.** Jan 2013 – May 2026 inclusive, at least 6 months. Out of
+**Date range.** Jan 2015 – May 2026 inclusive, at least 6 months (changed
+from Jan 2013 on Oct 7: GitHub repo names lack the owner before 2015; see
+`docs/DATA_NOTES.md`). Out of
 bounds or too short raises `ValueError`. HN data runs to Sep 2026, but both
 sides stop at May 2026 so every comparison covers the same months (see
 `docs/DATA_NOTES.md`).
@@ -102,7 +104,7 @@ sides stop at May 2026 so every comparison covers the same months (see
 | --- | --- |
 | `hn_stories`, `gh_pushes` | Raw matched volume (the small volume bars) |
 | `hn_share`, `gh_share` | Matches ÷ that platform's total for the month (`hn_totals.stories`, `gh_totals.pushes`); 0 if the total is 0 or missing |
-| `hn_avg`, `gh_avg` | Trailing 3-month average of share (this month and the 2 before). Uses months before `start` when they exist; Jan and Feb 2013 average over the months available |
+| `hn_avg`, `gh_avg` | Trailing 3-month average of share (this month and the 2 before). Uses months before `start` when they exist; Jan and Feb 2015 average over the months available |
 | `hn_index`, `gh_index` | `avg ÷ avg at start × 100`; both lines start at exactly 100 |
 | `signal_to_code` | `hn_index ÷ gh_index` |
 
@@ -195,7 +197,7 @@ what-matched lists. No pandas in `core/`; Streamlit brings it in Week 3.
   fixture.
 - Metrics: growth, index, and signal-to-code against hand-calculated values;
   months with no matches are 0; nothing after May 2026; ranges under 6
-  months or outside Jan 2013 – May 2026 raise; an empty start returns None
+  months or outside Jan 2015 – May 2026 raise; an empty start returns None
   with a reason.
 - What matched: top-20 ordering and ties; concentration value.
 

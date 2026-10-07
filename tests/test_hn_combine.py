@@ -6,9 +6,10 @@ import csv
 from datetime import date
 
 import duckdb
+import pytest
 
 from pipeline.hn_backfill import COLUMNS
-from pipeline.hn_combine import combine, flag_gaps
+from pipeline.hn_combine import combine, display_title, flag_gaps
 
 
 def write_month(dir_, name: str, rows: list[tuple]) -> None:
@@ -105,3 +106,30 @@ def test_stories_and_totals_share_the_returned_build_id(tmp_path):
     stories, totals = tmp_path / "stories.parquet", tmp_path / "totals.parquet"
     build_id = combine(months, stories, totals)
     assert build_id and build_id_of(stories) == build_id_of(totals) == build_id
+
+
+@pytest.mark.parametrize("raw, shown", [
+    ("wasn&#8217;t", "wasn’t"),
+    ("&lt;canvas&gt; &amp; you", "<canvas> & you"),
+    ("eye\u00adtracking", "eyetracking"),
+    ("AT&T earnings", "AT&T earnings"),
+    ("Generics&macros", "Generics&macros"),       # not &macr (¯) + "os"
+    ("cops&paranoia", "cops&paranoia"),           # not &para (¶) + "noia"
+    ("Tom &amp Jerry", "Tom & Jerry"),            # bare &amp before a space
+    ("plain title", "plain title"),
+])
+def test_display_title(raw, shown):
+    assert display_title(raw) == shown
+
+
+def test_combine_stores_display_titles_and_matches_on_them(tmp_path):
+    months = tmp_path / "hn_months"
+    months.mkdir()
+    write_month(months, "hn_2007-01.csv", [
+        (1, "Eye\u00adTracking wasn&#8217;t easy", "pg", "2007-01-01 00:00:00", "", 1, 0),
+        (2, "Plain", "pg", "2007-01-02 00:00:00", "", 1, 0)])
+    stories = tmp_path / "stories.parquet"
+    combine(months, stories, tmp_path / "totals.parquet")
+    assert duckdb.execute("SELECT title, title_lc FROM read_parquet(?) ORDER BY id",
+                          [str(stories)]).fetchall() == [
+        ("EyeTracking wasn’t easy", "eyetracking wasn’t easy"), ("Plain", "plain")]

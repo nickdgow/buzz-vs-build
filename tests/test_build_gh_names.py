@@ -42,7 +42,7 @@ def test_name_file_has_one_row_per_repo_and_name_with_a_lowercase_copy(tmp_path,
 def test_name_ids_link_pushes_back_to_their_repo_and_name(tmp_path, write_parquet):
     _, _, names, name_month = build(tmp_path, write_parquet)
     rows = duckdb.execute(
-        "SELECT n.repo_id, n.repo_name, m.month, m.pushes FROM read_parquet(?) m "
+        "SELECT m.repo_id, n.repo_name, m.month, m.pushes FROM read_parquet(?) m "
         "JOIN read_parquet(?) n USING (name_id) ORDER BY ALL",
         [str(name_month), str(names)]).fetchall()
     assert rows == [(1, "acme/ROS-demo", JAN, 7), (1, "acme/ROS-demo", FEB, 3),

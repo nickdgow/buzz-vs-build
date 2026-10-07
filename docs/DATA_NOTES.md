@@ -40,6 +40,25 @@ contributors in a month (350–450K) show only normal seasonal variation.
 from pushes only, and extend the window once GH Archive's PR coverage is
 understood.
 
+## GitHub repo names before 2015 lack the owner (found Oct 7, 2026)
+
+Every repo name in the index for 2013 and 2014 is the project alone
+(`navigation2`), not `owner/project` (`ros-planning/navigation2`), because GH
+Archive's older event format didn't record the owner. From Jan 2015 on, every
+name has its owner.
+
+Search matches the owner as well as the project, so owner-only matches start
+abruptly in Jan 2015. In 2015–16 they're 56% of Robotics' matched pushes
+(`ros-planning/*`, `ros2/*`), 54% for "google", and 94% for "microsoft".
+Robotics' matched pushes went from 2,297 (Dec 2014) to 4,168 (Jan 2015), and
+"microsoft" from 59 to 637: format changes, not real trends.
+
+**Decision:** the comparison window starts **Jan 2015** (`FIRST_MONTH` in
+`core/search.py`). Matching stays consistent and owner matching is kept.
+2013–14 GitHub data remains in the files but is never shown or averaged.
+Repairing old names from later names of the same repo ID was considered, but
+repos that ended before 2015 would stay owner-less.
+
 ## Hacker News (Algolia API), combined Oct 7, 2026
 
 `pipeline/hn_combine.py` turned 240 monthly CSVs (Oct 2006 – Sep 2026) into

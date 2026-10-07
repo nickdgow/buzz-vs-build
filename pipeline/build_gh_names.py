@@ -2,7 +2,8 @@
 
 - gh_repo_names.parquet: one row per distinct (repo_id, repo_name), with an
   integer name_id and a lowercased copy (name_lc) for matching.
-- gh_name_month.parquet: pushes per name_id per month.
+- gh_name_month.parquet: pushes per name_id per month, with repo_id so search
+  can group renamed repos without another join.
 
 Search matches the ~22M lowercase names, then sums pushes by integer ID,
 about 4x faster than joining on text (docs/specs/2026-10-07-search-design.md).
@@ -45,7 +46,7 @@ def build_names(repo_month: Path, names: Path, name_month: Path) -> str:
     """, [str(repo_month)])
     # IS NOT DISTINCT FROM keeps the index's (NULL, NULL) repo row joined.
     con.execute(f"""
-        COPY (SELECT n.name_id, g.month, g.pushes
+        COPY (SELECT n.name_id, n.repo_id, g.month, g.pushes
               FROM read_parquet(?) g JOIN read_parquet(?) n
                 ON g.repo_id IS NOT DISTINCT FROM n.repo_id
                AND g.repo_name IS NOT DISTINCT FROM n.repo_name

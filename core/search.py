@@ -1,13 +1,14 @@
 """Search the local data for one topic (docs/specs/2026-10-07-search-design.md).
 
-Build steps 2–3: matching (HN titles; GitHub repo names in each month) and
-monthly metrics with headline tiles. Step 4 adds the what-matched lists.
+Build steps 2–4: matching (HN titles; GitHub repo names in each month),
+monthly metrics with headline tiles and notes, the what-matched lists, and
+build-ID checks on every search.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import duckdb
@@ -23,14 +24,22 @@ BUILD_PAIRS = {
     ("hn_stories", "hn_totals"): "python -m pipeline.hn_combine",
 }
 
-# The comparison window: GitHub data starts Jan 2013 and is reliable through
-# May 2026 (docs/DATA_NOTES.md). Both sources use the same months.
-FIRST_MONTH = date(2013, 1, 1)
+# The comparison window (docs/DATA_NOTES.md). GitHub repo names include the
+# owner only from Jan 2015, so owner matches (ros-planning/*) would fake a jump
+# there; GitHub data is reliable through May 2026. Both sources use the same months.
+FIRST_MONTH = date(2015, 1, 1)
 LAST_MONTH = date(2026, 5, 1)
 MIN_MONTHS = 6
 # Talk growth resting on fewer stories than this in its start or end window
 # is shown but labeled rough (decided Oct 7; spec section 2).
 MIN_STORIES = 30
+# Length of the what-matched lists (spec section 2, "What matched").
+TOP_N = 20
+# Code growth resting on fewer distinct repos than this in its start or end
+# window is labeled rough; a top repo with more than this share of matched
+# pushes gets a concentration note (decided Oct 7; spec section 2).
+MIN_REPOS = 30
+CONCENTRATION = 0.5
 
 # Matched columns, prepared once at build time (spec section 2, "Matching"):
 # title_lc is lowercased and whitespace-collapsed by pipeline/hn_combine.py;
@@ -92,35 +101,134 @@ def match_condition(text_sql: str, query: Query) -> tuple[str, dict[str, str]]:
     return condition, params
 
 
+@dataclass(frozen=True)
+class StoryMatch:
+    """One matched HN story for the what-matched list."""
+
+    id: int
+    title: str
+    created_at: datetime
+    points: int
+    num_comments: int
+    url: str
+    hn_url: str
+
+
+@dataclass(frozen=True)
+class HnMatches:
+    """Matched stories per month (lookback..end) and the top stories (start..end)."""
+
+    monthly: dict[date, int]
+    top_stories: tuple[StoryMatch, ...]
+
+
+def hn_matches(con: duckdb.DuckDBPyConnection, query: Query,
+               lookback: date, start: date, end: date) -> HnMatches:
+    """Match HN titles once; return the monthly series and the top stories by points.
+
+    Top stories are ordered by points, then newest, then ID, and come only from
+    start..end; the lookback months only feed the monthly series.
+    """
+    condition, params = match_condition(HN_TEXT, query)
+    monthly, top = con.execute(f"""
+        WITH hits AS MATERIALIZED (
+            SELECT id, title, created_at, points, num_comments, url, month FROM hn_stories
+            WHERE month BETWEEN $lookback AND $end AND {condition})
+        SELECT
+            (SELECT list({{'month': month, 'n': n}})
+               FROM (SELECT month, count(*) AS n FROM hits GROUP BY month)),
+            (SELECT list({{'id': id, 'title': title, 'created_at': created_at, 'points': points,
+                          'num_comments': num_comments, 'url': url}}
+                         ORDER BY points DESC, created_at DESC, id)
+               FROM (SELECT * FROM hits WHERE month >= $start
+                     ORDER BY points DESC, created_at DESC, id LIMIT {TOP_N}))
+    """, {**params, "lookback": lookback, "start": start, "end": end}).fetchone()
+    return HnMatches(
+        monthly={row["month"]: row["n"] for row in monthly or []},
+        top_stories=tuple(
+            StoryMatch(**story, hn_url=f"https://news.ycombinator.com/item?id={story['id']}")
+            for story in top or []))
+
+
 def hn_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
                        start: date, end: date) -> dict[date, int]:
     """Matched HN stories per month, start to end inclusive; months with none are absent."""
-    condition, params = match_condition(HN_TEXT, query)
-    rows = con.execute(f"""
-        SELECT month, count(*) FROM hn_stories
-        WHERE month BETWEEN $start AND $end AND {condition}
-        GROUP BY month
-    """, {**params, "start": start, "end": end}).fetchall()
-    return dict(rows)
+    return hn_matches(con, query, start, start, end).monthly
+
+
+@dataclass(frozen=True)
+class RepoMatch:
+    """One matched GitHub repo for the what-matched list, under its latest matching name."""
+
+    name: str
+    pushes: int
+    url: str
+
+
+@dataclass(frozen=True)
+class GhMatches:
+    """Matched pushes per month (lookback..end), plus repo facts for the tiles and lists."""
+
+    monthly: dict[date, int]
+    top_repos: tuple[RepoMatch, ...]
+    range_pushes: int
+    start_repos: int
+    end_repos: int
+
+
+def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
+               lookback: date, start: date, end: date) -> GhMatches:
+    """Match lowercase names once; return the monthly series, top repos, and repo counts.
+
+    Pushes are read from gh_name_month by integer name_id (a semi join, the fast
+    path). Each name_id is one (repo_id, repo_name) pair, so a repo counts only
+    in the months it had a matching name. The file also carries repo_id, so
+    renamed repos group as one without another join. Top repos and
+    range_pushes cover start..end. start_repos and end_repos count distinct
+    repos with pushes in the 3-month windows behind the start and end averages.
+    Names are looked up only for the repos shown; ties at the TOP_N cutoff
+    fall back to repo ID.
+    """
+    condition, params = match_condition(GH_TEXT, query)
+    monthly, top, range_pushes, start_repos, end_repos = con.execute(f"""
+        WITH matched AS MATERIALIZED (SELECT name_id FROM gh_repo_names WHERE {condition}),
+        hits AS MATERIALIZED (
+            SELECT g.name_id, g.repo_id, g.month, g.pushes FROM gh_name_month g
+            SEMI JOIN matched m ON g.name_id = m.name_id
+            WHERE g.month BETWEEN $lookback AND $end),
+        per_repo AS MATERIALIZED (
+            SELECT repo_id,
+                   arg_max(name_id, month) FILTER (WHERE month >= $start) AS name_id,
+                   coalesce(sum(pushes) FILTER (WHERE month >= $start), 0) AS pushes,
+                   bool_or(pushes > 0 AND month <= $start) AS in_start,
+                   bool_or(pushes > 0 AND month >= $end_window) AS in_end
+            FROM hits GROUP BY repo_id),
+        top AS MATERIALIZED (
+            SELECT * FROM per_repo WHERE pushes > 0 ORDER BY pushes DESC, repo_id LIMIT {TOP_N})
+        SELECT
+            (SELECT list({{'month': month, 'pushes': pushes}})
+               FROM (SELECT month, sum(pushes) AS pushes FROM hits GROUP BY month)),
+            (SELECT list({{'name': n.repo_name, 'pushes': t.pushes}}
+                         ORDER BY t.pushes DESC, n.repo_name)
+               FROM top t JOIN gh_repo_names n ON n.name_id = t.name_id),
+            (SELECT coalesce(sum(pushes), 0) FROM per_repo),
+            (SELECT count(*) FILTER (WHERE in_start) FROM per_repo),
+            (SELECT count(*) FILTER (WHERE in_end) FROM per_repo)
+    """, {**params, "lookback": lookback, "start": start, "end": end,
+          "end_window": add_months(end, -2)}).fetchone()
+    return GhMatches(
+        monthly={row["month"]: int(row["pushes"]) for row in monthly or []},
+        top_repos=tuple(RepoMatch(name=r["name"], pushes=int(r["pushes"]),
+                                  url=f"https://github.com/{r['name']}") for r in top or []),
+        range_pushes=int(range_pushes),
+        start_repos=start_repos,
+        end_repos=end_repos)
 
 
 def gh_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
                        start: date, end: date) -> dict[date, int]:
-    """Matched GitHub pushes per month, start to end inclusive; months with none are absent.
-
-    Lowercase names are matched once in gh_repo_names, then pushes are summed
-    in gh_name_month by integer name_id. Each name_id is one (repo_id,
-    repo_name) pair, so a repo counts only in the months it had that name.
-    """
-    condition, params = match_condition(GH_TEXT, query)
-    rows = con.execute(f"""
-        WITH matched AS (SELECT name_id FROM gh_repo_names WHERE {condition})
-        SELECT g.month, sum(g.pushes) FROM gh_name_month g
-        SEMI JOIN matched m ON g.name_id = m.name_id
-        WHERE g.month BETWEEN $start AND $end
-        GROUP BY g.month
-    """, {**params, "start": start, "end": end}).fetchall()
-    return {month: int(pushes) for month, pushes in rows}
+    """Matched GitHub pushes per month, start to end inclusive; months with none are absent."""
+    return gh_matches(con, query, start, start, end).monthly
 
 
 def check_range(start: date, end: date) -> None:
@@ -128,7 +236,7 @@ def check_range(start: date, end: date) -> None:
     if start.day != 1 or end.day != 1:
         raise ValueError("Start and end must be the first day of a month.")
     if start < FIRST_MONTH:
-        raise ValueError("Pick a start month from January 2013 on.")
+        raise ValueError("Pick a start month from January 2015 on.")
     if end > LAST_MONTH:
         raise ValueError("Pick an end month no later than May 2026.")
     if len(month_range(start, end)) < MIN_MONTHS:
@@ -169,6 +277,12 @@ class SearchResult:
     hn_end_stories: int
     gh_start_pushes: int
     gh_end_pushes: int
+    gh_start_repos: int
+    gh_end_repos: int
+    # What matched (spec section 2): top stories and repos in start..end.
+    top_stories: tuple[StoryMatch, ...]
+    top_repos: tuple[RepoMatch, ...]
+    top_repo_share: float | None
 
 
 def monthly_totals(con: duckdb.DuckDBPyConnection, start: date,
@@ -197,15 +311,16 @@ def search(terms: str, start: date, end: date,
     lookback = max(add_months(start, -2), FIRST_MONTH)
     months = month_range(lookback, end)
     first = months.index(start)
-    hn_matches = hn_monthly_matches(con, query, lookback, end)
-    gh_matches = gh_monthly_matches(con, query, lookback, end)
+    hn = hn_matches(con, query, lookback, start, end)
+    gh = gh_matches(con, query, lookback, start, end)
+    hn_monthly, gh_monthly = hn.monthly, gh.monthly
     hn_totals, gh_totals = monthly_totals(con, lookback, end)
     # Check again: a file replaced while the queries above ran (a refresh
     # finishing mid-search) would otherwise mix builds in this one result.
     check_builds(con)
 
-    hn_share = shares(hn_matches, hn_totals, months)
-    gh_share = shares(gh_matches, gh_totals, months)
+    hn_share = shares(hn_monthly, hn_totals, months)
+    gh_share = shares(gh_monthly, gh_totals, months)
     hn_avg = trailing_average(hn_share)[first:]
     gh_avg = trailing_average(gh_share)[first:]
     hn_index = indexed(hn_avg)
@@ -218,8 +333,8 @@ def search(terms: str, start: date, end: date,
     # Matches in the windows behind the start and end averages. months[:first + 1]
     # is exactly the start window (lookback never reaches before FIRST_MONTH);
     # the range is at least 6 months, so months[-3:] is inside it.
-    hn_start_stories = sum(hn_matches.get(m, 0) for m in months[:first + 1])
-    hn_end_stories = sum(hn_matches.get(m, 0) for m in months[-3:])
+    hn_start_stories = sum(hn_monthly.get(m, 0) for m in months[:first + 1])
+    hn_end_stories = sum(hn_monthly.get(m, 0) for m in months[-3:])
 
     # A later start only helps if matches exist later in the range.
     in_range = months[first:]
@@ -227,24 +342,33 @@ def search(terms: str, start: date, end: date,
     if hn_index is None:
         notes.append(
             "No Hacker News matches at the start of the range. Try a later start month."
-            if any(hn_matches.get(m) for m in in_range)
+            if any(hn_monthly.get(m) for m in in_range)
             else "No Hacker News stories match this search in the selected months.")
     if gh_index is None:
         notes.append(
             "No GitHub matches at the start of the range. Try a later start month."
-            if any(gh_matches.get(m) for m in in_range)
+            if any(gh_monthly.get(m) for m in in_range)
             else "No GitHub repos match this search in the selected months.")
     elif hn_index is not None and gh_index[-1] == 0:
         notes.append("No GitHub matches at the end of the range, so talk and code can't be compared.")
     if hn_index is not None and min(hn_start_stories, hn_end_stories) < MIN_STORIES:
         notes.append(f"Talk growth is rough: it rests on fewer than {MIN_STORIES} Hacker News "
                      "stories at the start or end of the range. Try a wider range or more terms.")
+    # Skipped when code vanished by the end: that note already says it.
+    if gh_index is not None and gh_index[-1] != 0 and min(gh.start_repos, gh.end_repos) < MIN_REPOS:
+        notes.append(f"Code growth is rough: it rests on fewer than {MIN_REPOS} GitHub repos "
+                     "at the start or end of the range. Try a wider range or more terms.")
+    top_share = gh.top_repos[0].pushes / gh.range_pushes if gh.top_repos else None
+    if top_share is not None and top_share > CONCENTRATION:
+        notes.append(f"{top_share:.0%} of matched GitHub pushes come from one repo, "
+                     f"{gh.top_repos[0].name}. This trend may reflect one project, "
+                     "not the whole field.")
 
     rows = tuple(
         MonthRow(
             month=m,
-            hn_stories=hn_matches.get(m, 0),
-            gh_pushes=gh_matches.get(m, 0),
+            hn_stories=hn_monthly.get(m, 0),
+            gh_pushes=gh_monthly.get(m, 0),
             hn_share=hn_share[first + i],
             gh_share=gh_share[first + i],
             hn_avg=hn_avg[i],
@@ -265,6 +389,13 @@ def search(terms: str, start: date, end: date,
         notes=tuple(notes),
         hn_start_stories=hn_start_stories,
         hn_end_stories=hn_end_stories,
-        gh_start_pushes=sum(gh_matches.get(m, 0) for m in months[:first + 1]),
-        gh_end_pushes=sum(gh_matches.get(m, 0) for m in months[-3:]),
+        gh_start_pushes=sum(gh_monthly.get(m, 0) for m in months[:first + 1]),
+        gh_end_pushes=sum(gh_monthly.get(m, 0) for m in months[-3:]),
+        gh_start_repos=gh.start_repos,
+        gh_end_repos=gh.end_repos,
+        top_stories=hn.top_stories,
+        top_repos=gh.top_repos,
+        top_repo_share=top_share,
     )
+
+
