@@ -182,18 +182,19 @@ ALL_2020 = [JAN, FEB, MAR, APR, MAY, JUN, JUL, AUG]
 
 
 def test_search_metrics_match_hand_calculation(make_data):
-    # HN share: 1,2,3,3,3,6,6,6 % (totals 100). GitHub share: 1,1,1,1.5,1.5,1.5,1.5,1.5 %
+    # HN share: 1,2,3,3,3,6,6,6 % (totals 1000). GitHub share: 1,1,1,1.5,1.5,1.5,1.5,1.5 %
     # (totals 1000). The range starts in March, so March's average uses Jan–Mar.
     con = make_data(
-        stories=ros_stories({JAN: 1, FEB: 2, MAR: 3, APR: 3, MAY: 3, JUN: 6, JUL: 6, AUG: 6}),
+        stories=ros_stories({JAN: 10, FEB: 20, MAR: 30, APR: 30, MAY: 30, JUN: 60, JUL: 60,
+                             AUG: 60}),
         repo_months=ros_pushes({JAN: 10, FEB: 10, MAR: 10, APR: 15, MAY: 15, JUN: 15,
                                 JUL: 15, AUG: 15}),
-        hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+        hn_totals=flat_totals(ALL_2020, 1000), gh_totals=flat_totals(ALL_2020, 1000))
     result = search("ros", MAR, AUG, con)
 
     assert [r.month for r in result.months] == [MAR, APR, MAY, JUN, JUL, AUG]
     mar, apr, aug = result.months[0], result.months[1], result.months[-1]
-    assert (mar.hn_stories, mar.gh_pushes) == (3, 10)
+    assert (mar.hn_stories, mar.gh_pushes) == (30, 10)
     assert (mar.hn_share, mar.gh_share) == pytest.approx((0.03, 0.01))
     assert (mar.hn_avg, mar.gh_avg) == pytest.approx((0.02, 0.01))      # (1+2+3)/3 %, 1 %
     assert (mar.hn_index, mar.gh_index, mar.signal_to_code) == pytest.approx((100, 100, 1))
@@ -228,7 +229,7 @@ def test_range_starting_jan_2013_averages_only_available_months(make_data):
 
 
 def test_empty_start_gives_none_with_a_note(make_data):
-    con = make_data(stories=ros_stories({m: 2 for m in ALL_2020}),
+    con = make_data(stories=ros_stories({m: 20 for m in ALL_2020}),
                     repo_months=ros_pushes({MAY: 5, JUN: 5, JUL: 5, AUG: 5}),
                     hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
     result = search("ros", MAR, AUG, con)
@@ -239,7 +240,7 @@ def test_empty_start_gives_none_with_a_note(make_data):
 
 
 def test_code_vanishing_at_the_end_gives_no_signal_with_a_note(make_data):
-    con = make_data(stories=ros_stories({m: 2 for m in ALL_2020}),
+    con = make_data(stories=ros_stories({m: 20 for m in ALL_2020}),
                     repo_months=ros_pushes({JAN: 5, FEB: 5, MAR: 5, APR: 5, MAY: 5}),
                     hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
     result = search("ros", MAR, AUG, con)
@@ -259,7 +260,7 @@ def test_search_rejects_bad_input_before_reading_data(make_data):
 
 
 def test_no_matches_anywhere_says_so_instead_of_suggesting_a_later_start(make_data):
-    con = make_data(stories=ros_stories({m: 2 for m in ALL_2020}),
+    con = make_data(stories=ros_stories({m: 20 for m in ALL_2020}),
                     repo_months=ros_pushes({m: 5 for m in ALL_2020}),
                     hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
     result = search("kubernetse zzqx", MAR, AUG, con)
@@ -278,15 +279,16 @@ def test_hn_empty_start_suggests_a_later_start(make_data):
 
 
 def test_tiles_report_the_counts_behind_the_start_and_end_averages(make_data):
-    # So the app can say "+200% (6 → 18 stories)". The start window includes
+    # So the app can say "+200% (60 → 180 stories)". The start window includes
     # the 2 months before the range, which aren't in result.months.
     con = make_data(
-        stories=ros_stories({JAN: 1, FEB: 2, MAR: 3, APR: 3, MAY: 3, JUN: 6, JUL: 6, AUG: 6}),
+        stories=ros_stories({JAN: 10, FEB: 20, MAR: 30, APR: 30, MAY: 30, JUN: 60, JUL: 60,
+                             AUG: 60}),
         repo_months=ros_pushes({JAN: 10, FEB: 10, MAR: 10, APR: 15, MAY: 15, JUN: 15,
                                 JUL: 15, AUG: 15}),
-        hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+        hn_totals=flat_totals(ALL_2020, 1000), gh_totals=flat_totals(ALL_2020, 1000))
     r = search("ros", MAR, AUG, con)
-    assert (r.hn_start_stories, r.hn_end_stories) == (6, 18)
+    assert (r.hn_start_stories, r.hn_end_stories) == (60, 180)
     assert (r.gh_start_pushes, r.gh_end_pushes) == (30, 45)
 
 
@@ -296,3 +298,23 @@ def test_start_window_counts_never_reach_before_jan_2013(make_data):
                     repo_months=ros_pushes({m: 10 for m in d[1:]}),
                     hn_totals=flat_totals(d, 100), gh_totals=flat_totals(d[1:], 1000))
     assert search("ros", d[1], d[6], con).hn_start_stories == 1
+
+
+ROUGH_TALK = ("Talk growth is rough: it rests on fewer than 30 Hacker News stories at the "
+              "start or end of the range. Try a wider range or more terms.")
+
+
+def test_thin_story_counts_label_talk_growth_rough(make_data):
+    con = make_data(stories=ros_stories({m: 2 for m in ALL_2020}),        # 6 per window
+                    repo_months=ros_pushes({m: 5 for m in ALL_2020}),
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    result = search("ros", MAR, AUG, con)
+    assert result.hn_growth == pytest.approx(0.0)                          # still shown
+    assert result.notes == (ROUGH_TALK,)
+
+
+def test_thirty_stories_in_each_window_is_not_rough(make_data):
+    con = make_data(stories=ros_stories({m: 10 for m in ALL_2020}),       # 30 per window
+                    repo_months=ros_pushes({m: 5 for m in ALL_2020}),
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    assert search("ros", MAR, AUG, con).notes == ()

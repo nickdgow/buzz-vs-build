@@ -119,6 +119,14 @@ includes the up-to-2 months before `start`, which aren't in the monthly rows,
 so the app can't rebuild these counts itself. Added Oct 7 after review: on
 real data, "+355%" Simulation talk growth rested on 3 → 17 stories.
 
+**Thin talk counts (decided Oct 7).** If talk growth exists but either window
+has fewer than 30 HN stories (`MIN_STORIES`), the tile is still shown, with a
+note: "Talk growth is rough: it rests on fewer than 30 Hacker News stories at
+the start or end of the range. Try a wider range or more terms." The app
+always shows the counts next to the growth figure. Thin GitHub windows are
+judged in step 4 with concentration (distinct repos), because one repo can
+push thousands of times.
+
 **What matched.**
 
 - `top_stories`: up to 20 matched HN stories in the range by points

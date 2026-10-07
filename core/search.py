@@ -23,6 +23,9 @@ VIEWS = ("hn_stories", "gh_repo_month", "gh_repo_names", "hn_totals", "gh_totals
 FIRST_MONTH = date(2013, 1, 1)
 LAST_MONTH = date(2026, 5, 1)
 MIN_MONTHS = 6
+# Talk growth resting on fewer stories than this in its start or end window
+# is shown but labeled rough (decided Oct 7; spec section 2).
+MIN_STORIES = 30
 
 # Titles: lowercase, and collapse whitespace runs (including non-breaking
 # spaces, which RE2's \s misses) so multi-word terms still match.
@@ -181,6 +184,12 @@ def search(terms: str, start: date, end: date,
     if hn_index is not None and gh_index is not None:
         signal = [h / g if g else None for h, g in zip(hn_index, gh_index)]
 
+    # Matches in the windows behind the start and end averages. months[:first + 1]
+    # is exactly the start window (lookback never reaches before FIRST_MONTH);
+    # the range is at least 6 months, so months[-3:] is inside it.
+    hn_start_stories = sum(hn_matches.get(m, 0) for m in months[:first + 1])
+    hn_end_stories = sum(hn_matches.get(m, 0) for m in months[-3:])
+
     # A later start only helps if matches exist later in the range.
     in_range = months[first:]
     notes = []
@@ -196,6 +205,9 @@ def search(terms: str, start: date, end: date,
             else "No GitHub repos match this search in the selected months.")
     elif hn_index is not None and gh_index[-1] == 0:
         notes.append("No GitHub matches at the end of the range, so talk and code can't be compared.")
+    if hn_index is not None and min(hn_start_stories, hn_end_stories) < MIN_STORIES:
+        notes.append(f"Talk growth is rough: it rests on fewer than {MIN_STORIES} Hacker News "
+                     "stories at the start or end of the range. Try a wider range or more terms.")
 
     rows = tuple(
         MonthRow(
@@ -220,10 +232,8 @@ def search(terms: str, start: date, end: date,
         gh_growth=gh_index[-1] / 100 - 1 if gh_index else None,
         signal_to_code_now=signal[-1],
         notes=tuple(notes),
-        # months[:first + 1] is exactly the start average's window (lookback
-        # never reaches before FIRST_MONTH); the range is at least 6 months.
-        hn_start_stories=sum(hn_matches.get(m, 0) for m in months[:first + 1]),
-        hn_end_stories=sum(hn_matches.get(m, 0) for m in months[-3:]),
+        hn_start_stories=hn_start_stories,
+        hn_end_stories=hn_end_stories,
         gh_start_pushes=sum(gh_matches.get(m, 0) for m in months[:first + 1]),
         gh_end_pushes=sum(gh_matches.get(m, 0) for m in months[-3:]),
     )
