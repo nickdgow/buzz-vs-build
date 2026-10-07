@@ -154,9 +154,31 @@ what-matched lists. No pandas in `core/`; Streamlit brings it in Week 3.
 **Benchmark.** Run the five taxonomies plus a few typical searches on the
 real data, once with default threads and once with DuckDB limited to 2
 threads (to mimic the server). Target: under 2 seconds per search at 2
-threads. If missed: add an integer ID per `(repo_id, repo_name)` pair to both
-files so the join compares numbers instead of text (local rebuild, same
-results).
+threads.
+
+Measured after step 2 (Oct 7, 2 threads, `ros, slam, gazebo`): 9–11 s per
+search. GitHub took 9.0 s (name match 1.4 s, join on repo names over 90M rows
+about 7.6 s), and HN took 1.8 s (whitespace cleanup 1.2 s). A join on IDs alone
+measured 2.2 s, so step 4 needs several levers. Benchmark each one separately;
+none of them may change results, and the sync guard proves that:
+
+- An integer ID per `(repo_id, repo_name)` pair in both files, so the join
+  compares numbers instead of text.
+- Lowercased names stored in the name file, so `lower()` doesn't run on every
+  search.
+- A cleaned, lowercased HN title column built once in `pipeline/hn_combine.py`:
+  whitespace collapsed, soft hyphens (U+00AD, 183 titles) removed, and HTML
+  entities (`&#8217;`, 412 titles) unescaped.
+- HN and GitHub queries run at the same time on two cursors.
+
+**Data freshness check per query (required in step 4).** `open_data` checks
+file dates only when it opens the data, but the views re-read the files on
+every query. Once the app keeps a connection open (Week 3), a data refresh
+could pair a new index with an old name file and silently undercount pushes.
+Step 4 replaces the date check with a fingerprint of `gh_repo_month` (for
+example its size and row count) stored in the name file's Parquet metadata,
+and checks it on every GitHub query. Add a test that swaps
+`gh_repo_month.parquet` after opening and expects an error.
 
 **Build order** (one session each, about 10 hours total)
 
@@ -164,7 +186,8 @@ results).
 2. `gh_repo_names.parquet`, matching, and the exclude, owner, rename, and
    sync-guard tests.
 3. Monthly rows and headline tiles.
-4. What matched, concentration, and the benchmark.
+4. What matched, concentration, the benchmark and speed levers, and the
+   per-query data freshness check. This may split into two sessions.
 
 **Done when:** `search()` returns chart data for all five taxonomies in under
 2 seconds and all tests pass (`docs/BUILD_PLAN.md`, Week 2).
