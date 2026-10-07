@@ -59,7 +59,7 @@ docs/       BUILD_PLAN.md
   contributors. Bots excluded; repos with 2+ human contributors in any month.
   Source for the two search files below; search doesn't read it.
 - `gh_repo_names.parquet` and `gh_name_month.parquet`: search-ready GitHub
-  files (integer name IDs, lowercase names, pushes by name per month), built
+  files (integer name IDs, lowercase names, pushes by name and repo per month), built
   by `python -m pipeline.build_gh_names`. They share a build ID.
 - `gh_totals.parquet`: monthly totals across all repos.
 - `hn_stories.parquet` (with a cleaned `title_lc`) and `hn_totals.parquet`:
@@ -86,10 +86,11 @@ Docker and Caddy for hosting.
   through May 2026), HN backfill (240 monthly CSVs in `data/hn_months/`),
   taxonomy check. Open: BigQuery daily quota, blocked on the free tier.
 - **Week 2 (started early, Oct 7).** Done: HN data; search design spec;
-  build steps 1–3 and 4a: parser, matching, `search()` with metrics and
-  tiles, and speed (about 0.5 s on the laptop, about 2 s at 2 threads) with
-  build-ID checks on every search. Next: step 4b, the what-matched lists,
-  concentration, GitHub thin-window rule, and title cleanup (soft hyphens,
-  HTML entities). Then the bare-bones Streamlit prototype (user's choice,
-  Oct 7).
+  search engine build steps 1–4 (`core/query.py`, `core/metrics.py`,
+  `core/search.py`): matching, metrics and tiles, rough and concentration
+  notes, what-matched lists, build-ID checks; about 0.7 s per search on the
+  laptop (2.5–2.75 s at 2 threads; server size decided in Week 4). The
+  comparison window is Jan 2015 – May 2026 (pre-2015 repo names lack owners).
+  Next: bare-bones Streamlit prototype on the laptop (Week 3 work pulled
+  forward, user's choice Oct 7), then the Week 3 app and the 3-person test.
 - Update this section at the end of each week.
