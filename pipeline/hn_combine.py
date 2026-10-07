@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import html
+import re
 import uuid
 from datetime import date
 from pathlib import Path
@@ -67,10 +68,18 @@ ORDER BY month
 """
 
 
+# Entities to decode: complete ones ending in ";" (&#8217; &rsquo; &lt;), plus
+# the common bare ones (&amp &lt &gt &quot) when no letter or digit follows.
+# html.unescape alone also decodes bare legacy names inside ordinary words
+# ("Generics&macros" became "Generics¯os"), so it's applied to these only.
+_ENTITY = re.compile(r"&(?:#\d+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);"
+                     r"|&(?:lt|gt|amp|quot)(?![A-Za-z0-9])")
+
+
 def display_title(raw: str) -> str:
     """A title as readers should see it: HTML entities decoded (&#8217; becomes ’)
     and invisible soft hyphens (U+00AD) removed, so words also match search."""
-    return html.unescape(raw).replace("\u00ad", "")
+    return _ENTITY.sub(lambda m: html.unescape(m.group()), raw).replace("\u00ad", "")
 
 
 def sql_path(path: Path) -> str:

@@ -113,6 +113,9 @@ def test_stories_and_totals_share_the_returned_build_id(tmp_path):
     ("&lt;canvas&gt; &amp; you", "<canvas> & you"),
     ("eye\u00adtracking", "eyetracking"),
     ("AT&T earnings", "AT&T earnings"),
+    ("Generics&macros", "Generics&macros"),       # not &macr (¯) + "os"
+    ("cops&paranoia", "cops&paranoia"),           # not &para (¶) + "noia"
+    ("Tom &amp Jerry", "Tom & Jerry"),            # bare &amp before a space
     ("plain title", "plain title"),
 ])
 def test_display_title(raw, shown):
