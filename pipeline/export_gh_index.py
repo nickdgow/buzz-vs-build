@@ -18,6 +18,7 @@ import duckdb
 from google.cloud import bigquery
 
 from pipeline.bq_guard import PROJECT_ID, get_client
+from pipeline.build_gh_names import build_names
 
 BUCKET = f"gs://{PROJECT_ID}-export"
 DATASET = f"{PROJECT_ID}.gh_index"
@@ -70,6 +71,8 @@ def merge() -> None:
         )
         rows = duckdb.sql(f"SELECT COUNT(*) FROM '{out}'").fetchone()[0]
         print(f"{out}: {rows:,} rows, {out.stat().st_size / 2**20:,.0f} MiB")
+    build_names(DATA_DIR / "gh_repo_month.parquet", DATA_DIR / "gh_repo_names.parquet")
+    print("Rebuilt data/gh_repo_names.parquet")
 
 
 def cleanup() -> None:
