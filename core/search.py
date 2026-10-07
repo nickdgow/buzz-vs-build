@@ -200,6 +200,9 @@ def search(terms: str, start: date, end: date,
     hn_matches = hn_monthly_matches(con, query, lookback, end)
     gh_matches = gh_monthly_matches(con, query, lookback, end)
     hn_totals, gh_totals = monthly_totals(con, lookback, end)
+    # Check again: a file replaced while the queries above ran (a refresh
+    # finishing mid-search) would otherwise mix builds in this one result.
+    check_builds(con)
 
     hn_share = shares(hn_matches, hn_totals, months)
     gh_share = shares(gh_matches, gh_totals, months)

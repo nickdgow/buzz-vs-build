@@ -337,3 +337,24 @@ def test_hn_files_without_build_ids_are_refused(tmp_path, make_data, write_parqu
     write_parquet(tmp_path / "hn_totals.parquet", HN_TOTALS_SCHEMA, [(JAN, 100)])  # no build ID
     with pytest.raises(RuntimeError, match="python -m pipeline.hn_combine"):
         open_data(tmp_path)
+
+
+def test_files_swapped_during_a_search_are_refused(tmp_path, make_data, monkeypatch):
+    # A copy that finishes while a search is reading must not yield mixed numbers.
+    import core.search
+    con = make_data(stories=ros_stories({m: 20 for m in ALL_2020}),
+                    repo_months=ros_pushes({m: 5 for m in ALL_2020}),
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    real_gh = core.search.gh_monthly_matches
+
+    def gh_then_swap(*args):
+        result = real_gh(*args)
+        old_names = (tmp_path / "gh_repo_names.parquet").read_bytes()
+        build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
+                    tmp_path / "gh_name_month.parquet")
+        (tmp_path / "gh_repo_names.parquet").write_bytes(old_names)
+        return result
+
+    monkeypatch.setattr(core.search, "gh_monthly_matches", gh_then_swap)
+    with pytest.raises(RuntimeError, match="different builds"):
+        search("ros", MAR, AUG, con)

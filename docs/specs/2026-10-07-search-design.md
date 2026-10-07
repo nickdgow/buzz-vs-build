@@ -211,7 +211,19 @@ caught instead of silently miscounted. This replaces the step-2 file-date
 check, which a `touch` or a copy could fool. A test swaps a file after opening
 and expects the next search to fail. `gh_totals` isn't part of a pair: it
 comes from the same BigQuery export, and a mismatch would only shift shares
-slightly. That's accepted and recorded here.
+slightly. That's accepted and recorded here. `search()` checks again after
+its data queries, so a file replaced *during* a search also raises instead of
+mixing builds in that result. That check was added after the 4a review and
+costs about 2 ms.
+
+**Carry-overs for Weeks 3–4 (from the 4a review):**
+
+- The app should catch `duckdb.Error` as well as `ValueError` and
+  `RuntimeError`, because a half-copied file raises a DuckDB error.
+- The app should include the four build IDs in its result cache key, so a
+  data refresh never serves stale cached results.
+- On the server, upload data files under temporary names and then rename
+  them, so a search never sees a half-written file.
 
 **Build order** (one session each, about 10 hours total)
 
