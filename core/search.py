@@ -1,19 +1,19 @@
 """Search the local data for one topic (docs/specs/2026-10-07-search-design.md).
 
-Build step 2, matching: HN stories match on their title; GitHub pushes match
-on the repo's name in that month. Later steps add metrics and the
-what-matched lists.
+Build steps 2–3: matching (HN titles; GitHub repo names in each month) and
+monthly metrics with headline tiles. Step 4 adds the what-matched lists.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
 import duckdb
 
-from core.query import Query
-from core.metrics import month_range
+from core.metrics import add_months, indexed, month_range, shares, trailing_average
+from core.query import Query, parse_query
 
 DATA_DIR = Path("data")
 VIEWS = ("hn_stories", "gh_repo_month", "gh_repo_names", "hn_totals", "gh_totals")
@@ -103,3 +103,107 @@ def check_range(start: date, end: date) -> None:
         raise ValueError("Pick an end month no later than May 2026.")
     if len(month_range(start, end)) < MIN_MONTHS:
         raise ValueError(f"Pick a range of at least {MIN_MONTHS} months.")
+
+
+@dataclass(frozen=True)
+class MonthRow:
+    """One month of a search result (spec section 2, "Monthly rows")."""
+
+    month: date
+    hn_stories: int
+    gh_pushes: int
+    hn_share: float
+    gh_share: float
+    hn_avg: float
+    gh_avg: float
+    hn_index: float | None
+    gh_index: float | None
+    signal_to_code: float | None
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    """Everything the app shows for one search; notes explain any None tile."""
+
+    query: Query
+    start: date
+    end: date
+    months: tuple[MonthRow, ...]
+    hn_growth: float | None
+    gh_growth: float | None
+    signal_to_code_now: float | None
+    notes: tuple[str, ...]
+
+
+def monthly_totals(con: duckdb.DuckDBPyConnection, start: date,
+                   end: date) -> tuple[dict[date, int], dict[date, int]]:
+    """All HN stories and all GitHub pushes per month, start to end inclusive."""
+    hn = con.execute("SELECT month, stories FROM hn_totals WHERE month BETWEEN ? AND ?",
+                     [start, end]).fetchall()
+    gh = con.execute("SELECT month, pushes FROM gh_totals WHERE month BETWEEN ? AND ?",
+                     [start, end]).fetchall()
+    return dict(hn), dict(gh)
+
+
+def search(terms: str, start: date, end: date,
+           con: duckdb.DuckDBPyConnection | None = None) -> SearchResult:
+    """Talk vs code for one topic, month by month (spec section 2).
+
+    Raises ValueError with a user-facing message for bad terms or ranges.
+    Fetches up to 2 months before `start` so each 3-month average is full,
+    but never before FIRST_MONTH.
+    """
+    query = parse_query(terms)
+    check_range(start, end)
+    con = con if con is not None else open_data()
+
+    lookback = max(add_months(start, -2), FIRST_MONTH)
+    months = month_range(lookback, end)
+    first = months.index(start)
+    hn_matches = hn_monthly_matches(con, query, lookback, end)
+    gh_matches = gh_monthly_matches(con, query, lookback, end)
+    hn_totals, gh_totals = monthly_totals(con, lookback, end)
+
+    hn_share = shares(hn_matches, hn_totals, months)
+    gh_share = shares(gh_matches, gh_totals, months)
+    hn_avg = trailing_average(hn_share)[first:]
+    gh_avg = trailing_average(gh_share)[first:]
+    hn_index = indexed(hn_avg)
+    gh_index = indexed(gh_avg)
+
+    signal = [None] * len(hn_avg)
+    if hn_index is not None and gh_index is not None:
+        signal = [h / g if g else None for h, g in zip(hn_index, gh_index)]
+
+    notes = []
+    if hn_index is None:
+        notes.append("No Hacker News matches at the start of the range. Try a later start month.")
+    if gh_index is None:
+        notes.append("No GitHub matches at the start of the range. Try a later start month.")
+    elif hn_index is not None and gh_index[-1] == 0:
+        notes.append("No GitHub matches at the end of the range, so talk and code can't be compared.")
+
+    rows = tuple(
+        MonthRow(
+            month=m,
+            hn_stories=hn_matches.get(m, 0),
+            gh_pushes=gh_matches.get(m, 0),
+            hn_share=hn_share[first + i],
+            gh_share=gh_share[first + i],
+            hn_avg=hn_avg[i],
+            gh_avg=gh_avg[i],
+            hn_index=hn_index[i] if hn_index else None,
+            gh_index=gh_index[i] if gh_index else None,
+            signal_to_code=signal[i],
+        )
+        for i, m in enumerate(months[first:]))
+    return SearchResult(
+        query=query,
+        start=start,
+        end=end,
+        months=rows,
+        hn_growth=hn_index[-1] / 100 - 1 if hn_index else None,
+        gh_growth=gh_index[-1] / 100 - 1 if gh_index else None,
+        signal_to_code_now=signal[-1],
+        notes=tuple(notes),
+    )

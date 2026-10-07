@@ -8,10 +8,12 @@ from datetime import date, datetime
 import pytest
 
 from core.query import parse_query
-from core.search import check_range, gh_monthly_matches, hn_monthly_matches, open_data
+from core.search import (check_range, gh_monthly_matches, hn_monthly_matches, open_data,
+                         search)
 from pipeline.build_gh_names import build_names
 
 DEC, JAN, FEB, MAR = date(2019, 12, 1), date(2020, 1, 1), date(2020, 2, 1), date(2020, 3, 1)
+APR, MAY, JUN, JUL, AUG = (date(2020, m, 1) for m in range(4, 9))
 
 STORY_SCHEMA = ("id BIGINT, title VARCHAR, author VARCHAR, created_at TIMESTAMP, url VARCHAR, "
                 "points INTEGER, num_comments INTEGER, month DATE")
@@ -160,3 +162,97 @@ def test_check_range_rejects(start, end, message):
 def test_check_range_accepts_the_full_window_and_six_months():
     check_range(date(2013, 1, 1), date(2026, 5, 1))
     check_range(date(2020, 3, 1), date(2020, 8, 1))
+
+
+def ros_stories(counts: dict) -> list:
+    """(title, month) pairs: `n` stories titled "ros" in each month."""
+    return [("ros", m) for m, n in counts.items() for _ in range(n)]
+
+
+def ros_pushes(counts: dict) -> list:
+    """One matching repo with the given pushes per month."""
+    return [(1, "acme/ros", m, n) for m, n in counts.items()]
+
+
+def flat_totals(months, n) -> list:
+    return [(m, n) for m in months]
+
+
+ALL_2020 = [JAN, FEB, MAR, APR, MAY, JUN, JUL, AUG]
+
+
+def test_search_metrics_match_hand_calculation(make_data):
+    # HN share: 1,2,3,3,3,6,6,6 % (totals 100). GitHub share: 1,1,1,1.5,1.5,1.5,1.5,1.5 %
+    # (totals 1000). The range starts in March, so March's average uses Jan–Mar.
+    con = make_data(
+        stories=ros_stories({JAN: 1, FEB: 2, MAR: 3, APR: 3, MAY: 3, JUN: 6, JUL: 6, AUG: 6}),
+        repo_months=ros_pushes({JAN: 10, FEB: 10, MAR: 10, APR: 15, MAY: 15, JUN: 15,
+                                JUL: 15, AUG: 15}),
+        hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    result = search("ros", MAR, AUG, con)
+
+    assert [r.month for r in result.months] == [MAR, APR, MAY, JUN, JUL, AUG]
+    mar, apr, aug = result.months[0], result.months[1], result.months[-1]
+    assert (mar.hn_stories, mar.gh_pushes) == (3, 10)
+    assert (mar.hn_share, mar.gh_share) == pytest.approx((0.03, 0.01))
+    assert (mar.hn_avg, mar.gh_avg) == pytest.approx((0.02, 0.01))      # (1+2+3)/3 %, 1 %
+    assert (mar.hn_index, mar.gh_index, mar.signal_to_code) == pytest.approx((100, 100, 1))
+    assert apr.hn_index == pytest.approx(133.3333, rel=1e-4)            # (2+3+3)/3 ÷ 2
+    assert apr.gh_index == pytest.approx(116.6667, rel=1e-4)            # (1+1+1.5)/3 ÷ 1
+    assert apr.signal_to_code == pytest.approx(1.142857, rel=1e-4)
+    assert (aug.hn_index, aug.gh_index, aug.signal_to_code) == pytest.approx((300, 150, 2))
+    assert (result.hn_growth, result.gh_growth) == pytest.approx((2.0, 0.5))
+    assert result.signal_to_code_now == pytest.approx(2.0)
+    assert result.notes == ()
+
+
+def test_months_without_matches_are_zero_rows(make_data):
+    con = make_data(stories=ros_stories({MAR: 2, AUG: 2}),
+                    repo_months=ros_pushes({MAR: 5, AUG: 5}),
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    rows = search("ros", MAR, AUG, con).months
+    assert [(r.hn_stories, r.gh_pushes) for r in rows] == [
+        (2, 5), (0, 0), (0, 0), (0, 0), (0, 0), (2, 5)]
+    assert rows[1].hn_share == 0.0
+
+
+def test_range_starting_jan_2013_averages_only_available_months(make_data):
+    d = [date(2012, 12, 1)] + [date(2013, m, 1) for m in range(1, 7)]
+    con = make_data(stories=ros_stories({d[0]: 9, d[1]: 1, d[2]: 3}),   # Dec 2012 must be ignored
+                    repo_months=ros_pushes({m: 10 for m in d[1:]}),
+                    hn_totals=flat_totals(d, 100), gh_totals=flat_totals(d[1:], 1000))
+    rows = search("ros", d[1], d[6], con).months
+    assert rows[0].hn_avg == pytest.approx(0.01)       # Jan alone, not Dec + Jan
+    assert rows[1].hn_avg == pytest.approx(0.02)       # (1 + 3) / 2 %
+    assert rows[1].hn_index == pytest.approx(200)
+
+
+def test_empty_start_gives_none_with_a_note(make_data):
+    con = make_data(stories=ros_stories({m: 2 for m in ALL_2020}),
+                    repo_months=ros_pushes({MAY: 5, JUN: 5, JUL: 5, AUG: 5}),
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    result = search("ros", MAR, AUG, con)
+    assert result.gh_growth is None and result.signal_to_code_now is None
+    assert all(r.gh_index is None and r.signal_to_code is None for r in result.months)
+    assert result.hn_growth == pytest.approx(0.0)
+    assert result.notes == ("No GitHub matches at the start of the range. Try a later start month.",)
+
+
+def test_code_vanishing_at_the_end_gives_no_signal_with_a_note(make_data):
+    con = make_data(stories=ros_stories({m: 2 for m in ALL_2020}),
+                    repo_months=ros_pushes({JAN: 5, FEB: 5, MAR: 5, APR: 5, MAY: 5}),
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    result = search("ros", MAR, AUG, con)
+    assert result.gh_growth == pytest.approx(-1.0)
+    assert result.months[-1].gh_index == pytest.approx(0.0)
+    assert result.signal_to_code_now is None
+    assert result.notes == (
+        "No GitHub matches at the end of the range, so talk and code can't be compared.",)
+
+
+def test_search_rejects_bad_input_before_reading_data(make_data):
+    con = make_data()
+    with pytest.raises(ValueError, match="at least one topic"):
+        search("", MAR, AUG, con)
+    with pytest.raises(ValueError, match="at least 6 months"):
+        search("ros", MAR, MAY, con)
