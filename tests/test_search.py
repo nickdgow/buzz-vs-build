@@ -7,7 +7,8 @@ from datetime import date, datetime
 
 import pytest
 
-from core.search import open_data
+from core.query import parse_query
+from core.search import hn_monthly_matches, open_data
 from pipeline.build_gh_names import build_names
 
 DEC, JAN, FEB, MAR = date(2019, 12, 1), date(2020, 1, 1), date(2020, 2, 1), date(2020, 3, 1)
@@ -48,3 +49,32 @@ def test_missing_name_file_is_refused(tmp_path, make_data):
     (tmp_path / "gh_repo_names.parquet").unlink()
     with pytest.raises(RuntimeError, match="python -m pipeline.build_gh_names"):
         open_data(tmp_path)
+
+
+def test_hn_counts_matching_stories_per_month(make_data):
+    con = make_data(stories=[("ROS 2 released", JAN), ("Across the board", JAN),
+                             ("Show HN: ros tools", FEB), ("ros news", FEB)])
+    assert hn_monthly_matches(con, parse_query("ros"), JAN, FEB) == {JAN: 1, FEB: 2}
+
+
+def test_hn_ignores_months_outside_the_range(make_data):
+    con = make_data(stories=[("ros", DEC), ("ros", JAN), ("ros", MAR)])
+    assert hn_monthly_matches(con, parse_query("ros"), JAN, FEB) == {JAN: 1}
+
+
+def test_hn_excluded_term_removes_matches(make_data):
+    con = make_data(stories=[("ROS and Minecraft", JAN), ("ros tips", JAN)])
+    assert hn_monthly_matches(con, parse_query("ros"), JAN, JAN) == {JAN: 2}
+    assert hn_monthly_matches(con, parse_query("ros, -minecraft"), JAN, JAN) == {JAN: 1}
+
+
+def test_hn_non_breaking_and_double_spaces_still_match_phrases(make_data):
+    con = make_data(stories=[("Digital Twin for factories", JAN), ("Digital  Twin", JAN)])
+    assert hn_monthly_matches(con, parse_query("digital twin"), JAN, JAN) == {JAN: 2}
+
+
+def test_hn_hostile_text_is_just_text(make_data):
+    con = make_data(stories=[("ros", JAN)])
+    hostile = parse_query("robert'); drop table hn_stories;")
+    assert hn_monthly_matches(con, hostile, JAN, JAN) == {}
+    assert hn_monthly_matches(con, parse_query("ros"), JAN, JAN) == {JAN: 1}

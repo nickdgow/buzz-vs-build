@@ -7,12 +7,19 @@ what-matched lists.
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 import duckdb
 
+from core.query import Query
+
 DATA_DIR = Path("data")
 VIEWS = ("hn_stories", "gh_repo_month", "gh_repo_names")
+
+# Titles: lowercase, and collapse whitespace runs (including non-breaking
+# spaces, which RE2's \s misses) so multi-word terms still match.
+HN_TEXT = r"lower(regexp_replace(title, '[\s\p{Z}]+', ' ', 'g'))"
 
 
 def open_data(data_dir: Path = DATA_DIR) -> duckdb.DuckDBPyConnection:
@@ -35,3 +42,25 @@ def open_data(data_dir: Path = DATA_DIR) -> duckdb.DuckDBPyConnection:
         path = str(data_dir / f"{view}.parquet").replace("'", "''")
         con.execute(f"CREATE VIEW {view} AS SELECT * FROM read_parquet('{path}')")
     return con
+
+
+def match_condition(text_sql: str, query: Query) -> tuple[str, dict[str, str]]:
+    """SQL condition and parameters: text matches an included term and no excluded one."""
+    condition = f"regexp_matches({text_sql}, $include)"
+    params = {"include": query.include_pattern}
+    if query.exclude_pattern is not None:
+        condition += f" AND NOT regexp_matches({text_sql}, $exclude)"
+        params["exclude"] = query.exclude_pattern
+    return condition, params
+
+
+def hn_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
+                       start: date, end: date) -> dict[date, int]:
+    """Matched HN stories per month, start to end inclusive; months with none are absent."""
+    condition, params = match_condition(HN_TEXT, query)
+    rows = con.execute(f"""
+        SELECT month, count(*) FROM hn_stories
+        WHERE month BETWEEN $start AND $end AND {condition}
+        GROUP BY month
+    """, {**params, "start": start, "end": end}).fetchall()
+    return dict(rows)
