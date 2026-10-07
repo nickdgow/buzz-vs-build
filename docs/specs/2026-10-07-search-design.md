@@ -33,11 +33,12 @@ first-time user.
   and underscores. Between words, the pattern accepts one space, hyphen, or
   underscore, or nothing: `digital twin` matches `Digital Twin`,
   `digital-twin`, `digital_twin`, `digitaltwin`.
-- **Whole words.** The character before and after a match must be a
-  non-letter, non-digit, or the start or end of the text: `ros` matches
-  `ros_tutorials` and `ros-planning/x`, but not `across`, `rosetta`, or
-  `ros2`. Boundaries use `[^a-z0-9]`, not regex `\b`, because `\b` treats `_`
-  as part of a word and would miss `ros_tutorials`.
+- **Whole words.** The character before and after a match must not be a
+  letter or digit in any language (RE2 `\p{L}`, `\p{N}`), or must be the
+  start or end of the text: `ros` matches `ros_tutorials` and
+  `ros-planning/x`, but not `across`, `rosetta`, or `ros2`, and `caf` does
+  not match `café`. Regex `\b` is not used because it treats `_` as part of
+  a word and would miss `ros_tutorials`.
 - **Escaping.** Every word is regex-escaped, so `c++` and `node.js` match
   those exact characters. User text can never act as pattern syntax.
 - **Parameters only.** The finished patterns reach DuckDB as query
