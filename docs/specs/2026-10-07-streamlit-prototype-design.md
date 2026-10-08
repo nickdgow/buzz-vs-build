@@ -12,7 +12,7 @@ before the full Week 3 app and the 3-person test. It is not the final demo.
 | Question | Decision | Why |
 | --- | --- | --- |
 | Scope | Core page plus the what-matched lists | The lists show when one project drives a result (the Edge AI lesson); the data already exists |
-| Structure | `app/app.py` (page) plus `app/view.py` (plain helper functions) | Formatting and chart data get pytest tests; the page file stays short |
+| Structure | `app/streamlit_app.py` (page; not `app/app.py`, which would clash with the `app` package on import) plus `app/view.py` (plain helper functions) | Formatting and chart data get pytest tests; the page file stays short |
 | Default range | Jan 2020 – May 2026 | Matches the taxonomy check, so results are comparable |
 | `core/` changes | None | `search()` already returns everything the page shows |
 
@@ -45,7 +45,7 @@ before the full Week 3 app and the 3-person test. It is not the final demo.
   display-ready values: formatted tile strings, the chart's DataFrame, and the
   rows for each what-matched list. No Streamlit calls inside, so they test
   without a browser.
-- `app.py` opens the data once with `open_data()` (cached with
+- `streamlit_app.py` opens the data once with `open_data()` (cached with
   `st.cache_resource`) and runs each search on its own cursor of that
   connection.
 - Results are cached with `st.cache_data`, keyed by the search text, start,
@@ -70,7 +70,7 @@ The page never shows a raw crash screen.
 - `tests/test_view.py`: tile formatting (positive, negative, zero, `None`),
   chart data (two series, right months, skipped when an index is `None`), and
   what-matched rows (links, empty lists).
-- One smoke test with Streamlit's built-in `AppTest`: run `app/app.py` on
+- One smoke test with Streamlit's built-in `AppTest`: run `app/streamlit_app.py` on
   small sample data (the `write_parquet` fixture), enter a search, and check
   there's no exception and three tiles appear. A second run with a bad term
   checks the warning appears instead of a crash.
