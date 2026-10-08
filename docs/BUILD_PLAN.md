@@ -103,6 +103,9 @@ By Sunday you can screen-share a working app.
 - [ ] Buzz vs. code chart: both series indexed to 100 at the window start, on one axis (Plotly)
 - [ ] Signal-to-code over time, plus small raw-volume bars
 - [ ] "What matched" panel with linked HN titles and repos
+- [x] Leave automated repos out by default, with a toggle (added Oct 8 after the prototype review; `docs/specs/2026-10-08-automated-repos-design.md`)
+- [ ] Verdict line: "buzz ahead / building ahead / mixed", counted across start months, held back when evidence is thin (added Oct 8; next)
+- [ ] Explain "change in share" on the tiles (start → end share) and in the About panel (added Oct 8)
 - [ ] Short About panel: data sources, what a match means, known blind spots
 - [ ] Cache search results; query Parquet through DuckDB from disk instead of loading it all into memory
 
