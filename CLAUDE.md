@@ -58,9 +58,11 @@ docs/       BUILD_PLAN.md
 - `gh_repo_month.parquet`: repo_id, repo_name, month, pushes, prs,
   contributors. Bots excluded; repos with 2+ human contributors in any month.
   Source for the two search files below; search doesn't read it.
-- `gh_repo_names.parquet` and `gh_name_month.parquet`: search-ready GitHub
-  files (integer name IDs, lowercase names, pushes by name and repo per month), built
-  by `python -m pipeline.build_gh_names`. They share a build ID.
+- `gh_repo_names.parquet`, `gh_name_month.parquet`, and
+  `gh_automated_month.parquet`: search-ready GitHub files (integer name IDs,
+  lowercase names, an `automated` flag per repo, pushes by name and repo per
+  month, automated pushes per month), built by
+  `python -m pipeline.build_gh_names`. They share a build ID.
 - `gh_totals.parquet`: monthly totals across all repos.
 - `hn_stories.parquet` (with a cleaned `title_lc`) and `hn_totals.parquet`:
   Hacker News stories and monthly totals, built by
@@ -93,7 +95,9 @@ Docker and Caddy for hosting.
   comparison window is Jan 2015 – May 2026 (pre-2015 repo names lack owners).
   Done Oct 8: bare-bones Streamlit prototype (`app/streamlit_app.py`; tiles,
   buzz-vs-code chart, notes, what matched), Week 3 work pulled forward; first
-  searches 0.5–0.8 s through the page, repeats about 0.02 s (cached). Next: the
+  searches 0.5–0.8 s through the page, repeats about 0.02 s (cached). Oct 8:
+  automated repos (median month > 300 pushes per contributor, 16% of pushes)
+  are left out by default, with a toggle; the verdict line is next. Then the
   rest of the Week 3 app (Try chips, signal-to-code chart, volume bars, About
   panel), then the 3-person test.
 - Update this section at the end of each week.

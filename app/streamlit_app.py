@@ -22,6 +22,10 @@ from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_da
 EXAMPLE = "robotics, ros"
 DEFAULT_START = date(2020, 1, 1)
 DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
+# The toggle's value lives under its own key: Streamlit drops a widget's state
+# on any run that doesn't draw it (a warning instead of a result, say).
+INCLUDE_KEY = "include_automated"
+TOGGLE_KEY = "include_automated_toggle"
 # Categorical slots 1 and 2 of the dataviz reference palette (light mode).
 COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
 
@@ -38,19 +42,24 @@ def connection(folder: str) -> duckdb.DuckDBPyConnection:
 
 
 def build_ids(con: duckdb.DuckDBPyConnection) -> tuple[tuple[str, str], ...]:
-    """The four data files' build IDs, read on every search to key the result cache."""
+    """The data files' build IDs, read on every search to key the result cache."""
     with con.cursor() as cur:
         return tuple(cur.execute(
-            "SELECT pair, build_id FROM build_ids ORDER BY pair, build_id").fetchall())
+            "SELECT file_group, build_id FROM build_ids ORDER BY file_group, build_id").fetchall())
 
 
 @st.cache_data(show_spinner=False)
-def cached_search(terms: str, start: date, end: date, folder: str,
+def cached_search(terms: str, start: date, end: date, include_automated: bool, folder: str,
                   builds: tuple[tuple[str, str], ...]) -> SearchResult:
     """search() on its own cursor. `builds` is unused here; it keys the cache, so a
     data rebuild never serves a stale result (search spec carry-over)."""
     with connection(folder).cursor() as cur:
-        return search(terms, start, end, con=cur)
+        return search(terms, start, end, con=cur, include_automated=include_automated)
+
+
+def remember_toggle() -> None:
+    """Copy the toggle's new value to the key that outlives the widget."""
+    st.session_state[INCLUDE_KEY] = st.session_state[TOGGLE_KEY]
 
 
 def show_result(result: SearchResult) -> None:
@@ -60,6 +69,13 @@ def show_result(result: SearchResult) -> None:
         column.caption(tile.caption)
     for note in result.notes:
         st.warning(view.escape_markdown(note))
+    automated = view.automated_note(result)
+    if automated is not None:
+        st.caption(automated)
+    # Shown with every result: the setting changes the GitHub totals even when
+    # no matched repo is automated.
+    st.toggle("Include automated repos", value=st.session_state.get(INCLUDE_KEY, False),
+              key=TOGGLE_KEY, on_change=remember_toggle)
 
     chart = view.chart_data(result)
     if chart is not None:
@@ -95,9 +111,11 @@ def main() -> None:
         return
 
     folder = data_dir()
+    include_automated = st.session_state.get(INCLUDE_KEY, False)   # the toggle, from the last run
     try:
         with st.spinner("Searching…"):
-            result = cached_search(terms, start, end, folder, build_ids(connection(folder)))
+            result = cached_search(terms, start, end, include_automated, folder,
+                                   build_ids(connection(folder)))
     except duckdb.Error:                 # a file missing or half-copied
         st.error(DATA_ERROR)
         return

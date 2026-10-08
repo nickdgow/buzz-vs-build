@@ -124,3 +124,37 @@ narrow taxonomy can end up measuring a single project.
   checked for single-project dominance.
 - Forks count as separate repos. Consider collapsing them later (needs fork
   metadata; see the post-launch repo metadata upgrade).
+
+## Automated repos, Oct 8, 2026
+
+Some repos are pushed by scripts, not people: package indexes
+(`rust-lang/crates.io-index`), CI mirrors (`rust-lang-ci/rust`), generated
+release repos (`ros2-gbp/*-release`), result dumps
+(`Risk-DAO/simulation-results`), status pages, proxy and blocklist feeds,
+mirrors, news bots. Our bot filter misses them because they push from
+ordinary account names.
+
+**Rule:** a repo is automated when its median month (months with pushes) has
+more than 300 pushes per contributor (`pipeline/build_gh_names.py`). The median
+repo-month has 3 pushes per contributor; 99.9% have under 348. Twenty famous
+human projects have medians of 1–31. LLVM's 9-month history import in 2019
+peaked at 940, but its median is 6, so it stays in.
+
+**Size:** 4,368 of 19.8M repos (0.02%), carrying 16.3% of all pushes. The
+automated share of pushes grew from 4.7% (2015) to about 20% (2021–22), so
+leaving them in quietly shrinks every topic's GitHub share in later years.
+Over the full window, cleaning the totals alone lifts growth for topics with
+no automated matches (Simulation taxonomy +99% → +125%).
+
+**Effect (GitHub growth, Jan 2020 – May 2026):** Rust +177% with them, −13%
+without (5 automated repos, 61% of matched pushes); Robotics +53% → +34%
+(9 repos, 10%); Simulation, Polymer AM, Kubernetes, Edge AI unchanged.
+
+**Default:** search leaves them out of both matches and totals; the page says
+what it left out, and a toggle includes them (spec:
+`docs/specs/2026-10-08-automated-repos-design.md`). With the toggle on, all 16
+benchmark results (8 searches × 2 ranges) were identical to before the
+change. Search time is unchanged (0.6–0.8 s on the laptop).
+
+**Known gaps:** repos with a median of 100–300 are a mix of machines and
+people, and they stay in. Automation spread over many accounts may slip through.

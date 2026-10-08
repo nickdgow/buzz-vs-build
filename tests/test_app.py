@@ -35,8 +35,10 @@ def sample_app(tmp_path, write_parquet, monkeypatch):
     write_parquet(tmp_path / "hn_totals.parquet", HN_TOTALS_SCHEMA,
                   [(m, 100) for m in MONTHS], build_id="hn-test")
     write_parquet(tmp_path / "gh_repo_month.parquet", REPO_MONTH_SCHEMA, [
-        (repo_id, name, m, 10 * repo_id, 0, 2)
-        for m in MONTHS for repo_id, name in [(1, "ros2/ros2"), (2, "acme/ros_tools")]])
+        (repo_id, name, m, pushes, 0, 2)
+        for m in MONTHS
+        for repo_id, name, pushes in [(1, "ros2/ros2", 10), (2, "acme/ros_tools", 20),
+                                      (3, "acme/ros-status", 700)]])   # 350 each: automated
     write_parquet(tmp_path / "gh_totals.parquet", GH_TOTALS_SCHEMA,
                   [(m, 1000, 0, 0) for m in MONTHS])
     build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
@@ -85,3 +87,34 @@ def test_missing_data_shows_error(tmp_path, monkeypatch):
     at.text_input[0].input("ros").run()
     assert not at.exception
     assert at.error[0].value == DATA_ERROR
+
+
+def automated_caption(at) -> str | None:
+    return next((c.value for c in at.caption if "automated" in c.value), None)
+
+
+def test_automated_repos_are_disclosed_and_can_be_included(sample_app):
+    at = sample_app.run()
+    at.select_slider[0].set_range(JAN, JUN).run()
+    at.text_input[0].input("ros").run()
+    assert automated_caption(at).startswith("Left out 1 automated repo")
+    at.toggle[0].set_value(True).run()
+    assert not at.exception
+    assert automated_caption(at).startswith("Including 1 automated repo")
+    at.text_input[0].input("ros2").run()      # matches no automated repo
+    assert not at.exception
+    assert automated_caption(at) is None
+
+
+def test_toggle_stays_on_across_searches_without_automated_repos(sample_app):
+    # Found by the final review: the toggle's state vanished when it wasn't drawn.
+    at = sample_app.run()
+    at.select_slider[0].set_range(JAN, JUN).run()
+    at.text_input[0].input("ros").run()
+    at.toggle[0].set_value(True).run()
+    at.text_input[0].input("ros2").run()      # matches no automated repo
+    assert at.toggle[0].value is True          # still shown, still on: it changes the totals
+    at.text_input[0].input("-ros").run()       # a warning, no result
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    assert automated_caption(at).startswith("Including 1 automated repo")
