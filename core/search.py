@@ -17,10 +17,11 @@ from core.metrics import add_months, indexed, month_range, shares, trailing_aver
 from core.query import Query, parse_query
 
 DATA_DIR = Path("data")
-VIEWS = ("hn_stories", "hn_totals", "gh_repo_names", "gh_name_month", "gh_totals")
-# File pairs that must come from one build, and the command that rebuilds each.
-BUILD_PAIRS = {
-    ("gh_repo_names", "gh_name_month"): "python -m pipeline.build_gh_names",
+VIEWS = ("hn_stories", "hn_totals", "gh_repo_names", "gh_name_month", "gh_automated_month",
+         "gh_totals")
+# File groups that must come from one build, and the command that rebuilds each.
+BUILD_GROUPS = {
+    ("gh_repo_names", "gh_name_month", "gh_automated_month"): "python -m pipeline.build_gh_names",
     ("hn_stories", "hn_totals"): "python -m pipeline.hn_combine",
 }
 
@@ -40,6 +41,8 @@ TOP_N = 20
 # pushes gets a concentration note (decided Oct 7; spec section 2).
 MIN_REPOS = 30
 CONCENTRATION = 0.5
+# How many automated repos the page names (docs/specs/2026-10-08-automated-repos-design.md).
+AUTOMATED_NAMES = 3
 
 # Matched columns, prepared once at build time (spec section 2, "Matching"):
 # title_lc is lowercased and whitespace-collapsed by pipeline/hn_combine.py;
@@ -57,7 +60,7 @@ def open_data(data_dir: Path = DATA_DIR) -> duckdb.DuckDBPyConnection:
     """Connect to DuckDB with one view per Parquet file, read from disk.
 
     Also creates a build_ids view over the files' Parquet metadata. Raises
-    RuntimeError if paired files come from different builds (check_builds).
+    RuntimeError if grouped files come from different builds (check_builds).
     """
     data_dir = Path(data_dir)
     con = duckdb.connect()
@@ -65,30 +68,31 @@ def open_data(data_dir: Path = DATA_DIR) -> duckdb.DuckDBPyConnection:
         con.execute(f"CREATE VIEW {view} AS SELECT * FROM read_parquet("
                     f"{_sql_path(data_dir / f'{view}.parquet')})")
     parts = []
-    for pair in BUILD_PAIRS:
-        files = ", ".join(_sql_path(data_dir / f"{view}.parquet") for view in pair)
-        parts.append(f"SELECT '{pair[0]}' AS pair, decode(value) AS build_id "
-                     f"FROM parquet_kv_metadata([{files}]) WHERE decode(key) = 'build_id'")
+    for group in BUILD_GROUPS:
+        files = ", ".join(_sql_path(data_dir / f"{view}.parquet") for view in group)
+        parts.append(f"SELECT '{group[0]}' AS file_group, {len(group)} AS files, "
+                     f"decode(value) AS build_id FROM parquet_kv_metadata([{files}]) "
+                     "WHERE decode(key) = 'build_id'")
     con.execute("CREATE VIEW build_ids AS " + " UNION ALL ".join(parts))
     check_builds(con)
     return con
 
 
 def check_builds(con: duckdb.DuckDBPyConnection) -> None:
-    """Raise RuntimeError unless each file pair carries one shared build ID.
+    """Raise RuntimeError unless each file group carries one shared build ID.
 
     Called on every search: the views re-read the files on each query, so a
     file replaced while the app runs (say, mid-copy) is caught, not miscounted.
     A file with no build ID counts as a mismatch.
     """
     ok = dict(con.execute(
-        "SELECT pair, count(*) = 2 AND count(DISTINCT build_id) = 1 FROM build_ids GROUP BY pair"
-    ).fetchall())
-    for (first, second), command in BUILD_PAIRS.items():
-        if not ok.get(first):
-            raise RuntimeError(
-                f"{first}.parquet and {second}.parquet come from different builds "
-                f"(or predate build IDs). Rebuild both: {command}")
+        "SELECT file_group, count(*) = any_value(files) AND count(DISTINCT build_id) = 1 "
+        "FROM build_ids GROUP BY file_group").fetchall())
+    for group, command in BUILD_GROUPS.items():
+        if not ok.get(group[0]):
+            files = ", ".join(f"{view}.parquet" for view in group)
+            raise RuntimeError(f"{files} come from different builds "
+                               f"(or predate build IDs). Rebuild them: {command}")
 
 
 def match_condition(text_sql: str, query: Query) -> tuple[str, dict[str, str]]:
@@ -174,28 +178,42 @@ class GhMatches:
     range_pushes: int
     start_repos: int
     end_repos: int
+    # Matched automated repos in start..end, whether or not they're included,
+    # and every matched push in start..end (for the automated share).
+    automated_repos: int
+    automated_pushes: int
+    automated_names: tuple[str, ...]
+    all_range_pushes: int
 
 
 def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
-               lookback: date, start: date, end: date) -> GhMatches:
+               lookback: date, start: date, end: date,
+               include_automated: bool = False) -> GhMatches:
     """Match lowercase names once; return the monthly series, top repos, and repo counts.
 
-    Pushes are read from gh_name_month by integer name_id (a semi join, the fast
-    path). Each name_id is one (repo_id, repo_name) pair, so a repo counts only
-    in the months it had a matching name. The file also carries repo_id, so
-    renamed repos group as one without another join. Top repos and
+    Pushes are read from gh_name_month by integer name_id. Each name_id is one
+    (repo_id, repo_name) pair, so a repo counts only in the months it had a
+    matching name. The file also carries repo_id, so renamed repos group as
+    one without another join. Automated repos (flagged at build time) are
+    left out unless include_automated; the automated_* facts describe the
+    matched automated repos in start..end either way. Top repos and
     range_pushes cover start..end. start_repos and end_repos count distinct
     repos with pushes in the 3-month windows behind the start and end averages.
     Names are looked up only for the repos shown; ties at the TOP_N cutoff
     fall back to repo ID.
     """
     condition, params = match_condition(GH_TEXT, query)
-    monthly, top, range_pushes, start_repos, end_repos = con.execute(f"""
-        WITH matched AS MATERIALIZED (SELECT name_id FROM gh_repo_names WHERE {condition}),
-        hits AS MATERIALIZED (
-            SELECT g.name_id, g.repo_id, g.month, g.pushes FROM gh_name_month g
-            SEMI JOIN matched m ON g.name_id = m.name_id
+    (monthly, top, range_pushes, start_repos, end_repos, automated_repos, automated_pushes,
+     automated_names, all_range_pushes) = con.execute(f"""
+        WITH matched AS MATERIALIZED (
+            SELECT name_id, automated FROM gh_repo_names WHERE {condition}),
+        all_hits AS MATERIALIZED (
+            SELECT g.name_id, g.repo_id, g.month, g.pushes, m.automated FROM gh_name_month g
+            JOIN matched m ON g.name_id = m.name_id
             WHERE g.month BETWEEN $lookback AND $end),
+        hits AS MATERIALIZED (
+            SELECT name_id, repo_id, month, pushes FROM all_hits
+            WHERE $include_automated OR NOT automated),
         per_repo AS MATERIALIZED (
             SELECT repo_id,
                    arg_max(name_id, month) FILTER (WHERE month >= $start) AS name_id,
@@ -204,7 +222,13 @@ def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
                    bool_or(pushes > 0 AND month >= $end_window) AS in_end
             FROM hits GROUP BY repo_id),
         top AS MATERIALIZED (
-            SELECT * FROM per_repo WHERE pushes > 0 ORDER BY pushes DESC, repo_id LIMIT {TOP_N})
+            SELECT * FROM per_repo WHERE pushes > 0 ORDER BY pushes DESC, repo_id LIMIT {TOP_N}),
+        auto_repos AS MATERIALIZED (
+            SELECT repo_id, arg_max(name_id, month) AS name_id, sum(pushes) AS pushes
+            FROM all_hits WHERE automated AND month >= $start
+            GROUP BY repo_id HAVING sum(pushes) > 0),
+        auto_top AS MATERIALIZED (
+            SELECT * FROM auto_repos ORDER BY pushes DESC, repo_id LIMIT {AUTOMATED_NAMES})
         SELECT
             (SELECT list({{'month': month, 'pushes': pushes}})
                FROM (SELECT month, sum(pushes) AS pushes FROM hits GROUP BY month)),
@@ -213,21 +237,33 @@ def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
                FROM top t JOIN gh_repo_names n ON n.name_id = t.name_id),
             (SELECT coalesce(sum(pushes), 0) FROM per_repo),
             (SELECT count(*) FILTER (WHERE in_start) FROM per_repo),
-            (SELECT count(*) FILTER (WHERE in_end) FROM per_repo)
+            (SELECT count(*) FILTER (WHERE in_end) FROM per_repo),
+            (SELECT count(*) FROM auto_repos),
+            (SELECT coalesce(sum(pushes), 0) FROM auto_repos),
+            (SELECT list(n.repo_name ORDER BY t.pushes DESC, t.repo_id)
+               FROM auto_top t JOIN gh_repo_names n ON n.name_id = t.name_id),
+            (SELECT coalesce(sum(pushes), 0) FROM all_hits WHERE month >= $start)
     """, {**params, "lookback": lookback, "start": start, "end": end,
-          "end_window": add_months(end, -2)}).fetchone()
+          "end_window": add_months(end, -2), "include_automated": include_automated}).fetchone()
     return GhMatches(
         monthly={row["month"]: int(row["pushes"]) for row in monthly or []},
         top_repos=tuple(RepoMatch(name=r["name"], pushes=int(r["pushes"]),
                                   url=f"https://github.com/{r['name']}") for r in top or []),
         range_pushes=int(range_pushes),
         start_repos=start_repos,
-        end_repos=end_repos)
+        end_repos=end_repos,
+        automated_repos=automated_repos,
+        automated_pushes=int(automated_pushes),
+        automated_names=tuple(automated_names or ()),
+        all_range_pushes=int(all_range_pushes))
 
 
 def gh_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
                        start: date, end: date) -> dict[date, int]:
-    """Matched GitHub pushes per month, start to end inclusive; months with none are absent."""
+    """Matched GitHub pushes per month, start to end inclusive; months with none are absent.
+
+    Automated repos are left out.
+    """
     return gh_matches(con, query, start, start, end).monthly
 
 
@@ -283,23 +319,38 @@ class SearchResult:
     top_stories: tuple[StoryMatch, ...]
     top_repos: tuple[RepoMatch, ...]
     top_repo_share: float | None
+    # Automated repos (docs/specs/2026-10-08-automated-repos-design.md): whether
+    # they're included, and the matched ones in start..end either way.
+    include_automated: bool
+    automated_repos: int
+    automated_share: float | None
+    automated_names: tuple[str, ...]
 
 
-def monthly_totals(con: duckdb.DuckDBPyConnection, start: date,
-                   end: date) -> tuple[dict[date, int], dict[date, int]]:
-    """All HN stories and all GitHub pushes per month, start to end inclusive."""
+def monthly_totals(con: duckdb.DuckDBPyConnection, start: date, end: date,
+                   include_automated: bool = False) -> tuple[dict[date, int], dict[date, int]]:
+    """All HN stories and GitHub pushes per month, start to end inclusive.
+
+    GitHub totals leave out automated repos' pushes unless include_automated.
+    """
     hn = con.execute("SELECT month, stories FROM hn_totals WHERE month BETWEEN ? AND ?",
                      [start, end]).fetchall()
-    gh = con.execute("SELECT month, pushes FROM gh_totals WHERE month BETWEEN ? AND ?",
-                     [start, end]).fetchall()
+    gh = con.execute("""
+        SELECT t.month, t.pushes - CASE WHEN $include THEN 0 ELSE coalesce(a.pushes, 0) END
+        FROM gh_totals t LEFT JOIN gh_automated_month a ON a.month = t.month
+        WHERE t.month BETWEEN $start AND $end
+    """, {"include": include_automated, "start": start, "end": end}).fetchall()
     return dict(hn), dict(gh)
 
 
 def search(terms: str, start: date, end: date,
-           con: duckdb.DuckDBPyConnection | None = None) -> SearchResult:
+           con: duckdb.DuckDBPyConnection | None = None,
+           include_automated: bool = False) -> SearchResult:
     """Talk vs code for one topic, month by month (spec section 2).
 
-    Raises ValueError with a user-facing message for bad terms or ranges.
+    Automated GitHub repos are left out of matches and totals unless
+    include_automated. Raises ValueError with a user-facing message for bad
+    terms or ranges.
     Fetches up to 2 months before `start` so each 3-month average is full,
     but never before FIRST_MONTH.
     """
@@ -312,9 +363,9 @@ def search(terms: str, start: date, end: date,
     months = month_range(lookback, end)
     first = months.index(start)
     hn = hn_matches(con, query, lookback, start, end)
-    gh = gh_matches(con, query, lookback, start, end)
+    gh = gh_matches(con, query, lookback, start, end, include_automated)
     hn_monthly, gh_monthly = hn.monthly, gh.monthly
-    hn_totals, gh_totals = monthly_totals(con, lookback, end)
+    hn_totals, gh_totals = monthly_totals(con, lookback, end, include_automated)
     # Check again: a file replaced while the queries above ran (a refresh
     # finishing mid-search) would otherwise mix builds in this one result.
     check_builds(con)
@@ -396,6 +447,11 @@ def search(terms: str, start: date, end: date,
         top_stories=hn.top_stories,
         top_repos=gh.top_repos,
         top_repo_share=top_share,
+        include_automated=include_automated,
+        automated_repos=gh.automated_repos,
+        automated_share=(gh.automated_pushes / gh.all_range_pushes
+                         if gh.all_range_pushes else None),
+        automated_names=gh.automated_names,
     )
 
 

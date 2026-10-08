@@ -313,6 +313,96 @@ def test_thirty_stories_in_each_window_is_not_rough(make_data):
     assert search("ros", MAR, AUG, con).notes == ()
 
 
+BOT_TOTALS = flat_totals(ALL_2020, 10 * REPOS + 4000 + 6000)   # humans + bot + everything else
+
+
+def bot_pushes(counts: dict, repo_id: int = 999, name: str = "acme/ros-bot") -> list:
+    """One automated repo: 2 contributors (the fixture's), so 4000 pushes is 2000 each."""
+    return [(repo_id, name, m, n) for m, n in counts.items()]
+
+
+def bot_data(make_data):
+    return make_data(stories=ros_stories({m: 20 for m in ALL_2020}),
+                     repo_months=ros_pushes({m: 10 for m in ALL_2020})
+                     + bot_pushes({m: 4000 for m in ALL_2020}),
+                     hn_totals=flat_totals(ALL_2020, 100), gh_totals=BOT_TOTALS)
+
+
+def test_automated_repos_are_left_out_by_default(make_data):
+    result = search("ros", MAR, AUG, bot_data(make_data))
+    mar = result.months[0]
+    assert mar.gh_pushes == 10 * REPOS
+    assert mar.gh_share == pytest.approx(10 * REPOS / (10 * REPOS + 6000))  # bot left out of totals
+    assert "acme/ros-bot" not in [r.name for r in result.top_repos]
+    assert result.include_automated is False
+    assert (result.automated_repos, result.automated_names) == (1, ("acme/ros-bot",))
+    assert result.automated_share == pytest.approx(4000 / (4000 + 10 * REPOS))
+
+
+def test_including_automated_repos_restores_every_push(make_data):
+    result = search("ros", MAR, AUG, bot_data(make_data), include_automated=True)
+    mar = result.months[0]
+    assert mar.gh_pushes == 10 * REPOS + 4000
+    assert mar.gh_share == pytest.approx((10 * REPOS + 4000) / (10 * REPOS + 10000))
+    assert result.top_repos[0].name == "acme/ros-bot"
+    assert result.include_automated is True
+    assert (result.automated_repos, result.automated_names) == (1, ("acme/ros-bot",))
+
+
+def test_automated_names_are_the_top_three_by_pushes(make_data):
+    bots = [row for i in range(1, 5)
+            for row in bot_pushes({m: 1000 * i for m in ALL_2020}, 900 + i, f"acme/ros-bot{i}")]
+    con = make_data(stories=ros_stories({m: 20 for m in ALL_2020}),
+                    repo_months=ros_pushes({m: 10 for m in ALL_2020}) + bots,
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 100000))
+    result = search("ros", MAR, AUG, con)
+    assert result.automated_repos == 4
+    assert result.automated_names == ("acme/ros-bot4", "acme/ros-bot3", "acme/ros-bot2")
+
+
+def test_automated_facts_cover_only_the_range(make_data):
+    con = make_data(stories=ros_stories({m: 20 for m in ALL_2020}),
+                    repo_months=ros_pushes({m: 10 for m in ALL_2020})
+                    + bot_pushes({JAN: 4000, FEB: 4000}),               # lookback months only
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=BOT_TOTALS)
+    result = search("ros", MAR, AUG, con)
+    assert (result.automated_repos, result.automated_share, result.automated_names) == (0, 0.0, ())
+
+
+def test_renamed_automated_repo_counts_once_under_its_latest_name(make_data):
+    con = make_data(stories=ros_stories({m: 20 for m in ALL_2020}),
+                    repo_months=ros_pushes({m: 10 for m in ALL_2020})
+                    + bot_pushes({m: 4000 for m in ALL_2020[:5]})
+                    + bot_pushes({m: 4000 for m in ALL_2020[5:]}, name="acme/ros-agent"),
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=BOT_TOTALS)
+    result = search("ros", MAR, AUG, con)
+    assert (result.automated_repos, result.automated_names) == (1, ("acme/ros-agent",))
+
+
+def test_no_matched_pushes_means_no_automated_share(make_data):
+    con = make_data(repo_months=[(1, "acme/other", JAN, 5)],
+                    hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 1000))
+    result = search("ros", MAR, AUG, con)
+    assert (result.automated_repos, result.automated_share, result.automated_names) == (0, None, ())
+
+
+def test_automated_file_from_another_build_is_refused(tmp_path, make_data):
+    make_data(repo_months=[(1, "acme/ros", JAN, 1)])
+    old = (tmp_path / "gh_automated_month.parquet").read_bytes()
+    build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
+                tmp_path / "gh_name_month.parquet")
+    (tmp_path / "gh_automated_month.parquet").write_bytes(old)
+    with pytest.raises(RuntimeError, match="python -m pipeline.build_gh_names"):
+        open_data(tmp_path)
+
+
+def test_data_built_before_automated_flags_is_refused(tmp_path, make_data):
+    make_data(repo_months=[(1, "acme/ros", JAN, 1)])
+    (tmp_path / "gh_automated_month.parquet").unlink()
+    with pytest.raises(duckdb.IOException):
+        open_data(tmp_path)
+
+
 def test_gh_files_from_different_builds_are_refused(tmp_path, make_data):
     make_data(repo_months=[(1, "acme/ros", JAN, 1)])
     old_names = (tmp_path / "gh_repo_names.parquet").read_bytes()

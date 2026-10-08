@@ -27,7 +27,8 @@ BASE = SearchResult(
     months=(row(JAN), row(FEB, 150.0, 120.0)),
     hn_growth=0.5, gh_growth=0.2, signal_to_code_now=1.25, notes=(),
     hn_start_stories=40, hn_end_stories=60, gh_start_pushes=100, gh_end_pushes=120,
-    gh_start_repos=40, gh_end_repos=50, top_stories=(), top_repos=(), top_repo_share=None)
+    gh_start_repos=40, gh_end_repos=50, top_stories=(), top_repos=(), top_repo_share=None,
+    include_automated=False, automated_repos=0, automated_share=None, automated_names=())
 
 
 @pytest.mark.parametrize("growth, shown", [

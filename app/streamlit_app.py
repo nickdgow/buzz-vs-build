@@ -38,10 +38,10 @@ def connection(folder: str) -> duckdb.DuckDBPyConnection:
 
 
 def build_ids(con: duckdb.DuckDBPyConnection) -> tuple[tuple[str, str], ...]:
-    """The four data files' build IDs, read on every search to key the result cache."""
+    """The data files' build IDs, read on every search to key the result cache."""
     with con.cursor() as cur:
         return tuple(cur.execute(
-            "SELECT pair, build_id FROM build_ids ORDER BY pair, build_id").fetchall())
+            "SELECT file_group, build_id FROM build_ids ORDER BY file_group, build_id").fetchall())
 
 
 @st.cache_data(show_spinner=False)
