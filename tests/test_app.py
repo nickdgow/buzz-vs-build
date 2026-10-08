@@ -104,3 +104,17 @@ def test_automated_repos_are_disclosed_and_can_be_included(sample_app):
     at.text_input[0].input("ros2").run()      # matches no automated repo
     assert not at.exception
     assert automated_caption(at) is None
+
+
+def test_toggle_stays_on_across_searches_without_automated_repos(sample_app):
+    # Found by the final review: the toggle's state vanished when it wasn't drawn.
+    at = sample_app.run()
+    at.select_slider[0].set_range(JAN, JUN).run()
+    at.text_input[0].input("ros").run()
+    at.toggle[0].set_value(True).run()
+    at.text_input[0].input("ros2").run()      # matches no automated repo
+    assert at.toggle[0].value is True          # still shown, still on: it changes the totals
+    at.text_input[0].input("-ros").run()       # a warning, no result
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    assert automated_caption(at).startswith("Including 1 automated repo")

@@ -22,7 +22,10 @@ from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_da
 EXAMPLE = "robotics, ros"
 DEFAULT_START = date(2020, 1, 1)
 DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
+# The toggle's value lives under its own key: Streamlit drops a widget's state
+# on any run that doesn't draw it (a warning instead of a result, say).
 INCLUDE_KEY = "include_automated"
+TOGGLE_KEY = "include_automated_toggle"
 # Categorical slots 1 and 2 of the dataviz reference palette (light mode).
 COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
 
@@ -54,6 +57,11 @@ def cached_search(terms: str, start: date, end: date, include_automated: bool, f
         return search(terms, start, end, con=cur, include_automated=include_automated)
 
 
+def remember_toggle() -> None:
+    """Copy the toggle's new value to the key that outlives the widget."""
+    st.session_state[INCLUDE_KEY] = st.session_state[TOGGLE_KEY]
+
+
 def show_result(result: SearchResult) -> None:
     """Tiles, notes, the buzz-vs-code chart, and the what-matched lists."""
     for column, tile in zip(st.columns(3), view.tiles(result)):
@@ -64,7 +72,10 @@ def show_result(result: SearchResult) -> None:
     automated = view.automated_note(result)
     if automated is not None:
         st.caption(automated)
-        st.toggle("Include automated repos", key=INCLUDE_KEY)
+    # Shown with every result: the setting changes the GitHub totals even when
+    # no matched repo is automated.
+    st.toggle("Include automated repos", value=st.session_state.get(INCLUDE_KEY, False),
+              key=TOGGLE_KEY, on_change=remember_toggle)
 
     chart = view.chart_data(result)
     if chart is not None:
