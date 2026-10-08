@@ -91,6 +91,9 @@ Docker and Caddy for hosting.
   notes, what-matched lists, build-ID checks; about 0.7 s per search on the
   laptop (2.5–2.75 s at 2 threads; server size decided in Week 4). The
   comparison window is Jan 2015 – May 2026 (pre-2015 repo names lack owners).
-  Next: bare-bones Streamlit prototype on the laptop (Week 3 work pulled
-  forward, user's choice Oct 7), then the Week 3 app and the 3-person test.
+  Done Oct 8: bare-bones Streamlit prototype (`app/streamlit_app.py`; tiles,
+  buzz-vs-code chart, notes, what matched), Week 3 work pulled forward; first
+  searches 0.5–0.8 s through the page, repeats about 0.02 s (cached). Next: the
+  rest of the Week 3 app (Try chips, signal-to-code chart, volume bars, About
+  panel), then the 3-person test.
 - Update this section at the end of each week.

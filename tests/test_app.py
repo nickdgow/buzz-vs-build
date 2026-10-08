@@ -1,0 +1,87 @@
+"""Smoke tests: the Streamlit page runs on sample data and never shows a crash."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from core.metrics import month_range
+from pipeline.build_gh_names import build_names
+from pipeline.hn_combine import CLEAN_TITLE
+
+APP = str(Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py")
+JAN, MAR, JUN = date(2020, 1, 1), date(2020, 3, 1), date(2020, 6, 1)
+MONTHS = month_range(date(2019, 11, 1), JUN)   # Jan 2020 plus its two lookback months
+# The real files' columns (same as tests/test_search.py).
+STORY_SCHEMA = ("id BIGINT, title VARCHAR, author VARCHAR, created_at TIMESTAMP, url VARCHAR, "
+                "points INTEGER, num_comments INTEGER, month DATE")
+REPO_MONTH_SCHEMA = ("repo_id BIGINT, repo_name VARCHAR, month DATE, pushes BIGINT, "
+                     "prs BIGINT, contributors BIGINT")
+HN_TOTALS_SCHEMA = "month DATE, stories BIGINT"
+GH_TOTALS_SCHEMA = "month DATE, pushes BIGINT, prs BIGINT, active_repos BIGINT"
+DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
+
+
+@pytest.fixture
+def sample_app(tmp_path, write_parquet, monkeypatch):
+    """The page, pointed at sample ROS stories and repos for Nov 2019 – Jun 2020."""
+    write_parquet(tmp_path / "hn_stories.parquet", STORY_SCHEMA, [
+        (i, f"ROS news {i}", "pg", datetime(m.year, m.month, 2), "", 10, 0, m)
+        for i, m in enumerate(MONTHS)],
+        select=f"*, {CLEAN_TITLE} AS title_lc", build_id="hn-test")
+    write_parquet(tmp_path / "hn_totals.parquet", HN_TOTALS_SCHEMA,
+                  [(m, 100) for m in MONTHS], build_id="hn-test")
+    write_parquet(tmp_path / "gh_repo_month.parquet", REPO_MONTH_SCHEMA, [
+        (repo_id, name, m, 10 * repo_id, 0, 2)
+        for m in MONTHS for repo_id, name in [(1, "ros2/ros2"), (2, "acme/ros_tools")]])
+    write_parquet(tmp_path / "gh_totals.parquet", GH_TOTALS_SCHEMA,
+                  [(m, 1000, 0, 0) for m in MONTHS])
+    build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
+                tmp_path / "gh_name_month.parquet")
+    monkeypatch.setenv("CHATTER_DATA_DIR", str(tmp_path))
+    return AppTest.from_file(APP, default_timeout=30)
+
+
+def test_hint_before_first_search(sample_app):
+    at = sample_app.run()
+    assert not at.exception
+    assert len(at.info) == 1
+    assert not at.metric
+
+
+def test_search_shows_tiles_chart_and_lists(sample_app):
+    at = sample_app.run()
+    at.select_slider[0].set_range(JAN, JUN).run()
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth", "Signal-to-code"]
+    assert at.get("plotly_chart")
+    # ros2/ros2 doesn't match "ros" (whole words; digits are literal), so one repo shows.
+    assert any("https://github.com/acme/ros_tools" in md.value for md in at.markdown)
+
+
+def test_bad_term_shows_warning(sample_app):
+    at = sample_app.run()
+    at.text_input[0].input("-ros").run()
+    assert not at.exception
+    assert not at.metric
+    assert "at least one topic" in at.warning[0].value
+
+
+def test_short_range_shows_warning(sample_app):
+    at = sample_app.run()
+    at.select_slider[0].set_range(JAN, MAR).run()
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    assert "at least 6 months" in at.warning[0].value
+
+
+def test_missing_data_shows_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("CHATTER_DATA_DIR", str(tmp_path / "empty"))
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    assert at.error[0].value == DATA_ERROR
