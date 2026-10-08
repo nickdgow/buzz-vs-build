@@ -44,8 +44,12 @@ with `pushes > 0` and `contributors > 0`, of `pushes / contributors`.
 
 Build-ID check: `BUILD_PAIRS` becomes `BUILD_GROUPS`. The GitHub group is
 `gh_repo_names`, `gh_name_month`, `gh_automated_month`; the HN group is
-unchanged. Every file in a group must carry one shared build ID. Older files
-without the new column or file fail this check with the rebuild command.
+unchanged. Every file in a group must carry one shared build ID. Files from
+different builds raise `RuntimeError` naming the rebuild command. Data built
+before this change (no `gh_automated_month.parquet`) raises a DuckDB error
+when opened, which the page already shows as "The data files can't be read
+right now. Try again, or rebuild them." The `build_ids` view's group column
+is renamed from `pair` to `file_group`.
 
 ## Search
 
@@ -84,6 +88,10 @@ Shown under the notes only when `automated_repos > 0`:
   before searching, so the search uses the current value.
 - Repo names are escaped like every other displayed name.
 - With 1 repo: "1 automated repo".
+- "such as" only when more repos were left out than are named; otherwise a
+  colon lists them all ("Left out 1 automated repo (54% of matched pushes):
+  rust-lang/crates.io-index.").
+- A share below 1% reads "under 1%", never "0%".
 
 ## Testing
 
