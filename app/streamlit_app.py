@@ -1,0 +1,113 @@
+"""Streamlit prototype: one topic's Hacker News talk vs GitHub code, month by month.
+
+Spec: docs/specs/2026-10-07-streamlit-prototype-design.md. Run from the repo
+root with `python -m streamlit run app/streamlit_app.py`; `python -m` puts the
+repo root on the import path, so `core` and `app` import.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import date
+from pathlib import Path
+
+import duckdb
+import plotly.express as px
+import streamlit as st
+
+from app import view
+from core.metrics import month_range
+from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search
+
+EXAMPLE = "robotics, ros"
+DEFAULT_START = date(2020, 1, 1)
+DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
+# Categorical slots 1 and 2 of the dataviz reference palette (light mode).
+COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
+
+
+def data_dir() -> str:
+    """The data folder: CHATTER_DATA_DIR if set (the tests use sample data), else data/."""
+    return os.environ.get("CHATTER_DATA_DIR", str(DATA_DIR))
+
+
+@st.cache_resource
+def connection(folder: str) -> duckdb.DuckDBPyConnection:
+    """One DuckDB connection per data folder, opened once per app process."""
+    return open_data(Path(folder))
+
+
+def build_ids(con: duckdb.DuckDBPyConnection) -> tuple[tuple[str, str], ...]:
+    """The four data files' build IDs, read on every search to key the result cache."""
+    with con.cursor() as cur:
+        return tuple(cur.execute(
+            "SELECT pair, build_id FROM build_ids ORDER BY pair, build_id").fetchall())
+
+
+@st.cache_data(show_spinner=False)
+def cached_search(terms: str, start: date, end: date, folder: str,
+                  builds: tuple[tuple[str, str], ...]) -> SearchResult:
+    """search() on its own cursor. `builds` is unused here; it keys the cache, so a
+    data rebuild never serves a stale result (search spec carry-over)."""
+    with connection(folder).cursor() as cur:
+        return search(terms, start, end, con=cur)
+
+
+def show_result(result: SearchResult) -> None:
+    """Tiles, notes, the buzz-vs-code chart, and the what-matched lists."""
+    for column, tile in zip(st.columns(3), view.tiles(result)):
+        column.metric(tile.label, tile.value)
+        column.caption(tile.caption)
+    for note in result.notes:
+        st.warning(view.escape_markdown(note))
+
+    chart = view.chart_data(result)
+    if chart is not None:
+        fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
+                      labels={"month": "", "index": "Share of activity (start = 100)",
+                              "series": ""})
+        fig.add_hline(y=100, line_dash="dash", line_width=1, line_color="#898781")
+        fig.update_traces(line_width=2, hovertemplate="%{y:.0f}")
+        fig.update_layout(hovermode="x unified",
+                          legend={"orientation": "h", "y": 1.1, "x": 0})
+        st.plotly_chart(fig)
+
+    st.subheader("What matched")
+    stories, repos = st.columns(2)
+    stories.markdown("**Top Hacker News stories**")
+    stories.markdown(view.story_list(result.top_stories))
+    repos.markdown("**Top GitHub repos**")
+    repos.markdown(view.repo_list(result.top_repos))
+
+
+def main() -> None:
+    """The whole page; Streamlit reruns this on every input change."""
+    st.set_page_config(page_title="HN × GitHub Chatter Tracker", layout="wide")
+    st.title("HN × GitHub Chatter Tracker")
+    st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
+    terms = st.text_input("Topic", placeholder=EXAMPLE)
+    start, end = st.select_slider("Months", options=month_range(FIRST_MONTH, LAST_MONTH),
+                                  value=(DEFAULT_START, LAST_MONTH),
+                                  format_func=view.month_label)
+    if not terms.strip():
+        st.info(f"Type a topic, for example `{EXAMPLE}`. Commas mean OR; a leading minus "
+                "leaves a word out, as in `ros, -minecraft`.")
+        return
+
+    folder = data_dir()
+    try:
+        with st.spinner("Searching…"):
+            result = cached_search(terms, start, end, folder, build_ids(connection(folder)))
+    except duckdb.Error:                 # a file missing or half-copied
+        st.error(DATA_ERROR)
+        return
+    except ValueError as error:          # bad terms or range; search() wrote the message
+        st.warning(view.escape_markdown(str(error)))
+        return
+    except RuntimeError as error:        # files from different builds; names the fix
+        st.error(view.escape_markdown(str(error)))
+        return
+    show_result(result)
+
+
+main()
