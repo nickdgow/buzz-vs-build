@@ -97,3 +97,19 @@ def repo_list(repos: tuple[RepoMatch, ...]) -> str:
     return "\n".join(
         f"{i}. [{escape_markdown(r.name)}]({r.url}) · {r.pushes:,} pushes"
         for i, r in enumerate(repos, 1))
+
+
+def automated_note(result: SearchResult) -> str | None:
+    """The line saying which automated repos were left out (or included); None if none matched."""
+    count = result.automated_repos
+    if not count:
+        return None
+    verb = "Including" if result.include_automated else "Left out"
+    repos = "1 automated repo" if count == 1 else f"{count:,} automated repos"
+    share = result.automated_share or 0.0
+    shown = "under 1%" if share < 0.01 else f"{share:.0%}"
+    names = ", ".join(escape_markdown(name) for name in result.automated_names)
+    # "such as" only when some matched automated repos go unnamed.
+    joiner = ", such as " if count > len(result.automated_names) else ": "
+    return (f"{verb} {repos} ({shown} of matched pushes){joiner}{names}. "
+            "These are pushed by scripts, not people.")

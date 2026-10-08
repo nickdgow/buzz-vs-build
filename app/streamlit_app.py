@@ -22,6 +22,7 @@ from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_da
 EXAMPLE = "robotics, ros"
 DEFAULT_START = date(2020, 1, 1)
 DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
+INCLUDE_KEY = "include_automated"
 # Categorical slots 1 and 2 of the dataviz reference palette (light mode).
 COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
 
@@ -45,12 +46,12 @@ def build_ids(con: duckdb.DuckDBPyConnection) -> tuple[tuple[str, str], ...]:
 
 
 @st.cache_data(show_spinner=False)
-def cached_search(terms: str, start: date, end: date, folder: str,
+def cached_search(terms: str, start: date, end: date, include_automated: bool, folder: str,
                   builds: tuple[tuple[str, str], ...]) -> SearchResult:
     """search() on its own cursor. `builds` is unused here; it keys the cache, so a
     data rebuild never serves a stale result (search spec carry-over)."""
     with connection(folder).cursor() as cur:
-        return search(terms, start, end, con=cur)
+        return search(terms, start, end, con=cur, include_automated=include_automated)
 
 
 def show_result(result: SearchResult) -> None:
@@ -60,6 +61,10 @@ def show_result(result: SearchResult) -> None:
         column.caption(tile.caption)
     for note in result.notes:
         st.warning(view.escape_markdown(note))
+    automated = view.automated_note(result)
+    if automated is not None:
+        st.caption(automated)
+        st.toggle("Include automated repos", key=INCLUDE_KEY)
 
     chart = view.chart_data(result)
     if chart is not None:
@@ -95,9 +100,11 @@ def main() -> None:
         return
 
     folder = data_dir()
+    include_automated = st.session_state.get(INCLUDE_KEY, False)   # the toggle, from the last run
     try:
         with st.spinner("Searching…"):
-            result = cached_search(terms, start, end, folder, build_ids(connection(folder)))
+            result = cached_search(terms, start, end, include_automated, folder,
+                                   build_ids(connection(folder)))
     except duckdb.Error:                 # a file missing or half-copied
         st.error(DATA_ERROR)
         return

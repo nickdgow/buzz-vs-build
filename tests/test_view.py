@@ -7,8 +7,8 @@ from datetime import date, datetime
 
 import pytest
 
-from app.view import (DASH, GH, HN, NO_MATCHES, chart_data, escape_markdown, format_growth,
-                      format_ratio, month_label, repo_list, story_list, tiles)
+from app.view import (DASH, GH, HN, NO_MATCHES, automated_note, chart_data, escape_markdown,
+                      format_growth, format_ratio, month_label, repo_list, story_list, tiles)
 from core.query import parse_query
 from core.search import MonthRow, RepoMatch, SearchResult, StoryMatch
 
@@ -102,3 +102,28 @@ def test_repo_list():
 def test_empty_lists_say_no_matches():
     assert story_list(()) == NO_MATCHES
     assert repo_list(()) == NO_MATCHES
+
+
+def test_automated_note_left_out():
+    result = replace(BASE, automated_repos=5, automated_share=0.54,
+                     automated_names=("rust-lang/crates.io-index", "acme/a_b", "x/y"))
+    assert automated_note(result) == (
+        r"Left out 5 automated repos (54% of matched pushes), such as "
+        r"rust\-lang/crates\.io\-index, acme/a\_b, x/y. These are pushed by scripts, not people.")
+
+
+def test_automated_note_included_and_singular():
+    result = replace(BASE, include_automated=True, automated_repos=1, automated_share=0.54,
+                     automated_names=("acme/bot",))
+    assert automated_note(result) == (
+        "Including 1 automated repo (54% of matched pushes): acme/bot. "
+        "These are pushed by scripts, not people.")
+
+
+def test_automated_note_says_under_one_percent():
+    result = replace(BASE, automated_repos=2, automated_share=0.004, automated_names=("a/b", "c/d"))
+    assert "(under 1% of matched pushes): a/b, c/d." in automated_note(result)
+
+
+def test_no_automated_note_when_none_matched():
+    assert automated_note(BASE) is None
