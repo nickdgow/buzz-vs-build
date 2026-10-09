@@ -3,30 +3,41 @@
 Oct 9, 2026 · Week 3 (new scope, approved Oct 8–9) · Approved in conversation;
 this file is the record.
 
-Every result opens with a plain-language answer to the page's question, "Is
-the buzz backed by building?", written for a strategy or innovation lead
-doing a hype check. The answer compares the topic with a typical tech topic
-(the "market") and counts how often that comparison holds across start
-months, so it is neither a single fragile ratio nor a fixed cutoff.
+Every result answers the page's question, "Is the buzz backed by building?",
+for a strategy or innovation lead doing a hype check. The topic is compared
+with typical tech topics (the "market"). A verdict appears only when the
+topic is more extreme than 9 in 10 of them. Otherwise one muted line says
+why there's no verdict.
 
 ## Why it works this way
 
-Three findings on the real data (Oct 8) shaped the rule:
+Four findings on the real data (Oct 8–9) shaped the rule:
 
 1. **The start month changes the raw ratio a lot.** Kubernetes' signal-to-code
    was 1.46 from 2017, 0.54 from 2019, and 1.23 from 2023 (Oct 8, before
-   automated repos were left out). A verdict from one
-   start month would flip with the slider, so the verdict counts across every
-   start month instead.
+   automated repos were left out). So the verdict looks across every start
+   month instead of one.
 2. **Automated repos can reverse results.** They're now left out by default
    (`docs/specs/2026-10-08-automated-repos-design.md`).
 3. **"Talk ahead of building" is the normal state.** Across 45 everyday tech
    terms with enough evidence (Jan 2020 – May 2026), the median
    signal-to-code is 1.53, and 67% are above 1. A typical term's GitHub share
-   fell 41% while its HN share fell 7%: GitHub fills with repos whose names
-   mention no technology. A raw verdict would call Linux (5.3) and Postgres
-   (4.7) hype. So the verdict compares each topic with the market median for
-   the same start and end, the way a fund is judged against an index.
+   fell 41% while its HN share fell 7%, because GitHub fills with repos whose
+   names mention no technology. A raw verdict would call Linux (5.3) and
+   Postgres (4.7) hype. So each topic is compared with the market for the
+   same start and end, the way a fund is judged against an index.
+4. **Counting start months overstates confidence.** Start months overlap
+   heavily (Jan and Feb 2020 share 75 of 76 months), so "41 of 41" is one
+   observation repeated, not 41 independent ones. A rule of "ahead in at least
+   80% of start months" gave a verdict to 33 of 49 typical terms. Thirteen of
+   them sat at exactly 0% or 100%. So the verdict borrows the idea behind a
+   p-value instead: how often does a typical topic look this extreme? It ranks
+   the topic against the market terms themselves, with no independence
+   assumption. Reference run, Jan 2020 – May 2026:
+   - Linux (94th percentile) reads "talk outpacing building".
+   - Blockchain (2nd) reads "building outpacing talk".
+   - Docker (88th), TypeScript, Rust, Python, Kubernetes, and Robotics read
+     typical.
 
 ## The market (reference set)
 
@@ -66,18 +77,21 @@ locally in about 2 minutes, with no BigQuery.
 - **Tools and graphics:** vim, emacs, vscode, compiler, "webassembly, wasm",
   opengl, vulkan, godot
 
-The median across many terms makes any single choice matter little. The list
-is meant to be questioned and edited; editing it means rerunning the build.
+The median and ranking across many terms make any single choice matter
+little. The list is meant to be questioned and edited; editing it means
+rerunning the build.
 
 **Staleness.** If the reference file is missing, or its recorded build IDs
-don't match the current data, search still works and the verdict block
-says: "Verdict unavailable: the comparison data is missing or out of date.
-Rebuild it: python -m pipeline.build_reference".
+don't match the current data, search still works. The page shows no verdict
+and logs a warning naming `python -m pipeline.build_reference`. This is a
+setup problem, not something a visitor can act on.
 
 ## The rule (`core/verdict.py`, pure functions)
 
 Inputs: a `SearchResult` and the loaded reference. Let `e` be the result's
-end month.
+end month. For any series with monthly `hn_avg` and GitHub average `g`
+(`gh_avg_all` when the result includes automated repos, else `gh_avg`), its
+ratio at start `s` is `(hn_avg[e] / hn_avg[s]) / (g[e] / g[s])`.
 
 1. **Candidate start months:** every month `s` in the result's range with at
    least 36 months from `s` to `e` (`MIN_SPAN_MONTHS = 36`). Fewer than 12
@@ -92,95 +106,116 @@ end month.
    - The top repo has more than 50% of matched pushes (`CONCENTRATION`).
 
    These use the same constants and windows as the search notes.
-4. **Usable start months.** A start `s` is usable when both of these hold:
-   - The topic's `hn_avg` and `gh_avg` are above 0 at both `s` and `e`.
-   - At least 20 reference terms are usable at that `(s, e)`
-     (`MIN_MARKET_TERMS = 20`). A reference term is usable when its HN
-     stories in the 3-month windows ending at `s` and at `e` are each at
-     least 30, and its `hn_avg` and its GitHub average are above 0 at both
-     months.
+4. **Market at each start.** A reference term is usable at `(s, e)` when two
+   things hold:
+   - Its HN stories in the 3-month windows ending at `s` and at `e` are each
+     at least 30.
+   - Its `hn_avg` and `g` are above 0 at both months.
 
-   Fewer than 12 usable starts gives **not enough history**. LLM is the
-   example: no talk before 2022.
-5. **Compare.** For each usable `s`:
-   - The topic ratio is `(hn_avg[e] / hn_avg[s]) / (gh_avg[e] / gh_avg[s])`.
-   - The market ratio is the median of that ratio over the usable reference
-     terms.
-   - The topic is "talk ahead" at `s` when its ratio is greater than the
+   A candidate start is a market start when at least 20 terms are usable
+   there (`MIN_MARKET_TERMS = 20`). The market ratio at `s` is the median of
+   the usable terms' ratios.
+5. **Topic effect.** A market start is usable for the topic when the topic's
+   `hn_avg` and `g` are above 0 at `s` and `e`. Fewer than 12 usable starts
+   gives **not enough history**. LLM is the example: no talk before 2022.
+   Otherwise:
+   - The topic's **effect** is the median, over its usable starts, of
+     (topic ratio ÷ market ratio).
+   - `ahead` counts the starts where the topic ratio is greater than the
      market's.
-   - The GitHub average is `gh_avg_all` when the result includes automated
-     repos, else `gh_avg`.
-6. **Classify** by the share of usable starts that are talk ahead:
-   - At least 80% (`LEAD_SHARE = 0.8`): **talk ahead**.
-   - At most 20%: **building ahead**.
-   - Otherwise: **no clear lead**.
+6. **Typical topics' effects.** Each reference term's effect is computed the
+   same way, over the market starts where it's usable, needing at least 12.
+   Fewer than 20 reference effects gives **no market**.
+7. **Rank and classify.** `talk_rank` is the share of reference effects
+   strictly below the topic's effect. `building_rank` is the share strictly
+   above it.
+   - `talk_rank` ≥ 0.9 (`EXTREME = 0.9`): **talk ahead**.
+   - `building_rank` ≥ 0.9: **building ahead**.
+   - Otherwise: **typical**.
 
 The `Verdict` dataclass carries these fields:
 
 - `kind`
+- `effect`, `talk_rank`, and `building_rank`
 - `ahead` and `usable` (counts of start months)
 - `first_start` and `last_start` (the usable starts' range)
 - `reasons` (for not enough evidence)
 - `market_terms` (the number of terms in the reference file)
-- `gh_growth` (shown when HN is thin)
+- `gh_growth` (shown when only HN is thin)
 
 ## Page
 
-A bordered block at the top of each result, above the tiles. The headline is
-bold; the detail and "what this means" lines follow; a small caveat ends it.
+**Verdict block** (bordered, at the top of the result, above the tiles), only
+for the two verdict kinds:
 
 | Kind | Headline | Detail | What this means |
 | --- | --- | --- | --- |
-| talk ahead | Talk is outpacing building | Compared with a typical tech topic, Hacker News talk grew faster than GitHub building in {ahead} of {usable} start months ({first} – {last}). | Interest is running ahead of real work more than usual. Before committing budget, look for production use; the repos below show who's building. |
-| building ahead | Building is outpacing talk | Compared with a typical tech topic, GitHub building grew faster than Hacker News talk in {usable − ahead} of {usable} start months ({first} – {last}). | Developers are adopting this faster than the conversation suggests. That can be an early sign of real adoption. |
-| no clear lead | No clear lead | Compared with a typical tech topic, talk grew faster in {ahead} of {usable} start months ({first} – {last}). | Neither talk nor building consistently leads. Try a different range or more specific terms. |
-| not enough evidence | Not enough evidence for a verdict | One sentence per reason, e.g., "Too little Hacker News talk (fewer than 30 stories at the start or end of the range)." When the only HN problem is thin talk and GitHub growth exists: "GitHub building changed {gh_growth}." | — |
-| not enough history | Not enough history for a verdict | Too few months have both talk and building to compare. Try a later start month. | — |
-| short range | Pick a range of at least 4 years for a verdict. | — | — |
-| no market | Verdict unavailable | The comparison data is missing or out of date. Rebuild it: python -m pipeline.build_reference | — |
+| talk ahead | Talk is outpacing building | Talk has grown faster relative to building than for {talk_rank} of typical tech topics (across {usable} start months, {first} – {last}). | Interest is running ahead of real work more than usual. Before committing budget, look for production use; the repos below show who's building. |
+| building ahead | Building is outpacing talk | Building has grown faster relative to talk than for {building_rank} of typical tech topics (across {usable} start months, {first} – {last}). | Developers are adopting this faster than the conversation suggests. That can be an early sign of real adoption. |
 
-Caveat, under the three verdict kinds: "Past activity compared with
-{market_terms} everyday tech topics; not a forecast. Hacker News leans toward
-software and startups, and much industrial work happens off GitHub."
+Caveat under the block: "Past activity compared with {market_terms} everyday
+tech topics; not a forecast. Hacker News leans toward software and startups,
+much industrial work happens off GitHub, and mature tools appear less often
+in new repo names."
 
-- Months are formatted like "Jan 2020".
-- The other reasons read: "Too few GitHub repos (fewer than 30 at the start
-  or end of the range)." and "One repo makes up {share} of matched GitHub
-  pushes ({name})."
-- Repo names are escaped.
+**One muted line** (a caption, same place) for the rest:
 
-The verdict is computed in the app after the cached search, because it's
-cheap (under 10 ms). The reference is loaded once per data build (cached by
-build IDs).
+| Kind | Line |
+| --- | --- |
+| typical | Talk and building are moving like a typical tech topic. |
+| not enough evidence | No verdict: {reasons, one sentence each}. When too little HN talk is the only reason and GitHub growth exists, add "GitHub building changed {gh_growth}." |
+| not enough history | No verdict: too few months have both talk and building to compare. Try a later start month. |
+| short range | Pick a range of at least 4 years to see a verdict. |
+| no market | Nothing shown; the app logs the rebuild command. |
+
+Reason sentences:
+- "Too little Hacker News talk (fewer than 30 stories at the start or end of
+  the range)."
+- "Too few GitHub repos (fewer than 30 at the start or end of the range)."
+- "One repo makes up {share} of matched GitHub pushes ({name})."
+- "Talk or building is missing at the start of the range."
+
+Percentages are whole numbers ("94%"), months are formatted like "Jan 2020",
+and repo names are escaped. The verdict is computed in the app after the
+cached search, because it's cheap (under 10 ms). The reference is loaded once
+per data build (cached by build IDs).
 
 ## Testing
 
 - `tests/test_verdict.py`, pure, with hand-built results and references:
-  - each of the seven kinds
-  - exactly 80% and exactly 20%
+  - each kind (talk ahead, building ahead, typical, not enough evidence, not
+    enough history, short range, no market)
+  - ranks of exactly 0.9 on each side
   - the 36-month span and 12-start minimums
   - a reference term dropped for thin HN windows
   - a start dropped for fewer than 20 market terms
+  - fewer than 20 reference effects gives no market
   - the toggle switching to `gh_avg_all`
-  - market ties: equal ratios are not "talk ahead"
+  - ties: an equal ratio isn't "ahead", and an equal effect counts in
+    neither rank
 - `tests/test_build_reference.py`: on small sample data, it writes one row
   per term per month with both GitHub columns and the two build IDs. Loading
   it against data from another build reports it stale.
-- `tests/test_view.py`: the wording for each kind, the reasons, and the
-  caveat count.
-- `tests/test_app.py`: the page shows a verdict block for a search
-  (short-range or no-market on the tiny sample) without errors.
+- `tests/test_view.py`: the block's wording for both verdict kinds, the muted
+  line for the other kinds, the reasons, and the caveat count.
+- `tests/test_app.py`: the page shows the muted line (short range or no
+  market on the tiny sample) without errors.
 - Real data:
   - Build the reference.
   - Report verdicts for the five taxonomies and Linux, Python, TypeScript,
     Docker, Rust, Kubernetes, Blockchain, and LLM over the default range.
-    Linux, Python, and TypeScript should no longer read "talk ahead" by
-    default.
+    Expect roughly Linux talk ahead, Blockchain building ahead, and the
+    others typical or held back.
+  - Count how many of the reference terms themselves get a verdict (about
+    20% by construction).
   - Time a search plus verdict.
 
 ## Out of scope
 
-"Typical topic: 1.53" next to the signal-to-code tile (the explain-the-numbers
-work will reuse this reference). Lead/lag. Per-start thinness checks for the
-topic itself: the topic's evidence gate uses the selected range's windows, as
-the notes do. A user-editable market.
+- "Typical topic: 1.53" next to the signal-to-code tile. The
+  explain-the-numbers work will reuse this reference.
+- Lead/lag.
+- Per-start thinness checks for the topic itself. The topic's evidence gate
+  uses the selected range's windows, as the notes do.
+- Sampling-noise intervals on the counts.
+- A user-editable market.
