@@ -12,7 +12,8 @@ from datetime import date
 
 import pandas as pd
 
-from core.search import RepoMatch, SearchResult, StoryMatch
+from core.search import MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch
+from core.verdict import Verdict
 
 DASH = "—"
 NO_MATCHES = "No matches."
@@ -113,3 +114,72 @@ def automated_note(result: SearchResult) -> str | None:
     joiner = ", such as " if count > len(result.automated_names) else ": "
     return (f"{verb} {repos} ({shown} of matched pushes){joiner}{names}. "
             "These are pushed by scripts, not people.")
+
+
+CAVEAT = ("Past activity compared with {terms} everyday tech topics; not a forecast. "
+          "Hacker News leans toward software and startups, much industrial work happens "
+          "off GitHub, and mature tools appear less often in new repo names.")
+REASONS = {
+    "missing_index": "Talk or building is missing at the start of the range.",
+    "thin_hn": (f"Too little Hacker News talk (fewer than {MIN_STORIES} stories at the start "
+                "or end of the range)."),
+    "thin_repos": (f"Too few GitHub repos (fewer than {MIN_REPOS} at the start or end of "
+                   "the range)."),
+}
+
+
+@dataclass(frozen=True)
+class VerdictBlock:
+    """The bordered verdict: headline, detail, what it means, and the caveat."""
+
+    headline: str
+    detail: str
+    meaning: str
+    caveat: str
+
+
+def verdict_block(v: Verdict) -> VerdictBlock | None:
+    """The bordered block for a talk-ahead or building-ahead verdict; None otherwise."""
+    if v.kind not in ("talk_ahead", "building_ahead"):
+        return None
+    span = (f"across {v.usable} start months, "
+            f"{month_label(v.first_start)} – {month_label(v.last_start)}")
+    caveat = CAVEAT.format(terms=v.market_terms)
+    if v.kind == "talk_ahead":
+        return VerdictBlock(
+            "Talk is outpacing building",
+            f"Talk has grown faster relative to building than for {v.talk_rank:.0%} of "
+            f"typical tech topics ({span}).",
+            "Interest is running ahead of real work more than usual. Before committing "
+            "budget, look for production use; the repos below show who's building.",
+            caveat)
+    return VerdictBlock(
+        "Building is outpacing talk",
+        f"Building has grown faster relative to talk than for {v.building_rank:.0%} of "
+        f"typical tech topics ({span}).",
+        "Developers are adopting this faster than the conversation suggests. That can be "
+        "an early sign of real adoption.",
+        caveat)
+
+
+def verdict_line(v: Verdict, result: SearchResult) -> str | None:
+    """The muted line shown instead of a block; None for verdicts and a missing market."""
+    if v.kind == "typical":
+        return "Talk and building are moving like a typical tech topic."
+    if v.kind == "short_range":
+        return "Pick a range of at least 4 years to see a verdict."
+    if v.kind == "not_enough_history":
+        return ("No verdict. Too few months have both talk and building to compare. "
+                "Try a later start month.")
+    if v.kind != "not_enough_evidence":
+        return None
+    sentences = []
+    for reason in v.reasons:
+        if reason == "concentrated":
+            sentences.append(f"One repo makes up {result.top_repo_share:.0%} of matched GitHub "
+                             f"pushes ({escape_markdown(result.top_repos[0].name)}).")
+        else:
+            sentences.append(REASONS[reason])
+    if v.reasons == ("thin_hn",) and v.gh_growth is not None:
+        sentences.append(f"GitHub building changed {format_growth(v.gh_growth)}.")
+    return "No verdict. " + " ".join(sentences)

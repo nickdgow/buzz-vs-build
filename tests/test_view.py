@@ -8,9 +8,11 @@ from datetime import date, datetime
 import pytest
 
 from app.view import (DASH, GH, HN, NO_MATCHES, automated_note, chart_data, escape_markdown,
-                      format_growth, format_ratio, month_label, repo_list, story_list, tiles)
+                      format_growth, format_ratio, month_label, repo_list, story_list, tiles,
+                      verdict_block, verdict_line)
 from core.query import parse_query
 from core.search import MonthRow, RepoMatch, SearchResult, StoryMatch
+from core.verdict import Verdict
 
 JAN, FEB, JUN = date(2020, 1, 1), date(2020, 2, 1), date(2020, 6, 1)
 
@@ -127,3 +129,68 @@ def test_automated_note_says_under_one_percent():
 
 def test_no_automated_note_when_none_matched():
     assert automated_note(BASE) is None
+
+
+JAN21 = date(2021, 1, 1)
+
+
+def test_verdict_block_talk_ahead():
+    v = Verdict("talk_ahead", effect=2.1, talk_rank=0.94, building_rank=0.04, ahead=41,
+                usable=41, first_start=JAN, last_start=JAN21, market_terms=87)
+    block = verdict_block(v)
+    assert block.headline == "Talk is outpacing building"
+    assert block.detail == ("Talk has grown faster relative to building than for 94% of typical "
+                            "tech topics (across 41 start months, Jan 2020 – Jan 2021).")
+    assert block.meaning.startswith("Interest is running ahead of real work more than usual.")
+    assert block.caveat.startswith("Past activity compared with 87 everyday tech topics;")
+    assert block.caveat.endswith("mature tools appear less often in new repo names.")
+
+
+def test_verdict_block_building_ahead():
+    v = Verdict("building_ahead", effect=0.26, talk_rank=0.0, building_rank=0.98, usable=41,
+                first_start=JAN, last_start=JAN21, market_terms=87)
+    block = verdict_block(v)
+    assert block.headline == "Building is outpacing talk"
+    assert "than for 98% of typical tech topics" in block.detail
+    assert block.meaning == ("Developers are adopting this faster than the conversation "
+                             "suggests. That can be an early sign of real adoption.")
+
+
+@pytest.mark.parametrize("kind", ["typical", "not_enough_evidence", "not_enough_history",
+                                  "short_range", "no_market"])
+def test_no_block_without_a_verdict(kind):
+    assert verdict_block(Verdict(kind)) is None
+
+
+@pytest.mark.parametrize("kind, line", [
+    ("typical", "Talk and building are moving like a typical tech topic."),
+    ("not_enough_history", "No verdict. Too few months have both talk and building to "
+                           "compare. Try a later start month."),
+    ("short_range", "Pick a range of at least 4 years to see a verdict."),
+    ("no_market", None),
+    ("talk_ahead", None),
+])
+def test_verdict_line(kind, line):
+    assert verdict_line(Verdict(kind), BASE) == line
+
+
+def test_verdict_line_not_enough_evidence_lists_reasons():
+    result = replace(BASE, top_repo_share=0.56,
+                     top_repos=(RepoMatch(name="microsoft/onnx_runtime", pushes=9,
+                                          url="https://github.com/microsoft/onnx_runtime"),))
+    v = Verdict("not_enough_evidence", reasons=("thin_hn", "concentrated"), gh_growth=0.34)
+    assert verdict_line(v, result) == (
+        "No verdict. Too little Hacker News talk (fewer than 30 stories at the start or end "
+        r"of the range). One repo makes up 56% of matched GitHub pushes (microsoft/onnx\_runtime).")
+
+
+def test_verdict_line_adds_github_growth_when_only_talk_is_thin():
+    v = Verdict("not_enough_evidence", reasons=("thin_hn",), gh_growth=0.34)
+    assert verdict_line(v, BASE).endswith("of the range). GitHub building changed +34%.")
+
+
+def test_verdict_line_other_reasons():
+    v = Verdict("not_enough_evidence", reasons=("missing_index", "thin_repos"))
+    assert verdict_line(v, BASE) == (
+        "No verdict. Talk or building is missing at the start of the range. Too few GitHub "
+        "repos (fewer than 30 at the start or end of the range).")
