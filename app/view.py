@@ -144,7 +144,7 @@ def verdict_block(v: Verdict) -> VerdictBlock | None:
         return None
     span = (f"across {v.usable} start months, "
             f"{month_label(v.first_start)} – {month_label(v.last_start)}")
-    caveat = CAVEAT.format(terms=v.market_terms)
+    caveat = CAVEAT.format(terms=v.compared)
     if v.kind == "talk_ahead":
         return VerdictBlock(
             "Talk is outpacing building",

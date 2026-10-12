@@ -136,7 +136,7 @@ JAN21 = date(2021, 1, 1)
 
 def test_verdict_block_talk_ahead():
     v = Verdict("talk_ahead", effect=2.1, talk_rank=0.94, building_rank=0.04, ahead=41,
-                usable=41, first_start=JAN, last_start=JAN21, market_terms=87)
+                usable=41, first_start=JAN, last_start=JAN21, compared=87)
     block = verdict_block(v)
     assert block.headline == "Talk is outpacing building"
     assert block.detail == ("Talk has grown faster relative to building than for 94% of typical "
@@ -148,7 +148,7 @@ def test_verdict_block_talk_ahead():
 
 def test_verdict_block_building_ahead():
     v = Verdict("building_ahead", effect=0.26, talk_rank=0.0, building_rank=0.98, usable=41,
-                first_start=JAN, last_start=JAN21, market_terms=87)
+                first_start=JAN, last_start=JAN21, compared=87)
     block = verdict_block(v)
     assert block.headline == "Building is outpacing talk"
     assert "than for 98% of typical tech topics" in block.detail
