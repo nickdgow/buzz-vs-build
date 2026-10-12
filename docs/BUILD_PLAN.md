@@ -83,14 +83,16 @@ One function, `search(terms, start, end)`, returns every number the charts need.
 
 **Search engine (~10 hours, original Phase 3 minus lead/lag)**
 
-- [ ] Parse input: commas for OR, a leading minus to exclude, spaces/hyphens/underscores treated as equal
-- [ ] Escape user text and use word boundaries; pass terms to DuckDB as parameters, never pasted into SQL
-- [ ] Return volume, share, 3-month rolling average, growth over the window, and the signal-to-code ratio
-- [ ] GitHub metrics use pushes only, start Jan 2015, and end at May 2026 (decided Oct 6 and Oct 7; see `docs/DATA_NOTES.md`)
-- [ ] Return the top 20 HN titles and top 20 repos behind each result (the "what matched" data)
-- [ ] Write the four pytest cases from the original plan; add a fifth: an excluded term really removes matches
+- [x] Parse input: commas for OR, a leading minus to exclude, spaces/hyphens/underscores treated as equal (Oct 7, PR #1)
+- [x] Escape user text and use word boundaries; pass terms to DuckDB as parameters, never pasted into SQL (Oct 7, PRs #1–2)
+- [x] Return volume, share, 3-month rolling average, growth over the window, and the signal-to-code ratio (Oct 7, PR #3)
+- [x] GitHub metrics use pushes only, start Jan 2015, and end at May 2026 (decided Oct 6 and Oct 7; see `docs/DATA_NOTES.md`)
+- [x] Return the top 20 HN titles and top 20 repos behind each result (the "what matched" data) (Oct 7, PR #5)
+- [x] Write the four pytest cases from the original plan; add a fifth: an excluded term really removes matches (`test_hn_excluded_term_removes_matches`; 219 tests as of Oct 12)
 
 **Done when:** `search()` returns chart data for all five taxonomies in under 2 seconds from a notebook, and all tests pass.
+
+**Status: done Oct 7, a week early.** Searches take 0.6–0.8 s on the laptop (2.5–2.75 s at 2 threads; server size is decided in Week 4).
 
 ## Week 3 (Oct 19–25): local Streamlit demo
 
@@ -98,22 +100,25 @@ By Sunday you can screen-share a working app.
 
 **App (~10 hours, original Phase 4 trimmed)**
 
-- [ ] Search bar, month-range slider, and "Try" chips for your curated taxonomies
-- [ ] Headline tiles: HN growth, GitHub growth, today's signal-to-code reading
-- [ ] Buzz vs. code chart: both series indexed to 100 at the window start, on one axis (Plotly)
-- [ ] Signal-to-code over time, plus small raw-volume bars
-- [ ] "What matched" panel with linked HN titles and repos
-- [x] Leave automated repos out by default, with a toggle (added Oct 8 after the prototype review; `docs/specs/2026-10-08-automated-repos-design.md`)
-- [x] Verdict: ranked against 87 typical topics, shown only beyond 9 in 10 (added Oct 8; done Oct 12; docs/specs/2026-10-09-verdict-design.md)
-- [x] Explain "change in share" on the tiles (start → end share) and in the About panel (added Oct 8; done Oct 12)
-- [x] Short About panel: data sources, what a match means, known blind spots (done Oct 12)
-- [ ] Cache search results; query Parquet through DuckDB from disk instead of loading it all into memory
+- [x] Search bar and month-range slider (Oct 8, PR #6)
+- [ ] "Try" chips for your curated taxonomies
+- [x] Headline tiles: HN growth, GitHub growth, today's signal-to-code reading (Oct 8, PR #6; the third tile became "Talk vs. building" on Oct 12)
+- [x] Buzz vs. code chart: both series indexed to 100 at the window start, on one axis (Plotly) (Oct 8, PR #6)
+- [ ] Talk vs. building over time, plus small raw-volume bars
+- [x] "What matched" panel with linked HN titles and repos (Oct 8, PR #6)
+- [x] Leave automated repos out by default, with a toggle (added Oct 8 after the prototype review; PR #7; `docs/specs/2026-10-08-automated-repos-design.md`)
+- [x] Verdict: ranked against 87 typical topics, shown only beyond 9 in 10 (added Oct 8; done Oct 12, PR #8; `docs/specs/2026-10-09-verdict-design.md`)
+- [x] Explain "change in share" on the tiles (start → end share) and in the About panel (added Oct 8; done Oct 12, PR #10)
+- [x] Short About panel: data sources, what a match means, known blind spots ("How this works"; done Oct 12, PR #10)
+- [x] Cache search results; query Parquet through DuckDB from disk instead of loading it all into memory (Oct 8, PR #6; cache keyed by build IDs)
 
 **User test (~2 hours)**
 
 - [ ] Three people who've never seen it type a topic and explain the result back to you; note where each got stuck and fix the top issue
 
 **Done when:** the three testers explain results without help, and you can demo a search in under 60 seconds.
+
+**Status (Oct 12):** the app is mostly built a week early, and renamed Buzz vs. Build (PR #9). Left: Try chips, the talk-vs-building chart, volume bars, and the three-person test.
 
 ## Week 4 (Oct 26–Nov 1): AI search assist and public launch
 
