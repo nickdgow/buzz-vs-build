@@ -51,7 +51,7 @@ before the full Week 3 app and the 3-person test. It is not the final demo.
 - Results are cached with `st.cache_data`, keyed by the search text, start,
   end, and the four build IDs read from the `build_ids` view. A data rebuild
   changes the key, so stale results are never served (search spec carry-over).
-- The data folder is `data/` unless the `CHATTER_DATA_DIR` environment
+- The data folder is `data/` unless the `BUZZ_VS_BUILD_DATA_DIR` environment
   variable says otherwise. The smoke test points it at sample data; this
   variable holds a folder path, not a secret.
 

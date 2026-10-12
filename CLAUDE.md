@@ -1,4 +1,10 @@
-# HN × GitHub Chatter Tracker
+# Buzz vs. Build
+
+Formerly "HN × GitHub Chatter Tracker" (renamed Oct 12, 2026). The GitHub
+repo is now `nickdgow/buzz-vs-build` (old links redirect). The local folder and
+the Google Cloud project ID keep the old name, `hn-github-chatter-tracker`.
+Never change `PROJECT_ID` in `pipeline/bq_guard.py`: Google Cloud project IDs
+can't be renamed.
 
 A web app that answers one question for any tech topic: is it hype or real?
 It compares how much Hacker News talks about a topic with how much GitHub is
