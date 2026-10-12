@@ -1,4 +1,4 @@
-# HN × GitHub Chatter Tracker — Lean Build Plan v2
+# Buzz vs. Build — Lean Build Plan v2
 
 Oct 5, 2026 · @Nicholas Gow
 

@@ -43,7 +43,7 @@ def sample_app(tmp_path, write_parquet, monkeypatch):
                   [(m, 1000, 0, 0) for m in MONTHS])
     build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
                 tmp_path / "gh_name_month.parquet")
-    monkeypatch.setenv("CHATTER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("BUZZ_VS_BUILD_DATA_DIR", str(tmp_path))
     return AppTest.from_file(APP, default_timeout=30)
 
 
@@ -82,7 +82,7 @@ def test_short_range_shows_warning(sample_app):
 
 
 def test_missing_data_shows_error(tmp_path, monkeypatch):
-    monkeypatch.setenv("CHATTER_DATA_DIR", str(tmp_path / "empty"))
+    monkeypatch.setenv("BUZZ_VS_BUILD_DATA_DIR", str(tmp_path / "empty"))
     at = AppTest.from_file(APP, default_timeout=30).run()
     at.text_input[0].input("ros").run()
     assert not at.exception

@@ -323,7 +323,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 **Interfaces:**
 - Consumes: everything Task 1 lists under Produces; `core.search.open_data`, `search`, `SearchResult`, `DATA_DIR`, `FIRST_MONTH`, `LAST_MONTH`; `core.metrics.month_range`.
-- Produces: the page, run with `python -m streamlit run app/streamlit_app.py`. Reads the environment variable `CHATTER_DATA_DIR` (a folder path; defaults to `data`).
+- Produces: the page, run with `python -m streamlit run app/streamlit_app.py`. Reads the environment variable `BUZZ_VS_BUILD_DATA_DIR` (a folder path; defaults to `data`).
 
 - [ ] **Step 1: Write the failing smoke tests**
 
@@ -373,7 +373,7 @@ def sample_app(tmp_path, write_parquet, monkeypatch):
                   [(m, 1000, 0, 0) for m in MONTHS])
     build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
                 tmp_path / "gh_name_month.parquet")
-    monkeypatch.setenv("CHATTER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("BUZZ_VS_BUILD_DATA_DIR", str(tmp_path))
     return AppTest.from_file(APP, default_timeout=30)
 
 
@@ -411,7 +411,7 @@ def test_short_range_shows_warning(sample_app):
 
 
 def test_missing_data_shows_error(tmp_path, monkeypatch):
-    monkeypatch.setenv("CHATTER_DATA_DIR", str(tmp_path / "empty"))
+    monkeypatch.setenv("BUZZ_VS_BUILD_DATA_DIR", str(tmp_path / "empty"))
     at = AppTest.from_file(APP, default_timeout=30).run()
     at.text_input[0].input("ros").run()
     assert not at.exception
@@ -455,8 +455,8 @@ COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
 
 
 def data_dir() -> str:
-    """The data folder: CHATTER_DATA_DIR if set (the tests use sample data), else data/."""
-    return os.environ.get("CHATTER_DATA_DIR", str(DATA_DIR))
+    """The data folder: BUZZ_VS_BUILD_DATA_DIR if set (the tests use sample data), else data/."""
+    return os.environ.get("BUZZ_VS_BUILD_DATA_DIR", str(DATA_DIR))
 
 
 @st.cache_resource
@@ -510,8 +510,8 @@ def show_result(result: SearchResult) -> None:
 
 def main() -> None:
     """The whole page; Streamlit reruns this on every input change."""
-    st.set_page_config(page_title="HN × GitHub Chatter Tracker", layout="wide")
-    st.title("HN × GitHub Chatter Tracker")
+    st.set_page_config(page_title="Buzz vs. Build", layout="wide")
+    st.title("Buzz vs. Build")
     st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
     terms = st.text_input("Topic", placeholder=EXAMPLE)
     start, end = st.select_slider("Months", options=month_range(FIRST_MONTH, LAST_MONTH),

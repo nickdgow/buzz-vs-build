@@ -36,8 +36,8 @@ COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
 
 
 def data_dir() -> str:
-    """The data folder: CHATTER_DATA_DIR if set (the tests use sample data), else data/."""
-    return os.environ.get("CHATTER_DATA_DIR", str(DATA_DIR))
+    """The data folder: BUZZ_VS_BUILD_DATA_DIR if set (the tests use sample data), else data/."""
+    return os.environ.get("BUZZ_VS_BUILD_DATA_DIR", str(DATA_DIR))
 
 
 @st.cache_resource
@@ -130,8 +130,8 @@ def show_result(result: SearchResult, v: Verdict) -> None:
 
 def main() -> None:
     """The whole page; Streamlit reruns this on every input change."""
-    st.set_page_config(page_title="HN × GitHub Chatter Tracker", layout="wide")
-    st.title("HN × GitHub Chatter Tracker")
+    st.set_page_config(page_title="Buzz vs. Build", layout="wide")
+    st.title("Buzz vs. Build")
     st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
     terms = st.text_input("Topic", placeholder=EXAMPLE)
     start, end = st.select_slider("Months", options=month_range(FIRST_MONTH, LAST_MONTH),
