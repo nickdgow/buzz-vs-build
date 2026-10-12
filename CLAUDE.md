@@ -106,8 +106,9 @@ Docker and Caddy for hosting.
   buzz-vs-code chart, notes, what matched), Week 3 work pulled forward; first
   searches 0.5–0.8 s through the page, repeats about 0.02 s (cached). Oct 8:
   automated repos (median month > 300 pushes per contributor, 16% of pushes)
-  are left out by default, with a toggle; Oct 12: verdict done (ranked against 87 typical
-  topics; shown only beyond 9 in 10). Next: explain the numbers, then the
-  rest of the Week 3 app (Try chips, signal-to-code chart, volume bars, About
-  panel), then the 3-person test.
+  are left out by default, with a toggle. Oct 12: verdict done (ranked against
+  87 typical topics; shown only beyond 9 in 10), tiles explain their numbers,
+  and a How this works panel; renamed to Buzz vs. Build. Next: the rest of the
+  Week 3 app (Try chips, talk-vs-building chart, volume bars), then the
+  3-person test.
 - Update this section at the end of each week.

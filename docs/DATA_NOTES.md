@@ -173,21 +173,22 @@ in at least 80% of start months" gave a verdict to 33 of 49 typical terms. Of
 those, 13 sat at exactly 0% or 100%.
 
 **Calibration (Jan 2020 – May 2026, automated repos left out):** of the 87
-market terms, 47 have enough evidence. Of those, 6 (13%) get a verdict: 3 talk
-ahead, 3 building ahead. The other 41 read typical, and 40 are held back
-(mostly thin HN talk).
+market terms, 47 have enough evidence. Of those, 8 (17%) get a verdict: 4 talk
+ahead, 4 building ahead. The other 39 read typical, and 40 are held back
+(mostly thin HN talk). Since Oct 12, a topic that is itself a market term is left
+out of its own comparison. Before that fix, 6 (13%) got a verdict.
 
 **Verdicts for known topics (same range):**
 
 | Topic | Verdict | Talk rank |
 | --- | --- | --- |
-| Linux | Talk outpacing building | 94% |
+| Linux | Talk outpacing building | 96% |
 | Blockchain | Building outpacing talk | 2% |
-| Docker | Typical | 88% |
+| Docker | Typical (just under the line) | 89.6% |
 | Embedded taxonomy | Typical | 80% |
-| TypeScript | Typical | 69% |
-| Rust | Typical | 63% |
-| Python | Typical | 53% |
+| TypeScript | Typical | 71% |
+| Rust | Typical | 65% |
+| Python | Typical | 54% |
 | Kubernetes | Typical | 27% |
 | Simulation, Robotics, Polymer AM taxonomies | Not enough evidence (thin HN) | — |
 | Edge AI taxonomy | Not enough evidence (thin HN; one repo has 56%) | — |

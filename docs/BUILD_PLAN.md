@@ -105,8 +105,8 @@ By Sunday you can screen-share a working app.
 - [ ] "What matched" panel with linked HN titles and repos
 - [x] Leave automated repos out by default, with a toggle (added Oct 8 after the prototype review; `docs/specs/2026-10-08-automated-repos-design.md`)
 - [x] Verdict: ranked against 87 typical topics, shown only beyond 9 in 10 (added Oct 8; done Oct 12; docs/specs/2026-10-09-verdict-design.md)
-- [ ] Explain "change in share" on the tiles (start → end share) and in the About panel (added Oct 8)
-- [ ] Short About panel: data sources, what a match means, known blind spots
+- [x] Explain "change in share" on the tiles (start → end share) and in the About panel (added Oct 8; done Oct 12)
+- [x] Short About panel: data sources, what a match means, known blind spots (done Oct 12)
 - [ ] Cache search results; query Parquet through DuckDB from disk instead of loading it all into memory
 
 **User test (~2 hours)**
