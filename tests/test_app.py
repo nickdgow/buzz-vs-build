@@ -118,3 +118,12 @@ def test_toggle_stays_on_across_searches_without_automated_repos(sample_app):
     at.text_input[0].input("ros").run()
     assert not at.exception
     assert automated_caption(at).startswith("Including 1 automated repo")
+
+
+def test_short_range_shows_the_verdict_hint(sample_app):
+    at = sample_app.run()
+    at.select_slider[0].set_range(JAN, JUN).run()
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    assert any(c.value == "Pick a range of at least 4 years to see a verdict."
+               for c in at.caption)

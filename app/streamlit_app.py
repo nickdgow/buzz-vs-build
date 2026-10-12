@@ -7,6 +7,7 @@ repo root on the import path, so `core` and `app` import.
 
 from __future__ import annotations
 
+import logging
 import os
 from datetime import date
 from pathlib import Path
@@ -18,6 +19,7 @@ import streamlit as st
 from app import view
 from core.metrics import month_range
 from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search
+from core.verdict import Reference, Verdict, load_reference, reference_stamp, verdict
 
 EXAMPLE = "robotics, ros"
 DEFAULT_START = date(2020, 1, 1)
@@ -26,6 +28,9 @@ DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them
 # on any run that doesn't draw it (a warning instead of a result, say).
 INCLUDE_KEY = "include_automated"
 TOGGLE_KEY = "include_automated_toggle"
+LOG = logging.getLogger(__name__)
+NO_MARKET = ("Verdict hidden: data/reference_month.parquet is missing or out of date. "
+             "Rebuild it: python -m pipeline.build_reference")
 # Categorical slots 1 and 2 of the dataviz reference palette (light mode).
 COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
 
@@ -57,13 +62,40 @@ def cached_search(terms: str, start: date, end: date, include_automated: bool, f
         return search(terms, start, end, con=cur, include_automated=include_automated)
 
 
+@st.cache_resource
+def cached_reference(folder: str, builds: tuple[tuple[str, str], ...],
+                     stamp: int | None) -> Reference | None:
+    """The market, loaded once per data build and market file. `builds` and `stamp` (the
+    file's modification time) only key the cache, so rebuilding either reloads it."""
+    with connection(folder).cursor() as cur:
+        return load_reference(cur, Path(folder))
+
+
 def remember_toggle() -> None:
     """Copy the toggle's new value to the key that outlives the widget."""
     st.session_state[INCLUDE_KEY] = st.session_state[TOGGLE_KEY]
 
 
-def show_result(result: SearchResult) -> None:
-    """Tiles, notes, the buzz-vs-code chart, and the what-matched lists."""
+def show_verdict(v: Verdict, result: SearchResult) -> None:
+    """The bordered verdict block, or the muted line, or nothing (logged) without a market."""
+    block = view.verdict_block(v)
+    if block is not None:
+        with st.container(border=True):
+            st.markdown(f"**{block.headline}**")
+            st.markdown(block.detail)
+            st.markdown(f"*{block.meaning}*")
+            st.caption(block.caveat)
+        return
+    line = view.verdict_line(v, result)
+    if line is not None:
+        st.caption(line)
+    elif v.kind == "no_market":
+        LOG.warning(NO_MARKET)
+
+
+def show_result(result: SearchResult, v: Verdict) -> None:
+    """The verdict, tiles, notes, the buzz-vs-code chart, and the what-matched lists."""
+    show_verdict(v, result)
     for column, tile in zip(st.columns(3), view.tiles(result)):
         column.metric(tile.label, tile.value)
         column.caption(tile.caption)
@@ -114,8 +146,9 @@ def main() -> None:
     include_automated = st.session_state.get(INCLUDE_KEY, False)   # the toggle, from the last run
     try:
         with st.spinner("Searching…"):
-            result = cached_search(terms, start, end, include_automated, folder,
-                                   build_ids(connection(folder)))
+            builds = build_ids(connection(folder))
+            result = cached_search(terms, start, end, include_automated, folder, builds)
+            reference = cached_reference(folder, builds, reference_stamp(Path(folder)))
     except duckdb.Error:                 # a file missing or half-copied
         st.error(DATA_ERROR)
         return
@@ -125,7 +158,7 @@ def main() -> None:
     except RuntimeError as error:        # files from different builds; names the fix
         st.error(view.escape_markdown(str(error)))
         return
-    show_result(result)
+    show_result(result, verdict(result, reference))
 
 
 main()
