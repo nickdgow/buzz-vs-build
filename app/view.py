@@ -83,7 +83,7 @@ def talk_vs_building(ratio: float | None, typical: float | None) -> str:
         text = f"Talk grew {ratio:.2f}× as fast as building"
     else:
         text = f"Building grew {1 / ratio:.2f}× as fast as talk"
-    return text if typical is None else f"{text} · Typical topic: {typical:.2f}×"
+    return text if typical is None else f"{text} · Typical topic, same dates: {typical:.2f}×"
 
 
 def tiles(result: SearchResult, typical: float | None = None) -> tuple[Tile, Tile, Tile]:
@@ -122,13 +122,16 @@ growth. A share is the topic's stories (or pushes) divided by all stories (or pu
 that month, averaged over 3 months. Growth is how much that share changed from the
 first month to the last.
 
-**Talk vs. building.** (1 + talk growth) ÷ (1 + building growth). The typical topic
-sits near 1.5, not 1, because GitHub keeps filling with repos whose names mention no
-technology. Compare with the typical topic, not with 1.
+**Talk vs. building.** (1 + talk growth) ÷ (1 + building growth). It's often above 1,
+because GitHub keeps filling with repos whose names mention no technology, so
+compare it with the typical topic for the same dates (shown on the tile), not with 1.
 
-**The verdict.** Your topic is compared with up to {market_terms} everyday tech topics,
-from every start month that leaves at least 3 years to the end. It's shown only when
-your topic is more extreme than 9 in 10 of them.
+**The verdict.** Your topic is compared with up to {market_terms} everyday tech topics
+(those with enough data for your dates), from every start month that leaves at least
+3 years to the end. The tile looks at one start month; the verdict looks at all of
+them, so a tile can look unusual while the verdict reads typical. A talk-ahead or
+building-ahead verdict is shown only when your topic is more extreme than 9 in 10 of
+them.
 
 **What's left out.** Bot accounts, and automated repos (scripts that push thousands of
 times a month) unless you switch them on.

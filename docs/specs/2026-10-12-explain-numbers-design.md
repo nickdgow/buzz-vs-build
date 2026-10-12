@@ -18,7 +18,7 @@ number means without asking. The Week 3 three-person test checks this.
 | --- | --- | --- |
 | Hacker News growth | `+107%` (unchanged format) | Share of all HN stories: {start} → {end} (3-month average, {first month} – {last month}) |
 | GitHub growth | `−13%` | Share of all GitHub pushes: {start} → {end} (3-month average, {first month} – {last month}) |
-| **Talk vs. building** (was "Signal-to-code") | `2.38×` (unchanged format) | ratio ≥ 1: "Talk grew {r}× as fast as building"; ratio < 1: "Building grew {1/r}× as fast as talk". When the market is available, add " · Typical topic: {t}×" |
+| **Talk vs. building** (was "Signal-to-code") | `2.38×` (unchanged format) | ratio ≥ 1: "Talk grew {r}× as fast as building"; ratio < 1: "Building grew {1/r}× as fast as talk". When the market is available, add " · Typical topic, same dates: {t}×" |
 
 - `{start}` and `{end}` are the first and last months' `hn_avg` (or `gh_avg`),
   formatted by `format_share`.
@@ -66,13 +66,21 @@ month slider and shown before any search. Its text is
    show that growth. A share is the topic's stories (or pushes) divided by all
    stories (or pushes) that month, averaged over 3 months. Growth is how much
    that share changed from the first month to the last.
-4. **Talk vs. building.** (1 + talk growth) ÷ (1 + building growth). The
-   typical topic sits near 1.5, not 1, because GitHub keeps filling with
-   repos whose names mention no technology. Compare with the typical topic,
-   not with 1.
+4. **Talk vs. building.** (1 + talk growth) ÷ (1 + building growth). It's
+   often above 1, because GitHub keeps filling with repos whose names mention
+   no technology, so compare it with the typical topic for the same dates
+   (shown on the tile), not with 1.
 5. **The verdict.** Your topic is compared with up to {market_terms} everyday
-   tech topics, from every start month that leaves at least 3 years to the
-   end. It's shown only when your topic is more extreme than 9 in 10 of them.
+   tech topics (those with enough data for your dates), from every start month
+   that leaves at least 3 years to the end. The tile looks at one start month;
+   the verdict looks at all of them, so a tile can look unusual while the
+   verdict reads typical. A talk-ahead or building-ahead verdict is shown only
+   when your topic is more extreme than 9 in 10 of them.
+
+   (Revised Oct 12 after the final review. The typical ratio is 1.49 from
+   Jan 2020 but 0.93 from Jan 2015, so the panel no longer names a fixed
+   value. A tile can differ from the verdict, e.g. Rust: 2.38× against a
+   typical 1.49× while the verdict reads typical.)
 6. **What's left out.** Bot accounts, and automated repos (scripts that push
    thousands of times a month) unless you switch them on.
 7. **Blind spots.** Hacker News leans toward software and startups. Much

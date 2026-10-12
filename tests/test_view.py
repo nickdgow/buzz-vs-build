@@ -62,7 +62,8 @@ def test_tiles():
                           "(3-month average, Jan 2020 – Jun 2020)")
     assert gh.caption.startswith("Share of all GitHub pushes: 10% → 10%")
     assert (talk.label, talk.value) == ("Talk vs. building", "1.25×")
-    assert talk.caption == "Talk grew 1.25× as fast as building · Typical topic: 1.49×"
+    assert talk.caption == ("Talk grew 1.25× as fast as building · "
+                            "Typical topic, same dates: 1.49×")
 
 
 def test_tiles_show_dash_when_missing():
@@ -208,7 +209,7 @@ def test_format_share(share, shown):
 def test_talk_vs_building_both_directions():
     assert talk_vs_building(2.379, None) == "Talk grew 2.38× as fast as building"
     assert talk_vs_building(0.6, 1.49) == ("Building grew 1.67× as fast as talk · "
-                                           "Typical topic: 1.49×")
+                                           "Typical topic, same dates: 1.49×")
 
 
 def test_talk_vs_building_when_talk_stopped():
@@ -231,3 +232,18 @@ def test_about_text_has_every_section_and_the_market_size():
 def test_chart_caption():
     assert CHART_CAPTION == ("Both lines start at 100. A line at 150 means that share is "
                              "50% higher than at the start.")
+
+
+def test_about_text_claims_no_fixed_typical_value():
+    # Found by the final review: the typical ratio is 1.49 from 2020 but 0.93 from 2015.
+    text = " ".join(about_text(87).split())       # as rendered: line breaks read as spaces
+    assert "near 1.5" not in text
+    assert "compare it with the typical topic for the same dates" in text
+
+
+def test_about_text_explains_why_tile_and_verdict_can_differ():
+    # Found by the final review: Rust's tile shows 2.38x vs 1.49x while the verdict reads typical.
+    text = " ".join(about_text(87).split())       # as rendered: line breaks read as spaces
+    assert "The tile looks at one start month; the verdict looks at all of them" in text
+    assert "(those with enough data for your dates)" in text
+    assert "A talk-ahead or building-ahead verdict is shown only when" in text
