@@ -6,6 +6,7 @@ here, so every rule is testable without a browser.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -56,17 +57,91 @@ def month_label(month: date) -> str:
     return month.strftime("%b %Y")
 
 
-def tiles(result: SearchResult) -> tuple[Tile, Tile, Tile]:
-    """The three headline tiles: HN growth, GitHub growth, signal-to-code now."""
-    span = f"{month_label(result.start)} to {month_label(result.end)}"
+def format_share(share: float) -> str:
+    """A share as a percent: '15%', '1.5%', '0.51%', '0.0041%'; '0%' for zero.
+
+    Two significant digits below 1%, one decimal below 10%, whole numbers above.
+    Rounds first, so 0.996% reads '1.0%' and 9.96% reads '10%'.
+    """
+    percent = float(f"{share * 100:.2g}")
+    if percent == 0:
+        return "0%"
+    if percent >= 10:
+        return f"{percent:.0f}%"
+    if percent >= 1:
+        return f"{percent:.1f}%"
+    return f"{percent:.{1 - math.floor(math.log10(percent))}f}%"
+
+
+def talk_vs_building(ratio: float | None, typical: float | None) -> str:
+    """The talk-vs-building caption, in whichever direction reads naturally."""
+    if ratio is None:
+        return "Needs talk and building at the start of the range."
+    if ratio == 0:
+        text = "Talk has stopped while building continues"
+    elif ratio >= 1:
+        text = f"Talk grew {ratio:.2f}× as fast as building"
+    else:
+        text = f"Building grew {1 / ratio:.2f}× as fast as talk"
+    return text if typical is None else f"{text} · Typical topic, same dates: {typical:.2f}×"
+
+
+def tiles(result: SearchResult, typical: float | None = None) -> tuple[Tile, Tile, Tile]:
+    """The three headline tiles, each captioned with what its number is made of."""
+    first, last = result.months[0], result.months[-1]
+    span = f"3-month average, {month_label(result.start)} – {month_label(result.end)}"
     return (
         Tile("Hacker News growth", format_growth(result.hn_growth),
-             f"Change in share of HN stories, {span}"),
+             f"Share of all HN stories: {format_share(first.hn_avg)} → "
+             f"{format_share(last.hn_avg)} ({span})"),
         Tile("GitHub growth", format_growth(result.gh_growth),
-             f"Change in share of GitHub pushes, {span}"),
-        Tile("Signal-to-code", format_ratio(result.signal_to_code_now),
-             "Above 1 = talk outpacing code"),
+             f"Share of all GitHub pushes: {format_share(first.gh_avg)} → "
+             f"{format_share(last.gh_avg)} ({span})"),
+        Tile("Talk vs. building", format_ratio(result.signal_to_code_now),
+             talk_vs_building(result.signal_to_code_now, typical)),
     )
+
+
+CHART_CAPTION = ("Both lines start at 100. A line at 150 means that share is 50% higher "
+                 "than at the start.")
+
+
+def about_text(market_terms: int) -> str:
+    """The "How this works" panel, as Markdown (no user text inside)."""
+    return f"""\
+**The question.** Is the buzz backed by building? *Talk* is Hacker News stories whose
+titles match your search. *Building* is pushes to GitHub repos whose names match
+(owner/project).
+
+**What a match means.** Whole words, in HN titles and GitHub repo names only (not
+code or descriptions). Commas mean OR; a leading minus leaves a word out; spaces,
+hyphens, and underscores count as the same.
+
+**Why shares, not counts.** Both sites grew a lot, so raw counts mostly show that
+growth. A share is the topic's stories (or pushes) divided by all stories (or pushes)
+that month, averaged over 3 months. Growth is how much that share changed from the
+first month to the last.
+
+**Talk vs. building.** (1 + talk growth) ÷ (1 + building growth). It's often above 1,
+because GitHub keeps filling with repos whose names mention no technology, so
+compare it with the typical topic for the same dates (shown on the tile), not with 1.
+
+**The verdict.** Your topic is compared with up to {market_terms} everyday tech topics
+(those with enough data for your dates), from every start month that leaves at least
+3 years to the end. The tile looks at one start month; the verdict looks at all of
+them, so a tile can look unusual while the verdict reads typical. A talk-ahead or
+building-ahead verdict is shown only when your topic is more extreme than 9 in 10 of
+them.
+
+**What's left out.** Bot accounts, and automated repos (scripts that push thousands of
+times a month) unless you switch them on.
+
+**Blind spots.** Hacker News leans toward software and startups. Much industrial work
+happens off GitHub. Mature tools rarely appear in new repo names. Projects named
+without your term are missed. Data covers Jan 2015 – May 2026.
+
+**Sources.** Hacker News (Algolia API) and GH Archive (via Google BigQuery).
+"""
 
 
 def chart_data(result: SearchResult) -> pd.DataFrame | None:
@@ -144,7 +219,7 @@ def verdict_block(v: Verdict) -> VerdictBlock | None:
         return None
     span = (f"across {v.usable} start months, "
             f"{month_label(v.first_start)} – {month_label(v.last_start)}")
-    caveat = CAVEAT.format(terms=v.market_terms)
+    caveat = CAVEAT.format(terms=v.compared)
     if v.kind == "talk_ahead":
         return VerdictBlock(
             "Talk is outpacing building",

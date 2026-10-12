@@ -17,6 +17,7 @@ from statistics import median
 import duckdb
 
 from core.metrics import add_months
+from core.query import parse_query
 from core.search import CONCENTRATION, MIN_REPOS, MIN_STORIES, SearchResult
 
 MIN_SPAN_MONTHS = 36         # months from a start month to the end
@@ -57,7 +58,7 @@ class Verdict:
     first_start: date | None = None
     last_start: date | None = None
     reasons: tuple[str, ...] = ()
-    market_terms: int = 0
+    compared: int = 0   # typical topics the effect was ranked against
     gh_growth: float | None = None
 
 
@@ -114,6 +115,25 @@ def evidence_reasons(result: SearchResult) -> tuple[str, ...]:
     return tuple(reasons)
 
 
+def _other_terms(result: SearchResult, reference: Reference) -> dict[str, dict[date, RefMonth]]:
+    """Reference terms except the topic's own (a market term searched exactly)."""
+    return {term: series for term, series in reference.terms.items()
+            if parse_query(term) != result.query}
+
+
+def typical_ratio(result: SearchResult, reference: Reference | None) -> float | None:
+    """The market's talk-vs-building ratio for the result's own start and end.
+
+    None without a reference or with fewer than MIN_MARKET_TERMS usable terms.
+    """
+    if reference is None:
+        return None
+    ratios = [ratio for series in _other_terms(result, reference).values()
+              if (ratio := _term_ratio(series, result.start, result.end,
+                                       result.include_automated)) is not None]
+    return median(ratios) if len(ratios) >= MIN_MARKET_TERMS else None
+
+
 def verdict(result: SearchResult, reference: Reference | None) -> Verdict:
     """Compare the result with the market across start months and rank its effect."""
     end = result.end
@@ -123,15 +143,13 @@ def verdict(result: SearchResult, reference: Reference | None) -> Verdict:
         return Verdict("short_range")
     if reference is None:
         return Verdict("no_market")
-    market_terms = len(reference.terms)
     reasons = evidence_reasons(result)
     if reasons:
-        return Verdict("not_enough_evidence", reasons=reasons, market_terms=market_terms,
-                       gh_growth=result.gh_growth)
+        return Verdict("not_enough_evidence", reasons=reasons, gh_growth=result.gh_growth)
 
     included = result.include_automated
     term_ratios = {}
-    for term, series in reference.terms.items():
+    for term, series in _other_terms(result, reference).items():
         ratios = {s: _term_ratio(series, s, end, included) for s in candidates}
         term_ratios[term] = {s: x for s, x in ratios.items() if x is not None}
     market = {}
@@ -147,7 +165,7 @@ def verdict(result: SearchResult, reference: Reference | None) -> Verdict:
              if min(rows[s].hn_avg, rows[s].gh_avg, last.hn_avg, last.gh_avg) > 0}
     found = _effect(topic, market)
     if found is None:
-        return Verdict("not_enough_history", market_terms=market_terms)
+        return Verdict("not_enough_history")
     effect, ahead, starts = found
 
     effects = [e[0] for e in (_effect(r, market) for r in term_ratios.values()) if e is not None]
@@ -159,7 +177,7 @@ def verdict(result: SearchResult, reference: Reference | None) -> Verdict:
             else "building_ahead" if building_rank >= EXTREME else "typical")
     return Verdict(kind, effect=effect, talk_rank=talk_rank, building_rank=building_rank,
                    ahead=ahead, usable=len(starts), first_start=starts[0],
-                   last_start=starts[-1], market_terms=market_terms,
+                   last_start=starts[-1], compared=len(effects),
                    gh_growth=result.gh_growth)
 
 

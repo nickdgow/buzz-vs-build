@@ -10,7 +10,7 @@ import pytest
 from core.metrics import month_range
 from core.query import parse_query
 from core.search import MonthRow, RepoMatch, SearchResult
-from core.verdict import RefMonth, Reference, evidence_reasons, verdict
+from core.verdict import RefMonth, Reference, evidence_reasons, typical_ratio, verdict
 
 START, END = date(2020, 1, 1), date(2024, 1, 1)   # 49 months: 13 starts with 36 months to END
 KS = range(1, 21)                                  # 20 reference terms; market median 10.5
@@ -57,7 +57,7 @@ def test_talk_ahead_at_exactly_nine_in_ten():
     assert v.talk_rank == pytest.approx(0.9)
     assert v.effect == pytest.approx(19 / 10.5)
     assert (v.ahead, v.usable, v.first_start, v.last_start) == (13, 13, START, date(2021, 1, 1))
-    assert v.market_terms == 20
+    assert v.compared == 20
 
 
 def test_building_ahead_at_exactly_nine_in_ten():
@@ -149,3 +149,32 @@ def test_toggle_switches_the_market_to_all_pushes():
     assert left_out.effect == pytest.approx(19 / 10.5)
     assert included.effect == pytest.approx(19 / 5.25)
     assert included.talk_rank == pytest.approx(1.0)
+
+
+def test_own_term_is_left_out_of_market_and_ranks():
+    # topic() searches "topic"; a market term with that exact query must not count.
+    terms = {**reference().terms, "topic": ref_term(1000)}
+    v = verdict(topic(19), Reference(terms))
+    assert v.compared == 20
+    assert v.effect == pytest.approx(19 / 10.5)           # market median without "topic"
+    assert (v.kind, v.talk_rank) == ("talk_ahead", pytest.approx(0.9))
+
+
+def test_typical_ratio_is_the_market_median_for_the_range():
+    assert typical_ratio(topic(19), reference()) == pytest.approx(10.5)
+
+
+def test_typical_ratio_leaves_out_own_term():
+    terms = {**reference().terms, "topic": ref_term(1000)}
+    assert typical_ratio(topic(19), Reference(terms)) == pytest.approx(10.5)
+
+
+def test_typical_ratio_needs_a_reference_and_20_terms():
+    assert typical_ratio(topic(19), None) is None
+    assert typical_ratio(topic(19), reference(ks=range(1, 20))) is None   # 19 terms
+
+
+def test_typical_ratio_follows_toggle():
+    ref = reference(gh_all_end=2.0)
+    assert typical_ratio(topic(19, include_automated=True), ref) == pytest.approx(5.25)
+    assert typical_ratio(topic(19), ref) == pytest.approx(10.5)

@@ -19,7 +19,9 @@ import streamlit as st
 from app import view
 from core.metrics import month_range
 from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search
-from core.verdict import Reference, Verdict, load_reference, reference_stamp, verdict
+from core.verdict import (Reference, Verdict, load_reference, reference_stamp, typical_ratio,
+                          verdict)
+from pipeline.build_reference import REFERENCE_TERMS
 
 EXAMPLE = "robotics, ros"
 DEFAULT_START = date(2020, 1, 1)
@@ -93,10 +95,10 @@ def show_verdict(v: Verdict, result: SearchResult) -> None:
         LOG.warning(NO_MARKET)
 
 
-def show_result(result: SearchResult, v: Verdict) -> None:
+def show_result(result: SearchResult, v: Verdict, typical: float | None) -> None:
     """The verdict, tiles, notes, the buzz-vs-code chart, and the what-matched lists."""
     show_verdict(v, result)
-    for column, tile in zip(st.columns(3), view.tiles(result)):
+    for column, tile in zip(st.columns(3), view.tiles(result, typical)):
         column.metric(tile.label, tile.value)
         column.caption(tile.caption)
     for note in result.notes:
@@ -119,6 +121,7 @@ def show_result(result: SearchResult, v: Verdict) -> None:
         fig.update_layout(hovermode="x unified",
                           legend={"orientation": "h", "y": 1.1, "x": 0})
         st.plotly_chart(fig)
+        st.caption(view.CHART_CAPTION)
 
     st.subheader("What matched")
     stories, repos = st.columns(2)
@@ -137,6 +140,8 @@ def main() -> None:
     start, end = st.select_slider("Months", options=month_range(FIRST_MONTH, LAST_MONTH),
                                   value=(DEFAULT_START, LAST_MONTH),
                                   format_func=view.month_label)
+    with st.expander("How this works"):
+        st.markdown(view.about_text(len(REFERENCE_TERMS)))
     if not terms.strip():
         st.info(f"Type a topic, for example `{EXAMPLE}`. Commas mean OR; a leading minus "
                 "leaves a word out, as in `ros, -minecraft`.")
@@ -158,7 +163,7 @@ def main() -> None:
     except RuntimeError as error:        # files from different builds; names the fix
         st.error(view.escape_markdown(str(error)))
         return
-    show_result(result, verdict(result, reference))
+    show_result(result, verdict(result, reference), typical_ratio(result, reference))
 
 
 main()
