@@ -59,8 +59,9 @@ def test_search_shows_tiles_chart_and_lists(sample_app):
     at.select_slider[0].set_range(JAN, JUN).run()
     at.text_input[0].input("ros").run()
     assert not at.exception
-    assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth", "Signal-to-code"]
+    assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth", "Talk vs. building"]
     assert at.get("plotly_chart")
+    assert any(c.value.startswith("Both lines start at 100.") for c in at.caption)
     # ros2/ros2 doesn't match "ros" (whole words; digits are literal), so one repo shows.
     assert any("https://github.com/acme/ros_tools" in md.value for md in at.markdown)
 
@@ -127,3 +128,9 @@ def test_short_range_shows_the_verdict_hint(sample_app):
     assert not at.exception
     assert any(c.value == "Pick a range of at least 4 years to see a verdict."
                for c in at.caption)
+
+
+def test_how_this_works_shows_before_a_search(sample_app):
+    at = sample_app.run()
+    assert not at.exception
+    assert [e.label for e in at.expander] == ["How this works"]

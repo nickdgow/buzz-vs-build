@@ -7,8 +7,9 @@ from datetime import date, datetime
 
 import pytest
 
-from app.view import (DASH, GH, HN, NO_MATCHES, automated_note, chart_data, escape_markdown,
-                      format_growth, format_ratio, month_label, repo_list, story_list, tiles,
+from app.view import (CHART_CAPTION, DASH, GH, HN, NO_MATCHES, about_text, automated_note,
+                      chart_data, escape_markdown, format_growth, format_ratio, format_share,
+                      month_label, repo_list, story_list, talk_vs_building, tiles,
                       verdict_block, verdict_line)
 from core.query import parse_query
 from core.search import MonthRow, RepoMatch, SearchResult, StoryMatch
@@ -55,12 +56,13 @@ def test_escape_markdown():
 
 
 def test_tiles():
-    hn, gh, signal = tiles(BASE)
+    hn, gh, talk = tiles(BASE, typical=1.49)
     assert (hn.label, hn.value) == ("Hacker News growth", "+50%")
-    assert (gh.label, gh.value) == ("GitHub growth", "+20%")
-    assert (signal.label, signal.value) == ("Signal-to-code", "1.25×")
-    assert "Jan 2020 to Jun 2020" in hn.caption
-    assert signal.caption == "Above 1 = talk outpacing code"
+    assert hn.caption == ("Share of all HN stories: 10% → 10% "
+                          "(3-month average, Jan 2020 – Jun 2020)")
+    assert gh.caption.startswith("Share of all GitHub pushes: 10% → 10%")
+    assert (talk.label, talk.value) == ("Talk vs. building", "1.25×")
+    assert talk.caption == "Talk grew 1.25× as fast as building · Typical topic: 1.49×"
 
 
 def test_tiles_show_dash_when_missing():
@@ -194,3 +196,38 @@ def test_verdict_line_other_reasons():
     assert verdict_line(v, BASE) == (
         "No verdict. Talk or building is missing at the start of the range. Too few GitHub "
         "repos (fewer than 30 at the start or end of the range).")
+
+
+@pytest.mark.parametrize("share, shown", [
+    (0.0, "0%"), (0.154, "15%"), (0.0996, "10%"), (0.0105, "1.1%"), (0.00996, "1.0%"),
+    (0.0051, "0.51%"), (0.00087, "0.087%"), (0.0000406, "0.0041%")])
+def test_format_share(share, shown):
+    assert format_share(share) == shown
+
+
+def test_talk_vs_building_both_directions():
+    assert talk_vs_building(2.379, None) == "Talk grew 2.38× as fast as building"
+    assert talk_vs_building(0.6, 1.49) == ("Building grew 1.67× as fast as talk · "
+                                           "Typical topic: 1.49×")
+
+
+def test_talk_vs_building_when_talk_stopped():
+    assert talk_vs_building(0.0, None) == "Talk has stopped while building continues"
+
+
+def test_talk_vs_building_without_a_ratio():
+    assert talk_vs_building(None, 1.49) == "Needs talk and building at the start of the range."
+
+
+def test_about_text_has_every_section_and_the_market_size():
+    text = about_text(87)
+    for lead in ("**The question.**", "**What a match means.**", "**Why shares, not counts.**",
+                 "**Talk vs. building.**", "**The verdict.**", "**What's left out.**",
+                 "**Blind spots.**", "**Sources.**"):
+        assert lead in text
+    assert "up to 87 everyday tech topics" in text
+
+
+def test_chart_caption():
+    assert CHART_CAPTION == ("Both lines start at 100. A line at 150 means that share is "
+                             "50% higher than at the start.")
