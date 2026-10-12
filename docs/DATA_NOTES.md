@@ -158,3 +158,42 @@ change. Search time is unchanged (0.6–0.8 s on the laptop).
 
 **Known gaps:** repos with a median of 100–300 are a mix of machines and
 people, and they stay in. Automation spread over many accounts may slip through.
+
+## Verdict calibration, Oct 12, 2026
+
+The verdict compares a topic with a market of 87 everyday tech terms
+(`pipeline/build_reference.py`, `data/reference_month.parquet`). It ranks the
+topic's effect, the median across start months of its talk-vs-building ratio
+over the market's, against the market terms' own effects. A verdict appears
+only beyond 9 in 10 (spec: `docs/specs/2026-10-09-verdict-design.md`).
+
+**Why not count start months:** start months overlap heavily (Jan and Feb 2020
+share 75 of 76 months), so a count repeats one observation. A rule of "ahead
+in at least 80% of start months" gave a verdict to 33 of 49 typical terms. Of
+those, 13 sat at exactly 0% or 100%.
+
+**Calibration (Jan 2020 – May 2026, automated repos left out):** of the 87
+market terms, 47 have enough evidence. Of those, 6 (13%) get a verdict: 3 talk
+ahead, 3 building ahead. The other 41 read typical, and 40 are held back
+(mostly thin HN talk).
+
+**Verdicts for known topics (same range):**
+
+| Topic | Verdict | Talk rank |
+| --- | --- | --- |
+| Linux | Talk outpacing building | 94% |
+| Blockchain | Building outpacing talk | 2% |
+| Docker | Typical | 88% |
+| Embedded taxonomy | Typical | 80% |
+| TypeScript | Typical | 69% |
+| Rust | Typical | 63% |
+| Python | Typical | 53% |
+| Kubernetes | Typical | 27% |
+| Simulation, Robotics, Polymer AM taxonomies | Not enough evidence (thin HN) | — |
+| Edge AI taxonomy | Not enough evidence (thin HN; one repo has 56%) | — |
+| LLM | Not enough evidence (no talk at the start of the range) | — |
+
+**Known limit:** mature infrastructure is rarely in new repo names, so Linux
+reads "talk outpacing building" from a naming effect, not hype. The page's
+caveat says so. Each verdict takes under 5 ms; loading the market takes about
+0.3 s, once per data build.
