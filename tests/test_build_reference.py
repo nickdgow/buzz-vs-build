@@ -9,7 +9,7 @@ import pytest
 
 from core.metrics import month_range
 from core.search import open_data
-from core.verdict import load_reference
+from core.verdict import load_reference, reference_stamp
 from pipeline.build_gh_names import build_names
 from pipeline.build_reference import REFERENCE_TERMS, build_reference
 from pipeline.hn_combine import CLEAN_TITLE
@@ -94,3 +94,18 @@ def test_reference_from_another_build_is_stale(sample):
     build_names(sample / "gh_repo_month.parquet", sample / "gh_repo_names.parquet",
                 sample / "gh_name_month.parquet")          # GitHub data rebuilt afterwards
     assert load_reference(open_data(sample), sample) is None
+
+
+def test_corrupt_reference_loads_as_none(sample):
+    # Found by the final review: an interrupted build must not hide the whole search.
+    (sample / "reference_month.parquet").write_bytes(b"not a parquet file")
+    assert load_reference(open_data(sample), sample) is None
+
+
+def test_reference_stamp_changes_when_the_file_is_rebuilt(sample):
+    # Found by the final review: the page's cache must notice a rebuilt market file.
+    assert reference_stamp(sample) is None
+    build(sample)
+    first = reference_stamp(sample)
+    build(sample)
+    assert first is not None and reference_stamp(sample) != first

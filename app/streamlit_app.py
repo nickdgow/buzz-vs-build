@@ -19,7 +19,7 @@ import streamlit as st
 from app import view
 from core.metrics import month_range
 from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search
-from core.verdict import Reference, Verdict, load_reference, verdict
+from core.verdict import Reference, Verdict, load_reference, reference_stamp, verdict
 
 EXAMPLE = "robotics, ros"
 DEFAULT_START = date(2020, 1, 1)
@@ -63,8 +63,10 @@ def cached_search(terms: str, start: date, end: date, include_automated: bool, f
 
 
 @st.cache_resource
-def cached_reference(folder: str, builds: tuple[tuple[str, str], ...]) -> Reference | None:
-    """The market, loaded once per data build. `builds` keys the cache, like cached_search."""
+def cached_reference(folder: str, builds: tuple[tuple[str, str], ...],
+                     stamp: int | None) -> Reference | None:
+    """The market, loaded once per data build and market file. `builds` and `stamp` (the
+    file's modification time) only key the cache, so rebuilding either reloads it."""
     with connection(folder).cursor() as cur:
         return load_reference(cur, Path(folder))
 
@@ -146,7 +148,7 @@ def main() -> None:
         with st.spinner("Searching…"):
             builds = build_ids(connection(folder))
             result = cached_search(terms, start, end, include_automated, folder, builds)
-            reference = cached_reference(folder, builds)
+            reference = cached_reference(folder, builds, reference_stamp(Path(folder)))
     except duckdb.Error:                 # a file missing or half-copied
         st.error(DATA_ERROR)
         return

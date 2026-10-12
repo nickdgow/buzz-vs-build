@@ -164,20 +164,33 @@ def verdict(result: SearchResult, reference: Reference | None) -> Verdict:
 
 
 def load_reference(con: duckdb.DuckDBPyConnection, data_dir: Path) -> Reference | None:
-    """The market from data_dir, or None if its file is missing or from other data builds."""
+    """The market from data_dir, or None if its file is missing, unreadable, or from other builds.
+
+    An unreadable file (an interrupted build, say) only hides the verdict; search still works.
+    """
     path = Path(data_dir) / REFERENCE_FILE
     if not path.exists():
         return None
-    meta = dict(con.execute("SELECT decode(key), decode(value) FROM parquet_kv_metadata(?)",
-                            [str(path)]).fetchall())
-    builds = dict(con.execute("SELECT file_group, any_value(build_id) FROM build_ids "
-                              "GROUP BY file_group").fetchall())
-    if (meta.get("hn_build_id") != builds.get("hn_stories")
-            or meta.get("gh_build_id") != builds.get("gh_repo_names")):
+    try:
+        meta = dict(con.execute("SELECT decode(key), decode(value) FROM parquet_kv_metadata(?)",
+                                [str(path)]).fetchall())
+        builds = dict(con.execute("SELECT file_group, any_value(build_id) FROM build_ids "
+                                  "GROUP BY file_group").fetchall())
+        if (meta.get("hn_build_id") != builds.get("hn_stories")
+                or meta.get("gh_build_id") != builds.get("gh_repo_names")):
+            return None
+        rows = con.execute(
+            "SELECT term, month, hn_stories, hn_avg, gh_avg, gh_avg_all FROM read_parquet(?)",
+            [str(path)]).fetchall()
+    except duckdb.Error:
         return None
     terms: dict[str, dict[date, RefMonth]] = {}
-    for term, month, stories, hn_avg, gh_avg, gh_avg_all in con.execute(
-            "SELECT term, month, hn_stories, hn_avg, gh_avg, gh_avg_all FROM read_parquet(?)",
-            [str(path)]).fetchall():
+    for term, month, stories, hn_avg, gh_avg, gh_avg_all in rows:
         terms.setdefault(term, {})[month] = RefMonth(stories, hn_avg, gh_avg, gh_avg_all)
     return Reference(terms)
+
+
+def reference_stamp(data_dir: Path) -> int | None:
+    """The market file's modification time (ns), or None if it's missing; keys the app's cache."""
+    path = Path(data_dir) / REFERENCE_FILE
+    return path.stat().st_mtime_ns if path.exists() else None
