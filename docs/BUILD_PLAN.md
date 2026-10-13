@@ -101,7 +101,8 @@ By Sunday you can screen-share a working app.
 **App (~10 hours, original Phase 4 trimmed)**
 
 - [x] Search bar and month-range slider (Oct 8, PR #6)
-- [ ] "Try" chips for your curated taxonomies
+- [x] "Try" chips: Blockchain, Python, LLM — one verdict, one typical result, one guardrail (Oct 13)
+- [x] Layout: the verdict and chart come first, and no element spans the whole page; rows split in halves or thirds (first tester's feedback, Oct 13)
 - [x] Headline tiles: HN growth, GitHub growth, today's signal-to-code reading (Oct 8, PR #6; the third tile became "Talk vs. building" on Oct 12)
 - [x] Buzz vs. code chart: both series indexed to 100 at the window start, on one axis (Plotly) (Oct 8, PR #6)
 - [ ] Talk vs. building over time, plus small raw-volume bars
@@ -118,7 +119,7 @@ By Sunday you can screen-share a working app.
 
 **Done when:** the three testers explain results without help, and you can demo a search in under 60 seconds.
 
-**Status (Oct 12):** the app is mostly built a week early, and renamed Buzz vs. Build (PR #9). Left: Try chips, the talk-vs-building chart, volume bars, and the three-person test.
+**Status (Oct 12):** the app is mostly built a week early, and renamed Buzz vs. Build (PR #9). Left: the talk-vs-building chart, volume bars, and the three-person test (script ready Oct 13).
 
 ## Week 4 (Oct 26–Nov 1): AI search assist and public launch
 
