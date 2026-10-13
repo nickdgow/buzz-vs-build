@@ -152,3 +152,15 @@ def test_no_chart_puts_the_notes_where_the_chart_goes(sample_app):
     assert not at.exception
     assert not at.get("plotly_chart")
     assert any("No Hacker News stories match" in w.value for w in at.warning)
+
+
+def test_chart_is_left_of_the_verdict(sample_app):
+    # Oct 13 design change: the chart (two-thirds) on the left, the verdict card on the right.
+    at = sample_app.run()
+    at.select_slider[0].set_range(JAN, JUN).run()
+    at.text_input[0].input("ros").run()
+    columns = list(at.columns)
+    chart = next(i for i, column in enumerate(columns) if column.get("plotly_chart"))
+    beside = columns[chart + 1]
+    assert any(c.value == "Pick a range of at least 4 years to see a verdict."
+               for c in beside.caption)

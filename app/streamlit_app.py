@@ -119,18 +119,19 @@ def show_chart(result: SearchResult) -> bool:
 
 
 def show_result(result: SearchResult, v: Verdict, typical: float | None) -> None:
-    """The answer first (verdict beside the chart), then the KPI cards, context, and lists.
+    """The answer first (the chart, with the verdict to its right), then the KPI cards,
+    context, and lists.
 
     Every row is split into halves or thirds so no element spans the whole page;
     Streamlit stacks the columns on narrow screens.
     """
-    answer, chart = st.columns([1, 2])
-    with answer:
-        show_verdict(v, result)
+    chart, answer = st.columns([2, 1])
     with chart:
         drawn = show_chart(result)
         if not drawn:                    # the notes say why there's no chart
             show_notes(result)
+    with answer:
+        show_verdict(v, result)
 
     for column, tile in zip(st.columns(3), view.tiles(result, typical)):
         with column.container(border=True):
