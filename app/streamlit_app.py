@@ -31,6 +31,7 @@ DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them
 INCLUDE_KEY = "include_automated"
 TOGGLE_KEY = "include_automated_toggle"
 TERMS_KEY = "terms"
+START_KEY, END_KEY = "start", "end"   # the range button's From and To
 LOG = logging.getLogger(__name__)
 NO_MARKET = ("Verdict hidden: data/reference_month.parquet is missing or out of date. "
              "Rebuild it: python -m pipeline.build_reference")
@@ -173,11 +174,20 @@ def main() -> None:
     st.set_page_config(page_title="Buzz vs. Build", layout="wide")
     st.title("Buzz vs. Build")
     st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
-    search_col, months_col = st.columns(2)
-    terms = search_col.text_input("Topic", placeholder=EXAMPLE, key=TERMS_KEY)
-    start, end = months_col.select_slider("Months", options=month_range(FIRST_MONTH, LAST_MONTH),
-                                          value=(DEFAULT_START, LAST_MONTH),
-                                          format_func=view.month_label)
+    # The search box and a range button share one row; the button shows the range
+    # and opens From and To dropdowns (Oct 13 design change, replacing the slider).
+    st.session_state.setdefault(START_KEY, DEFAULT_START)
+    st.session_state.setdefault(END_KEY, LAST_MONTH)
+    months = month_range(FIRST_MONTH, LAST_MONTH)
+    search_col, range_col = st.columns([3, 1])
+    terms = search_col.text_input("Topic", placeholder=f"Search a technology, e.g. {EXAMPLE}",
+                                  key=TERMS_KEY, label_visibility="collapsed")
+    span = (f"{view.month_label(st.session_state[START_KEY])} – "
+            f"{view.month_label(st.session_state[END_KEY])}")
+    with range_col.popover(span, icon=":material/calendar_month:", width="stretch"):
+        st.selectbox("From", months, key=START_KEY, format_func=view.month_label)
+        st.selectbox("To", months, key=END_KEY, format_func=view.month_label)
+    start, end = st.session_state[START_KEY], st.session_state[END_KEY]
     chips_col, about_col = st.columns([2, 1])
     with chips_col:
         st.caption("Try:")

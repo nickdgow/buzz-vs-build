@@ -25,6 +25,13 @@ GH_TOTALS_SCHEMA = "month DATE, pushes BIGINT, prs BIGINT, active_repos BIGINT"
 DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
 
 
+def set_range(at, start, end):
+    """Pick From and To in the range button's dropdowns, then rerun."""
+    at.selectbox(key="start").set_value(start)
+    at.selectbox(key="end").set_value(end)
+    at.run()
+
+
 @pytest.fixture
 def sample_app(tmp_path, write_parquet, monkeypatch):
     """The page, pointed at sample ROS stories and repos for Nov 2019 – Jun 2020."""
@@ -56,7 +63,7 @@ def test_hint_before_first_search(sample_app):
 
 def test_search_shows_tiles_chart_and_lists(sample_app):
     at = sample_app.run()
-    at.select_slider[0].set_range(JAN, JUN).run()
+    set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     assert not at.exception
     assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth", "Talk vs. building"]
@@ -76,7 +83,7 @@ def test_bad_term_shows_warning(sample_app):
 
 def test_short_range_shows_warning(sample_app):
     at = sample_app.run()
-    at.select_slider[0].set_range(JAN, MAR).run()
+    set_range(at, JAN, MAR)
     at.text_input[0].input("ros").run()
     assert not at.exception
     assert "at least 6 months" in at.warning[0].value
@@ -96,7 +103,7 @@ def automated_caption(at) -> str | None:
 
 def test_automated_repos_are_disclosed_and_can_be_included(sample_app):
     at = sample_app.run()
-    at.select_slider[0].set_range(JAN, JUN).run()
+    set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     assert automated_caption(at).startswith("Left out 1 automated repo")
     at.toggle[0].set_value(True).run()
@@ -110,7 +117,7 @@ def test_automated_repos_are_disclosed_and_can_be_included(sample_app):
 def test_toggle_stays_on_across_searches_without_automated_repos(sample_app):
     # Found by the final review: the toggle's state vanished when it wasn't drawn.
     at = sample_app.run()
-    at.select_slider[0].set_range(JAN, JUN).run()
+    set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     at.toggle[0].set_value(True).run()
     at.text_input[0].input("ros2").run()      # matches no automated repo
@@ -123,7 +130,7 @@ def test_toggle_stays_on_across_searches_without_automated_repos(sample_app):
 
 def test_short_range_shows_the_verdict_hint(sample_app):
     at = sample_app.run()
-    at.select_slider[0].set_range(JAN, JUN).run()
+    set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     assert not at.exception
     assert any(c.value == "Pick a range of at least 4 years to see a verdict."
@@ -157,7 +164,7 @@ def test_no_chart_puts_the_notes_where_the_chart_goes(sample_app):
 def test_chart_is_left_of_the_verdict(sample_app):
     # Oct 13 design change: the chart (two-thirds) on the left, the verdict card on the right.
     at = sample_app.run()
-    at.select_slider[0].set_range(JAN, JUN).run()
+    set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     columns = list(at.columns)
     chart = next(i for i, column in enumerate(columns) if column.get("plotly_chart"))
@@ -169,8 +176,17 @@ def test_chart_is_left_of_the_verdict(sample_app):
 def test_automated_toggle_sits_under_the_chart(sample_app):
     # Oct 13 design change: the toggle and its line go right under the chart.
     at = sample_app.run()
-    at.select_slider[0].set_range(JAN, JUN).run()
+    set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     chart_column = next(column for column in at.columns if column.get("plotly_chart"))
     assert chart_column.get("toggle")
     assert any(c.value.startswith("Left out 1 automated repo") for c in chart_column.caption)
+
+
+def test_range_button_holds_from_and_to_dropdowns(sample_app):
+    # Oct 13 design change: a range button beside the search replaces the slider.
+    at = sample_app.run()
+    assert not at.select_slider
+    assert [box.label for box in at.selectbox] == ["From", "To"]
+    assert (at.selectbox(key="start").value, at.selectbox(key="end").value) == (
+        date(2020, 1, 1), date(2026, 5, 1))
