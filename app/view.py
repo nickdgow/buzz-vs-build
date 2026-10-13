@@ -19,6 +19,10 @@ from core.verdict import Verdict
 DASH = "—"
 NO_MATCHES = "No matches."
 HN, GH = "Hacker News", "GitHub"
+# One-click searches for first-time visitors (chosen Oct 13): one verdict
+# (building ahead), one typical result, and one guardrail (no verdict yet).
+TRY_CHIPS = (("Blockchain", "blockchain"), ("Python", "python"),
+             ("LLM", "llm, large language model"))
 # Characters Streamlit's Markdown treats as formatting; `$` starts LaTeX math.
 _MARKDOWN = re.compile(r"([\\`*_{}\[\]()#+\-.!|<>~$])")
 

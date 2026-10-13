@@ -134,3 +134,21 @@ def test_how_this_works_shows_before_a_search(sample_app):
     at = sample_app.run()
     assert not at.exception
     assert [e.label for e in at.expander] == ["How this works"]
+
+
+def test_try_chips_fill_the_search_and_run_it(sample_app):
+    at = sample_app.run()
+    assert [b.label for b in at.button] == ["Blockchain", "Python", "LLM"]
+    at.button[2].click().run()
+    assert not at.exception
+    assert at.text_input[0].value == "llm, large language model"
+    assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth",
+                                            "Talk vs. building"]
+
+
+def test_no_chart_puts_the_notes_where_the_chart_goes(sample_app):
+    at = sample_app.run()
+    at.text_input[0].input("zzzz").run()        # matches nothing in the sample
+    assert not at.exception
+    assert not at.get("plotly_chart")
+    assert any("No Hacker News stories match" in w.value for w in at.warning)

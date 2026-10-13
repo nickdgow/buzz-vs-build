@@ -30,6 +30,7 @@ DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them
 # on any run that doesn't draw it (a warning instead of a result, say).
 INCLUDE_KEY = "include_automated"
 TOGGLE_KEY = "include_automated_toggle"
+TERMS_KEY = "terms"
 LOG = logging.getLogger(__name__)
 NO_MARKET = ("Verdict hidden: data/reference_month.parquet is missing or out of date. "
              "Rebuild it: python -m pipeline.build_reference")
@@ -79,7 +80,7 @@ def remember_toggle() -> None:
 
 
 def show_verdict(v: Verdict, result: SearchResult) -> None:
-    """The bordered verdict block, or the muted line, or nothing (logged) without a market."""
+    """The verdict card: the verdict block or the muted line; nothing (logged) without a market."""
     block = view.verdict_block(v)
     if block is not None:
         with st.container(border=True):
@@ -90,38 +91,63 @@ def show_verdict(v: Verdict, result: SearchResult) -> None:
         return
     line = view.verdict_line(v, result)
     if line is not None:
-        st.caption(line)
+        with st.container(border=True):
+            st.caption(line)
     elif v.kind == "no_market":
         LOG.warning(NO_MARKET)
 
 
-def show_result(result: SearchResult, v: Verdict, typical: float | None) -> None:
-    """The verdict, tiles, notes, the buzz-vs-code chart, and the what-matched lists."""
-    show_verdict(v, result)
-    for column, tile in zip(st.columns(3), view.tiles(result, typical)):
-        column.metric(tile.label, tile.value)
-        column.caption(tile.caption)
+def show_notes(result: SearchResult) -> None:
+    """The search's notes as warning boxes."""
     for note in result.notes:
         st.warning(view.escape_markdown(note))
-    automated = view.automated_note(result)
-    if automated is not None:
-        st.caption(automated)
-    # Shown with every result: the setting changes the GitHub totals even when
-    # no matched repo is automated.
-    st.toggle("Include automated repos", value=st.session_state.get(INCLUDE_KEY, False),
-              key=TOGGLE_KEY, on_change=remember_toggle)
 
+
+def show_chart(result: SearchResult) -> bool:
+    """The buzz-vs-code chart and its caption; False (nothing drawn) without both indexes."""
     chart = view.chart_data(result)
-    if chart is not None:
-        fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
-                      labels={"month": "", "index": "Share of activity (start = 100)",
-                              "series": ""})
-        fig.add_hline(y=100, line_dash="dash", line_width=1, line_color="#898781")
-        fig.update_traces(line_width=2, hovertemplate="%{y:.0f}")
-        fig.update_layout(hovermode="x unified",
-                          legend={"orientation": "h", "y": 1.1, "x": 0})
-        st.plotly_chart(fig)
-        st.caption(view.CHART_CAPTION)
+    if chart is None:
+        return False
+    fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
+                  labels={"month": "", "index": "Share of activity (start = 100)", "series": ""})
+    fig.add_hline(y=100, line_dash="dash", line_width=1, line_color="#898781")
+    fig.update_traces(line_width=2, hovertemplate="%{y:.0f}")
+    fig.update_layout(hovermode="x unified", legend={"orientation": "h", "y": 1.1, "x": 0})
+    st.plotly_chart(fig)
+    st.caption(view.CHART_CAPTION)
+    return True
+
+
+def show_result(result: SearchResult, v: Verdict, typical: float | None) -> None:
+    """The answer first (verdict beside the chart), then the KPI cards, context, and lists.
+
+    Every row is split into halves or thirds so no element spans the whole page;
+    Streamlit stacks the columns on narrow screens.
+    """
+    answer, chart = st.columns([1, 2])
+    with answer:
+        show_verdict(v, result)
+    with chart:
+        drawn = show_chart(result)
+        if not drawn:                    # the notes say why there's no chart
+            show_notes(result)
+
+    for column, tile in zip(st.columns(3), view.tiles(result, typical)):
+        with column.container(border=True):
+            st.metric(tile.label, tile.value)
+            st.caption(tile.caption)
+
+    context, _ = st.columns([2, 1])
+    with context:
+        if drawn:
+            show_notes(result)
+        automated = view.automated_note(result)
+        if automated is not None:
+            st.caption(automated)
+        # Shown with every result: the setting changes the GitHub totals even when
+        # no matched repo is automated.
+        st.toggle("Include automated repos", value=st.session_state.get(INCLUDE_KEY, False),
+                  key=TOGGLE_KEY, on_change=remember_toggle)
 
     st.subheader("What matched")
     stories, repos = st.columns(2)
@@ -131,20 +157,33 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None) -> None
     repos.markdown(view.repo_list(result.top_repos))
 
 
+def choose(terms: str) -> None:
+    """A Try chip's click: put its search in the box; the rerun then searches it."""
+    st.session_state[TERMS_KEY] = terms
+
+
 def main() -> None:
     """The whole page; Streamlit reruns this on every input change."""
     st.set_page_config(page_title="Buzz vs. Build", layout="wide")
     st.title("Buzz vs. Build")
     st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
-    terms = st.text_input("Topic", placeholder=EXAMPLE)
-    start, end = st.select_slider("Months", options=month_range(FIRST_MONTH, LAST_MONTH),
-                                  value=(DEFAULT_START, LAST_MONTH),
-                                  format_func=view.month_label)
-    with st.expander("How this works"):
+    search_col, months_col = st.columns(2)
+    terms = search_col.text_input("Topic", placeholder=EXAMPLE, key=TERMS_KEY)
+    start, end = months_col.select_slider("Months", options=month_range(FIRST_MONTH, LAST_MONTH),
+                                          value=(DEFAULT_START, LAST_MONTH),
+                                          format_func=view.month_label)
+    chips_col, about_col = st.columns([2, 1])
+    with chips_col:
+        st.caption("Try:")
+        for column, (label, chip_terms) in zip(st.columns(len(view.TRY_CHIPS)), view.TRY_CHIPS):
+            column.button(label, on_click=choose, args=(chip_terms,))
+    with about_col.expander("How this works"):
         st.markdown(view.about_text(len(REFERENCE_TERMS)))
+    # Messages before a result sit in a two-thirds column, like the rest of the page.
+    message = st.columns([2, 1])[0]
     if not terms.strip():
-        st.info(f"Type a topic, for example `{EXAMPLE}`. Commas mean OR; a leading minus "
-                "leaves a word out, as in `ros, -minecraft`.")
+        message.info(f"Type a topic, or try one above. Commas mean OR; a leading minus "
+                     "leaves a word out, as in `ros, -minecraft`.")
         return
 
     folder = data_dir()
@@ -155,13 +194,13 @@ def main() -> None:
             result = cached_search(terms, start, end, include_automated, folder, builds)
             reference = cached_reference(folder, builds, reference_stamp(Path(folder)))
     except duckdb.Error:                 # a file missing or half-copied
-        st.error(DATA_ERROR)
+        message.error(DATA_ERROR)
         return
     except ValueError as error:          # bad terms or range; search() wrote the message
-        st.warning(view.escape_markdown(str(error)))
+        message.warning(view.escape_markdown(str(error)))
         return
     except RuntimeError as error:        # files from different builds; names the fix
-        st.error(view.escape_markdown(str(error)))
+        message.error(view.escape_markdown(str(error)))
         return
     show_result(result, verdict(result, reference), typical_ratio(result, reference))
 
