@@ -198,3 +198,21 @@ out of its own comparison. Before that fix, 6 (13%) got a verdict.
 reads "talk outpacing building" from a naming effect, not hype. The page's
 caveat says so. Each verdict takes under 5 ms; loading the market takes about
 0.3 s, once per data build.
+
+## Correlation check, Oct 13, 2026
+
+An r tile was requested and deferred. Same-month correlation on the two lines
+(3-month average shares, Jan 2020 – May 2026) is spurious: trending series
+correlate whatever they measure.
+
+| Pair | r on the lines | r on monthly changes |
+| --- | --- | --- |
+| Kubernetes talk vs its own building | +0.77 | −0.02 |
+| Kubernetes talk vs Linux building (unrelated) | +0.84 | +0.08 |
+| Python talk vs Docker building (unrelated) | +0.72 | +0.22 |
+| Robotics talk vs Kubernetes building (unrelated) | −0.70 | −0.25 |
+
+On monthly changes, all eight topics checked sit between −0.12 and +0.08, so
+talk and building don't move together within a month. Any real link is likely
+delayed, which is the post-launch lead/lag item; it should compare each r with
+unrelated pairs, the way the verdict compares with typical topics.

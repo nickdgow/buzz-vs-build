@@ -100,7 +100,7 @@ By Sunday you can screen-share a working app.
 
 **App (~10 hours, original Phase 4 trimmed)**
 
-- [x] Search bar and month-range slider (Oct 8, PR #6)
+- [x] Search bar and month-range control (Oct 8, PR #6; the slider became a range button beside the search, Oct 13)
 - [x] "Try" chips: Blockchain, Python, LLM — one verdict, one typical result, one guardrail (Oct 13)
 - [x] Layout: the verdict and chart come first, and no element spans the whole page; rows split in halves or thirds (first tester's feedback, Oct 13)
 - [x] Headline tiles: HN growth, GitHub growth, today's signal-to-code reading (Oct 8, PR #6; the third tile became "Talk vs. building" on Oct 12)
@@ -190,7 +190,7 @@ The AI assist's output passes through the same escaping and parameterized querie
 
 Pick these up only after launch and only in quieter weeks, in this order.
 
-1. **Lead/lag metric (~4 hours):** correlation at ±12-month offsets, shown only above a minimum volume and labeled as correlation, not cause.
+1. **Lead/lag metric (~4 hours):** correlation at ±12-month offsets, shown only above a minimum volume and labeled as correlation, not cause. Compare each r with unrelated topic pairs before showing it: same-month r on the trend lines is spurious (see `docs/DATA_NOTES.md`, Oct 13). This replaces the r tile requested Oct 13.
 2. **Monthly auto-refresh (~5 hours):** the GitHub Actions job from the original Phase 5, with a byte cap, sanity checks, and email on failure.
 3. **Repo metadata upgrade (~12 hours):** the original Phase 6: descriptions, topic tags, language filter, related-term suggestions, and the 50-match precision check.
 4. **Shareable URLs (~2 hours):** search terms and dates in the page URL.
