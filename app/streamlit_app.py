@@ -118,6 +118,17 @@ def show_chart(result: SearchResult) -> bool:
     return True
 
 
+def show_automated(result: SearchResult) -> None:
+    """The automated-repos line (when any matched) and the toggle, right under the chart."""
+    automated = view.automated_note(result)
+    if automated is not None:
+        st.caption(automated)
+    # Shown with every result: the setting changes the GitHub totals even when
+    # no matched repo is automated.
+    st.toggle("Include automated repos", value=st.session_state.get(INCLUDE_KEY, False),
+              key=TOGGLE_KEY, on_change=remember_toggle)
+
+
 def show_result(result: SearchResult, v: Verdict, typical: float | None) -> None:
     """The answer first (the chart, with the verdict to its right), then the KPI cards,
     context, and lists.
@@ -130,6 +141,7 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None) -> None
         drawn = show_chart(result)
         if not drawn:                    # the notes say why there's no chart
             show_notes(result)
+        show_automated(result)
     with answer:
         show_verdict(v, result)
 
@@ -138,17 +150,10 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None) -> None
             st.metric(tile.label, tile.value)
             st.caption(tile.caption)
 
-    context, _ = st.columns([2, 1])
-    with context:
-        if drawn:
+    if drawn and result.notes:
+        context, _ = st.columns([2, 1])
+        with context:
             show_notes(result)
-        automated = view.automated_note(result)
-        if automated is not None:
-            st.caption(automated)
-        # Shown with every result: the setting changes the GitHub totals even when
-        # no matched repo is automated.
-        st.toggle("Include automated repos", value=st.session_state.get(INCLUDE_KEY, False),
-                  key=TOGGLE_KEY, on_change=remember_toggle)
 
     st.subheader("What matched")
     stories, repos = st.columns(2)

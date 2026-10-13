@@ -164,3 +164,13 @@ def test_chart_is_left_of_the_verdict(sample_app):
     beside = columns[chart + 1]
     assert any(c.value == "Pick a range of at least 4 years to see a verdict."
                for c in beside.caption)
+
+
+def test_automated_toggle_sits_under_the_chart(sample_app):
+    # Oct 13 design change: the toggle and its line go right under the chart.
+    at = sample_app.run()
+    at.select_slider[0].set_range(JAN, JUN).run()
+    at.text_input[0].input("ros").run()
+    chart_column = next(column for column in at.columns if column.get("plotly_chart"))
+    assert chart_column.get("toggle")
+    assert any(c.value.startswith("Left out 1 automated repo") for c in chart_column.caption)
