@@ -7,7 +7,8 @@ from datetime import date, datetime
 
 import pytest
 
-from app.view import (CHART_CAPTION, DASH, GH, HN, NO_MATCHES, about_text, automated_note,
+from app.view import (CHART_CAPTION, DASH, GH, HN, NO_MATCHES, TRY_CHIPS, about_text,
+                      automated_note,
                       chart_data, escape_markdown, format_growth, format_ratio, format_share,
                       month_label, repo_list, story_list, talk_vs_building, tiles,
                       verdict_block, verdict_line)
@@ -247,3 +248,9 @@ def test_about_text_explains_why_tile_and_verdict_can_differ():
     assert "The tile looks at one start month; the verdict looks at all of them" in text
     assert "(those with enough data for your dates)" in text
     assert "A talk-ahead or building-ahead verdict is shown only when" in text
+
+
+def test_try_chips_show_a_verdict_a_typical_result_and_a_guardrail():
+    # Chosen Oct 13: blockchain (building ahead), python (typical), LLM (no verdict yet).
+    assert TRY_CHIPS == (("Blockchain", "blockchain"), ("Python", "python"),
+                         ("LLM", "llm, large language model"))
