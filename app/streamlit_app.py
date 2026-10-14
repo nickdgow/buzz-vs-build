@@ -286,7 +286,11 @@ def get_suggestion(topic: str) -> tuple[assist.Suggestion | None, str | None]:
     blocked = view.limit_message(stamps, now, store["count"])
     if blocked is not None:
         return None, blocked
-    suggestion = assist.suggest(topic, assist_client())
+    try:
+        client = assist_client()
+    except anthropic.AnthropicError:     # e.g. a saved login profile that can't be read
+        return None, view.ASSIST_FAILED
+    suggestion = assist.suggest(topic, client)
     if suggestion is None:
         return None, view.ASSIST_FAILED
     store["cache"][topic] = (now, suggestion)

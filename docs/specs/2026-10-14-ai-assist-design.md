@@ -37,8 +37,9 @@ suggests; the data checks; the person decides.
   - It uses the fixed system prompt below and a Pydantic output model
     (`include` and `exclude` lists of `{term, reason}`), with
     `max_tokens = 1024`.
-  - It returns `None`, never raising, on: any `anthropic.APIError`
-    (connection, status, timeout), `stop_reason` of `refusal` or
+  - It returns `None`, never raising, on: any `anthropic.AnthropicError`
+    (API, connection, timeout, credentials), the SDK's `TypeError` when no key
+    resolves, `stop_reason` of `refusal` or
     `max_tokens`, a missing parsed output, or no valid include term after
     cleaning.
 - **Cleaning.** A term is kept only when `parse_query(term)` gives exactly

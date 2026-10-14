@@ -104,3 +104,15 @@ def test_available_checks_only_that_a_key_is_present(monkeypatch, value, expecte
     else:
         monkeypatch.setenv("ANTHROPIC_API_KEY", value)
     assert available() is expected
+
+
+def test_suggest_returns_none_when_no_credentials_resolve():
+    # Found in the Oct 14 quality check: with no key, the SDK raises TypeError (not an
+    # APIError) before sending anything. The stand-in raises the same, so no test can
+    # ever reach the paid API, even on a machine with a saved Anthropic login.
+    error = TypeError("Could not resolve authentication method.")
+    assert suggest("topic", FakeClient(error=error)) is None
+
+
+def test_suggest_returns_none_on_any_sdk_error():
+    assert suggest("topic", FakeClient(error=anthropic.CredentialsError("no profile"))) is None

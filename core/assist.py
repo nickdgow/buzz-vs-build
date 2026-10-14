@@ -117,8 +117,9 @@ def suggest(topic: str, client) -> Suggestion | None:
             model=MODEL, max_tokens=MAX_TOKENS, system=SYSTEM,
             messages=[{"role": "user", "content": f"Topic: {topic}"}],
             output_format=Reply)
-    # ValueError covers a reply that fails the output model's validation.
-    except (anthropic.APIError, ValueError):
+    # AnthropicError covers API, connection, and credential errors; ValueError a reply
+    # that fails validation; TypeError is what the SDK raises when no key resolves.
+    except (anthropic.AnthropicError, ValueError, TypeError):
         return None
     if response.stop_reason in ("refusal", "max_tokens") or response.parsed_output is None:
         return None
