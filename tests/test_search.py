@@ -9,7 +9,7 @@ import pytest
 
 from core.query import parse_query
 from core.search import (check_range, gh_matches, gh_monthly_matches, hn_matches,
-                         hn_monthly_matches, open_data, search)
+                         hn_monthly_matches, open_data, search, term_counts)
 from pipeline.build_gh_names import build_names
 from pipeline.hn_combine import CLEAN_TITLE
 
@@ -541,3 +541,17 @@ def test_search_returns_the_what_matched_lists(make_data):
     assert (len(r.top_stories), len(r.top_repos)) == (20, 20)
     assert r.top_stories[0].title == "ros launch"
     assert (r.top_repos[0].name, r.top_repos[0].url) == ("acme/ros-big", "https://github.com/acme/ros-big")
+
+
+def test_term_counts_stories_and_repos_in_range_per_term(make_data):
+    con = make_data(
+        stories=[("ros news", MAR), ("slam and ros", APR), ("ros", JAN)],      # JAN out of range
+        repo_months=[(1, "acme/ros-tools", MAR, 5), (2, "acme/slam", APR, 5),
+                     (3, "acme/ros-old", JAN, 5),                            # out of range
+                     (999, "acme/ros-bot", MAR, 4000)])                      # automated
+    assert term_counts(con, ["ros", "slam", "zzz"], MAR, AUG) == {
+        "ros": (2, 1), "slam": (1, 1), "zzz": (0, 0)}
+
+
+def test_term_counts_with_no_terms_is_empty(make_data):
+    assert term_counts(make_data(), [], MAR, AUG) == {}
