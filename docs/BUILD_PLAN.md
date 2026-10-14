@@ -105,7 +105,7 @@ By Sunday you can screen-share a working app.
 - [x] Layout: the verdict and chart come first, and no element spans the whole page; rows split in halves or thirds (first tester's feedback, Oct 13)
 - [x] Headline tiles: HN growth, GitHub growth, today's signal-to-code reading (Oct 8, PR #6; the third tile became "Talk vs. building" on Oct 12)
 - [x] Buzz vs. code chart: both series indexed to 100 at the window start, on one axis (Plotly) (Oct 8, PR #6)
-- [x] Talk vs. building over time (ratio bars by quarter against the typical topic), plus small raw-volume bars (Oct 14)
+- [x] Talk vs. building over time (bars up or down from 1 = the typical topic, by quarter), plus small raw-volume bars (Oct 14)
 - [x] "What matched" panel with linked HN titles and repos (Oct 8, PR #6)
 - [x] Leave automated repos out by default, with a toggle (added Oct 8 after the prototype review; PR #7; `docs/specs/2026-10-08-automated-repos-design.md`)
 - [x] Verdict: ranked against 87 typical topics, shown only beyond 9 in 10 (added Oct 8; done Oct 12, PR #8; `docs/specs/2026-10-09-verdict-design.md`)
