@@ -51,6 +51,7 @@ def sample_app(tmp_path, write_parquet, monkeypatch):
     build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
                 tmp_path / "gh_name_month.parquet")
     monkeypatch.setenv("BUZZ_VS_BUILD_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)   # no suggest button, no real calls
     return AppTest.from_file(APP, default_timeout=30)
 
 
@@ -201,3 +202,75 @@ def test_volume_card_appears_beside_the_ratio_slot(sample_app):
     assert len(at.get("plotly_chart")) == 2                 # buzz vs. code + volume
     assert any(md.value == "**How much matched**" for md in at.markdown)
     assert any(md.value == "**Buzz vs. code**" for md in at.markdown)
+
+
+from core import assist  # noqa: E402  (kept beside the tests that patch it)
+from core.assist import SuggestedTerm, Suggestion  # noqa: E402
+
+
+@pytest.fixture
+def assist_app(sample_app, monkeypatch):
+    """The page with a key present and suggest() replaced by a canned reply (no paid call)."""
+    import streamlit as st
+    st.cache_resource.clear()                       # a fresh suggestion cache per test
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
+    calls = []
+
+    def fake_suggest(topic, client):
+        calls.append(topic)
+        return Suggestion(topic, (SuggestedTerm("ros", "the core term"),
+                                  SuggestedTerm("zzz", "a term with no data")),
+                          (SuggestedTerm("minecraft", "games, not robots"),))
+
+    monkeypatch.setattr(assist, "suggest", fake_suggest)
+    return sample_app, calls
+
+
+def test_suggest_button_hidden_without_a_key(sample_app):
+    at = sample_app.run()
+    assert "✦ Suggest terms" not in [b.label for b in at.button]
+
+
+def test_suggestions_fill_the_search(assist_app):
+    at, calls = assist_app
+    at.run()
+    at.text_input[0].input("robots that see").run()
+    at.button(key="suggest").click().run()
+    assert not at.exception
+    assert calls == ["robots that see"]
+    boxes = {box.label: box.value for box in at.checkbox}
+    assert boxes["ros — 6 stories · 1 repo"] is True
+    assert boxes["zzz — 0 stories · 0 repos"] is False             # no data: unchecked
+    assert boxes["−minecraft"] is True
+    at.button(key="assist_search").click().run()
+    assert at.text_input[0].value == "ros, -minecraft"
+
+
+def test_empty_topic_asks_for_one_first(assist_app):
+    at, calls = assist_app
+    at.run()
+    at.button(key="suggest").click().run()
+    assert calls == []
+    assert any(c.value == "Type a topic first, then ask for suggestions." for c in at.caption)
+
+
+def test_failed_suggestion_is_retried_next_click(assist_app, monkeypatch):
+    at, calls = assist_app
+    attempts = []
+    monkeypatch.setattr(assist, "suggest", lambda topic, client: attempts.append(topic))
+    at.run()
+    at.text_input[0].input("robots").run()
+    at.button(key="suggest").click().run()
+    assert any(c.value.startswith("Suggestions aren't available right now") for c in at.caption)
+    at.button(key="suggest").click().run()
+    assert attempts == ["robots", "robots"]                        # not cached as a failure
+
+
+def test_panel_closes_when_the_topic_changes(assist_app):
+    at, _ = assist_app
+    at.run()
+    at.text_input[0].input("robots that see").run()
+    at.button(key="suggest").click().run()
+    assert at.checkbox
+    at.text_input[0].input("something else").run()
+    assert not at.checkbox

@@ -316,3 +316,49 @@ def verdict_line(v: Verdict, result: SearchResult) -> str | None:
     if v.reasons == ("thin_hn",) and v.gh_growth is not None:
         sentences.append(f"GitHub building changed {format_growth(v.gh_growth)}.")
     return "No verdict. " + " ".join(sentences)
+
+
+ASSIST_EMPTY = "Type a topic first, then ask for suggestions."
+ASSIST_FAILED = "Suggestions aren't available right now. Search still works as usual."
+ASSIST_VISITOR_LIMIT = "You've reached 10 suggestions this hour. Search still works as usual."
+ASSIST_DAILY_LIMIT = "Suggestions are paused for today. Search still works as usual."
+VISITOR_PER_HOUR, PER_DAY = 10, 300
+
+
+def topic_key(text: str) -> str:
+    """A topic as the suggestion cache keys it: lowercased, spaces collapsed."""
+    return " ".join(text.lower().split())
+
+
+def _story(n: int) -> str:
+    return f"{n:,} story" if n == 1 else f"{n:,} stories"
+
+
+def _repo(n: int) -> str:
+    return f"{n:,} repo" if n == 1 else f"{n:,} repos"
+
+
+def count_label(stories: int, repos: int) -> str:
+    """'310 stories · 1,200 repos' for one suggested term."""
+    return f"{_story(stories)} · {_repo(repos)}"
+
+
+def suggestion_summary(n: int, stories: int, repos: int) -> str:
+    """The panel's total line; '~' because one story can match two terms."""
+    terms = "1 term" if n == 1 else f"{n} terms"
+    hn = f"{stories:,} HN story" if stories == 1 else f"{stories:,} HN stories"
+    return f"{terms} · ~{hn} · ~{_repo(repos)}"
+
+
+def suggestion_query(include: list[str], exclude: list[str]) -> str:
+    """The search-box text for the chosen terms: 'a, b, -c'."""
+    return ", ".join([*include, *(f"-{term}" for term in exclude)])
+
+
+def limit_message(stamps: list[float], now: float, used_today: int) -> str | None:
+    """Why a new (uncached) suggestion can't run now, or None if it can."""
+    if used_today >= PER_DAY:
+        return ASSIST_DAILY_LIMIT
+    if sum(now - stamp < 3600 for stamp in stamps) >= VISITOR_PER_HOUR:
+        return ASSIST_VISITOR_LIMIT
+    return None

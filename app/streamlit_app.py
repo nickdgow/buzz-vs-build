@@ -10,9 +10,11 @@ from __future__ import annotations
 import logging
 import math
 import os
+import time
 from datetime import date
 from pathlib import Path
 
+import anthropic
 import duckdb
 import plotly.express as px
 import plotly.graph_objects as go
@@ -20,8 +22,10 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 from app import view
+from core import assist
 from core.metrics import month_range
-from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search
+from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
+                         term_counts)
 from core.verdict import (Reference, Verdict, load_reference, reference_stamp, typical_ratio,
                           typical_series, verdict)
 from pipeline.build_reference import REFERENCE_TERMS
@@ -35,6 +39,8 @@ INCLUDE_KEY = "include_automated"
 TOGGLE_KEY = "include_automated_toggle"
 TERMS_KEY = "terms"
 START_KEY, END_KEY = "start", "end"   # the range button's From and To
+ASSIST_KEY, ASSIST_NOTE_KEY = "assist_topic", "assist_note"   # the suggestion panel
+STAMPS_KEY = "assist_stamps"          # this visitor's uncached suggestion times
 LOG = logging.getLogger(__name__)
 NO_MARKET = ("Verdict hidden: data/reference_month.parquet is missing or out of date. "
              "Rebuild it: python -m pipeline.build_reference")
@@ -249,6 +255,101 @@ def choose(terms: str) -> None:
     st.session_state[TERMS_KEY] = terms
 
 
+SUGGESTION_TTL = 7 * 24 * 3600
+
+
+@st.cache_resource
+def assist_client() -> anthropic.Anthropic:
+    """One API client per app process; reads ANTHROPIC_API_KEY from the environment."""
+    return anthropic.Anthropic(max_retries=1, timeout=15.0)
+
+
+@st.cache_resource
+def assist_store() -> dict:
+    """Process-wide suggestion cache and today's call count, shared by every visitor."""
+    return {"cache": {}, "day": None, "count": 0}
+
+
+def get_suggestion(topic: str) -> tuple[assist.Suggestion | None, str | None]:
+    """The suggestion for a topic (cached, or one new call within the limits), or a message.
+
+    Failures aren't cached and don't count against the visitor or the day.
+    """
+    store, now = assist_store(), time.time()
+    hit = store["cache"].get(topic)
+    if hit is not None and now - hit[0] < SUGGESTION_TTL:
+        return hit[1], None
+    today = time.strftime("%Y-%m-%d")
+    if store["day"] != today:
+        store["day"], store["count"] = today, 0
+    stamps = st.session_state.setdefault(STAMPS_KEY, [])
+    blocked = view.limit_message(stamps, now, store["count"])
+    if blocked is not None:
+        return None, blocked
+    suggestion = assist.suggest(topic, assist_client())
+    if suggestion is None:
+        return None, view.ASSIST_FAILED
+    store["cache"][topic] = (now, suggestion)
+    store["count"] += 1
+    stamps.append(now)
+    return suggestion, None
+
+
+def ask_for_suggestions() -> None:
+    """The ✦ Suggest terms click: remember which topic the panel is for."""
+    topic = view.topic_key(st.session_state.get(TERMS_KEY, ""))
+    st.session_state[ASSIST_KEY] = topic
+    st.session_state[ASSIST_NOTE_KEY] = None if topic else view.ASSIST_EMPTY
+
+
+def search_with(include: list[str], exclude: list[str]) -> None:
+    """The panel's search click: put the ticked terms in the box and close the panel."""
+    chosen = [t for t in include if st.session_state.get(f"assist_in::{t}")]
+    dropped = [t for t in exclude if st.session_state.get(f"assist_ex::{t}")]
+    st.session_state[TERMS_KEY] = view.suggestion_query(chosen, dropped)
+    st.session_state[ASSIST_KEY] = None
+
+
+def show_suggestions(topic: str, start: date, end: date, folder: str,
+                     builds: tuple[tuple[str, str], ...]) -> None:
+    """The suggestion panel: include and exclude checkboxes with our own match counts."""
+    suggestion, note = get_suggestion(topic)
+    if suggestion is None:
+        st.caption(note)
+        st.session_state[ASSIST_KEY] = None   # retry only on the next click, never on a rerun
+        return
+    include = [t.term for t in suggestion.include]
+    exclude = [t.term for t in suggestion.exclude]
+    counts = cached_counts(tuple(include), start, end, folder, builds)
+    with st.container(border=True):
+        st.markdown(f"**✦ Suggested for *{view.escape_markdown(topic)}*: "
+                    "keep the ones that fit**")
+        for term in suggestion.include:
+            stories, repos = counts[term.term]
+            st.checkbox(f"{view.escape_markdown(term.term)} — {view.count_label(stories, repos)}",
+                        value=bool(stories or repos), key=f"assist_in::{term.term}",
+                        help=term.reason)
+            if not (stories or repos):
+                st.caption("No matches in our data")
+        for term in suggestion.exclude:
+            st.checkbox(f"−{view.escape_markdown(term.term)}", value=True,
+                        key=f"assist_ex::{term.term}")
+            st.caption(view.escape_markdown(term.reason))
+        ticked = [t for t in include if st.session_state.get(f"assist_in::{t}")]
+        st.caption(view.suggestion_summary(len(ticked), sum(counts[t][0] for t in ticked),
+                                           sum(counts[t][1] for t in ticked)))
+        st.button("Search with these terms", key="assist_search", disabled=not ticked,
+                  on_click=search_with, args=(include, exclude))
+
+
+@st.cache_data(show_spinner=False)
+def cached_counts(terms: tuple[str, ...], start: date, end: date, folder: str,
+                  builds: tuple[tuple[str, str], ...]) -> dict[str, tuple[int, int]]:
+    """term_counts on its own cursor; `builds` keys the cache like cached_search."""
+    with connection(folder).cursor() as cur:
+        return term_counts(cur, list(terms), start, end)
+
+
 def main() -> None:
     """The whole page; Streamlit reruns this on every input change."""
     st.set_page_config(page_title="Buzz vs. Build", layout="wide")
@@ -259,7 +360,12 @@ def main() -> None:
     st.session_state.setdefault(START_KEY, DEFAULT_START)
     st.session_state.setdefault(END_KEY, LAST_MONTH)
     months = month_range(FIRST_MONTH, LAST_MONTH)
-    search_col, range_col = st.columns([3, 1])
+    if assist.available():
+        search_col, suggest_col, range_col = st.columns([5, 2, 3])
+        suggest_col.button("✦ Suggest terms", key="suggest", on_click=ask_for_suggestions,
+                           width="stretch")
+    else:
+        search_col, range_col = st.columns([3, 1])
     terms = search_col.text_input("Topic", placeholder=f"Search a technology, e.g. {EXAMPLE}",
                                   key=TERMS_KEY, label_visibility="collapsed")
     span = (f"{view.month_label(st.session_state[START_KEY])} – "
@@ -275,6 +381,19 @@ def main() -> None:
             column.button(label, on_click=choose, args=(chip_terms,))
     with about_col.expander("How this works"):
         st.markdown(view.about_text(len(REFERENCE_TERMS)))
+    note = st.session_state.get(ASSIST_NOTE_KEY)
+    panel_topic = st.session_state.get(ASSIST_KEY)
+    if note:
+        st.columns([2, 1])[0].caption(note)
+        st.session_state[ASSIST_NOTE_KEY] = None
+    elif panel_topic and panel_topic == view.topic_key(terms) and assist.available():
+        with st.columns([2, 1])[0]:
+            try:
+                show_suggestions(panel_topic, start, end, data_dir(),
+                                 build_ids(connection(data_dir())))
+            except (duckdb.Error, RuntimeError):   # data unreadable; the search below says why
+                st.caption(view.ASSIST_FAILED)
+
     # Messages before a result sit in a two-thirds column, like the rest of the page.
     message = st.columns([2, 1])[0]
     if not terms.strip():
