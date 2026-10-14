@@ -190,3 +190,14 @@ def test_range_button_holds_from_and_to_dropdowns(sample_app):
     assert [box.label for box in at.selectbox] == ["From", "To"]
     assert (at.selectbox(key="start").value, at.selectbox(key="end").value) == (
         date(2020, 1, 1), date(2026, 5, 1))
+
+
+def test_volume_card_appears_beside_the_ratio_slot(sample_app):
+    # The sample has no market file, so the ratio card is hidden; the volume card shows.
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    assert len(at.get("plotly_chart")) == 2                 # buzz vs. code + volume
+    assert any(md.value == "**How much matched**" for md in at.markdown)
+    assert any(md.value == "**Buzz vs. code**" for md in at.markdown)

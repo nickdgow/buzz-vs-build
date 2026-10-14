@@ -14,13 +14,15 @@ from pathlib import Path
 
 import duckdb
 import plotly.express as px
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 import streamlit as st
 
 from app import view
 from core.metrics import month_range
 from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search
 from core.verdict import (Reference, Verdict, load_reference, reference_stamp, typical_ratio,
-                          verdict)
+                          typical_series, verdict)
 from pipeline.build_reference import REFERENCE_TERMS
 
 EXAMPLE = "robotics, ros"
@@ -37,6 +39,7 @@ NO_MARKET = ("Verdict hidden: data/reference_month.parquet is missing or out of 
              "Rebuild it: python -m pipeline.build_reference")
 # Categorical slots 1 and 2 of the dataviz reference palette (light mode).
 COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
+NEUTRAL = "#898781"          # reference lines: start = 100, the typical topic
 
 
 def data_dir() -> str:
@@ -105,18 +108,73 @@ def show_notes(result: SearchResult) -> None:
 
 
 def show_chart(result: SearchResult) -> bool:
-    """The buzz-vs-code chart and its caption; False (nothing drawn) without both indexes."""
+    """The buzz-vs-code card, each line labeled at its end.
+
+    Returns False (nothing drawn) without both indexes.
+    """
     chart = view.chart_data(result)
     if chart is None:
         return False
-    fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
-                  labels={"month": "", "index": "Share of activity (start = 100)", "series": ""})
-    fig.add_hline(y=100, line_dash="dash", line_width=1, line_color="#898781")
-    fig.update_traces(line_width=2, hovertemplate="%{y:.0f}")
-    fig.update_layout(hovermode="x unified", legend={"orientation": "h", "y": 1.1, "x": 0})
-    st.plotly_chart(fig)
-    st.caption(view.CHART_CAPTION)
+    with st.container(border=True):
+        st.markdown("**Buzz vs. code**")
+        st.caption(view.CHART_CAPTION)
+        fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
+                      labels={"month": "", "index": "Share of activity (start = 100)",
+                              "series": ""})
+        fig.add_hline(y=100, line_dash="dash", line_width=1, line_color=NEUTRAL)
+        fig.update_traces(line_width=2, hovertemplate="%{y:.0f}")
+        for series, points in chart.groupby("series"):
+            last = points.iloc[-1]
+            fig.add_annotation(x=last["month"], y=last["index"],
+                               text=f"{series} {last['index']:.0f}",
+                               xanchor="left", xshift=6, showarrow=False,
+                               font={"color": COLORS[series]})
+        fig.update_layout(hovermode="x unified", legend={"orientation": "h", "y": 1.1, "x": 0},
+                          margin={"r": 120})
+        st.plotly_chart(fig)
     return True
+
+
+def show_ratio(result: SearchResult, typical: dict[date, float]) -> None:
+    """The talk-vs-building-over-time card; nothing without a ratio or comparison data."""
+    data = view.ratio_bars(result, typical)
+    if data is None:
+        return
+    with st.container(border=True):
+        st.markdown("**Talk vs. building over time**")
+        st.caption(view.RATIO_SUBTITLE)
+        fig = go.Figure()
+        for side, color in ((view.TALK_AHEAD, COLORS[view.HN]),
+                            (view.BUILDING_AHEAD, COLORS[view.GH])):
+            bars = data[data["side"] == side]
+            fig.add_bar(x=bars["quarter"], y=bars["ratio"], name=side, marker_color=color,
+                        customdata=bars["typical"],
+                        hovertemplate="%{x|%b %Y}: %{y:.2f}× · typical %{customdata:.2f}×"
+                                      "<extra></extra>")
+        fig.add_scatter(x=data["quarter"], y=data["typical"], name="Typical topic", mode="lines",
+                        line={"dash": "dash", "width": 2, "color": NEUTRAL}, hoverinfo="skip")
+        fig.update_yaxes(type="log", title="Talk vs. building (×)")
+        fig.update_layout(barmode="overlay", bargap=0.25,
+                          legend={"orientation": "h", "y": 1.15, "x": 0})
+        st.plotly_chart(fig)
+
+
+def show_volume(result: SearchResult) -> None:
+    """The how-much-matched card: stories and pushes per quarter, each on its own scale."""
+    data = view.volume_bars(result)
+    if data is None:
+        return
+    with st.container(border=True):
+        st.markdown("**How much matched**")
+        st.caption(view.VOLUME_SUBTITLE)
+        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.18,
+                            subplot_titles=("Hacker News stories", "GitHub pushes"))
+        fig.add_bar(x=data["quarter"], y=data["hn_stories"], marker_color=COLORS[view.HN],
+                    hovertemplate="%{x|%b %Y}: %{y:,} stories<extra></extra>", row=1, col=1)
+        fig.add_bar(x=data["quarter"], y=data["gh_pushes"], marker_color=COLORS[view.GH],
+                    hovertemplate="%{x|%b %Y}: %{y:,} pushes<extra></extra>", row=2, col=1)
+        fig.update_layout(showlegend=False, bargap=0.25)
+        st.plotly_chart(fig)
 
 
 def show_automated(result: SearchResult) -> None:
@@ -130,7 +188,8 @@ def show_automated(result: SearchResult) -> None:
               key=TOGGLE_KEY, on_change=remember_toggle)
 
 
-def show_result(result: SearchResult, v: Verdict, typical: float | None) -> None:
+def show_result(result: SearchResult, v: Verdict, typical: float | None,
+                typical_by_quarter: dict[date, float]) -> None:
     """The answer first (the chart, with the verdict to its right), then the KPI cards,
     context, and lists.
 
@@ -150,6 +209,12 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None) -> None
         with column.container(border=True):
             st.metric(tile.label, tile.value)
             st.caption(tile.caption)
+
+    ratio, volume = st.columns(2)
+    with ratio:
+        show_ratio(result, typical_by_quarter)
+    with volume:
+        show_volume(result)
 
     if drawn and result.notes:
         context, _ = st.columns([2, 1])
@@ -218,7 +283,8 @@ def main() -> None:
     except RuntimeError as error:        # files from different builds; names the fix
         message.error(view.escape_markdown(str(error)))
         return
-    show_result(result, verdict(result, reference), typical_ratio(result, reference))
+    show_result(result, verdict(result, reference), typical_ratio(result, reference),
+                typical_series(result, reference, view.quarter_ends(result)))
 
 
 main()
