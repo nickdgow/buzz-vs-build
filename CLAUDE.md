@@ -79,8 +79,8 @@ docs/       BUILD_PLAN.md
 
 **Stack:** Python 3 (in `.venv`), DuckDB, pandas, Plotly, Streamlit, pytest.
 Data sources: Google BigQuery (GH Archive) and the Hacker News Algolia API.
-Later: Claude Haiku API for the search assist (week 4); a small VPS with
-Docker and Caddy for hosting.
+Claude Haiku (`claude-haiku-4-5`) for the ✦ Suggest terms assist
+(`core/assist.py`); later, a small VPS with Docker and Caddy for hosting.
 
 ## Conventions
 
