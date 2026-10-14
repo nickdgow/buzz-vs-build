@@ -8,6 +8,7 @@ repo root on the import path, so `core` and `app` import.
 from __future__ import annotations
 
 import logging
+import math
 import os
 from datetime import date
 from pathlib import Path
@@ -136,24 +137,38 @@ def show_chart(result: SearchResult) -> bool:
 
 
 def show_ratio(result: SearchResult, typical: dict[date, float]) -> None:
-    """The talk-vs-building-over-time card; nothing without a ratio or comparison data."""
+    """Bars growing up (talk ahead) or down (building ahead) from 1 = the typical topic."""
     data = view.ratio_bars(result, typical)
     if data is None:
         return
     with st.container(border=True):
-        st.markdown("**Talk vs. building over time**")
+        st.markdown("**Talk vs. building, compared with the typical topic**")
         st.caption(view.RATIO_SUBTITLE)
         fig = go.Figure()
         for side, color in ((view.TALK_AHEAD, COLORS[view.HN]),
                             (view.BUILDING_AHEAD, COLORS[view.GH])):
             bars = data[data["side"] == side]
-            fig.add_bar(x=bars["quarter"], y=bars["ratio"], name=side, marker_color=color,
-                        customdata=bars["typical"],
-                        hovertemplate="%{x|%b %Y}: %{y:.2f}× · typical %{customdata:.2f}×"
-                                      "<extra></extra>")
-        fig.add_scatter(x=data["quarter"], y=data["typical"], name="Typical topic", mode="lines",
-                        line={"dash": "dash", "width": 2, "color": NEUTRAL}, hoverinfo="skip")
-        fig.update_yaxes(type="log", title="Talk vs. building (×)")
+            # Each bar runs from the center line (1) to its value: base 1, length value - 1.
+            fig.add_bar(x=bars["quarter"], y=bars["vs_typical"] - 1, base=1, name=side,
+                        marker_color=color,
+                        customdata=bars[["vs_typical", "ratio", "typical"]].to_numpy(),
+                        hovertemplate="%{x|%b %Y}: %{customdata[0]:.2f}× the typical topic"
+                                      "<br>this topic %{customdata[1]:.2f}×, "
+                                      "typical %{customdata[2]:.2f}×<extra></extra>")
+        fig.add_hline(y=1, line_width=1.5, line_color=NEUTRAL,
+                      annotation_text="Typical topic", annotation_position="top left",
+                      annotation_font_color=NEUTRAL)
+        for text, y, anchor, color in (("↑ Talk ahead", 1, "top", COLORS[view.HN]),
+                                       ("↓ Building ahead", 0, "bottom", COLORS[view.GH])):
+            fig.add_annotation(text=text, xref="paper", yref="paper", x=1, y=y, xanchor="right",
+                               yanchor=anchor, showarrow=False, font={"color": color})
+        # Symmetric around 1 on a log scale, so "2× ahead" and "2× behind" look the same size.
+        reach = max(abs(math.log10(v)) for v in data["vs_typical"]) * 1.15
+        reach = max(reach, math.log10(2.2))
+        ticks = [0.125, 0.25, 0.5, 1, 2, 4, 8]
+        labels = ["⅛×", "¼×", "½×", "1×", "2×", "4×", "8×"]
+        fig.update_yaxes(type="log", range=[-reach, reach], tickvals=ticks, ticktext=labels,
+                         title="× the typical topic")
         fig.update_layout(barmode="overlay", bargap=0.25,
                           legend={"orientation": "h", "y": 1.15, "x": 0})
         st.plotly_chart(fig)

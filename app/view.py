@@ -162,9 +162,10 @@ def chart_data(result: SearchResult) -> pd.DataFrame | None:
 
 
 TALK_AHEAD, BUILDING_AHEAD = "Talk ahead of typical", "Building ahead of typical"
-RATIO_SUBTITLE = ("The topic's talk-vs-building ratio from your start month to each quarter's "
-                  "end (log scale). The dashed line is the typical tech topic over the same "
-                  "dates. The verdict checks every start month, so the two can differ.")
+RATIO_SUBTITLE = ("Above the line, talk is ahead of the typical tech topic over the same "
+                  "dates; below it, building is ahead. Measured by quarter from your start "
+                  "month (log scale). The verdict checks every start month, so the two can "
+                  "differ.")
 VOLUME_SUBTITLE = ("Matched Hacker News stories and GitHub pushes per quarter: how much "
                    "evidence sits behind each point.")
 
@@ -178,16 +179,22 @@ def quarter_ends(result: SearchResult) -> list[date]:
 
 
 def ratio_bars(result: SearchResult, typical: dict[date, float]) -> pd.DataFrame | None:
-    """Per quarter: the topic's ratio, the typical topic's, and which side it's on.
+    """Per quarter: the topic's ratio over the typical topic's, both ratios, and the side.
 
+    vs_typical is 1 when the topic matches the typical topic; above 1, talk is ahead.
     Quarters without a typical value, or without a positive ratio (a log scale
     can't show 0), are left out; None if none remain.
     """
     rows = {row.month: row for row in result.months}
-    data = [{"quarter": month, "ratio": rows[month].signal_to_code, "typical": typical[month],
-             "side": TALK_AHEAD if rows[month].signal_to_code > typical[month] else BUILDING_AHEAD}
-            for month in quarter_ends(result)
-            if month in typical and rows[month].signal_to_code]
+    data = []
+    for month in quarter_ends(result):
+        ratio = rows[month].signal_to_code
+        if month not in typical or not ratio:
+            continue
+        vs_typical = ratio / typical[month]
+        data.append({"quarter": month, "vs_typical": vs_typical, "ratio": ratio,
+                     "typical": typical[month],
+                     "side": TALK_AHEAD if vs_typical > 1 else BUILDING_AHEAD})
     return pd.DataFrame(data) if data else None
 
 

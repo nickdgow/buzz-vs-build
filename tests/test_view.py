@@ -277,10 +277,11 @@ def test_ratio_bars_mark_each_quarter_against_the_typical_topic():
     result = quarterly(date(2020, 1, 1), date(2020, 9, 1), {date(2020, 6, 1): 1.2})
     typical = {date(2020, 3, 1): 1.5, date(2020, 6, 1): 1.5, date(2020, 9, 1): 1.5}
     data = ratio_bars(result, typical)
+    assert list(data.columns) == ["quarter", "vs_typical", "ratio", "typical", "side"]
     assert data.values.tolist() == [
-        [date(2020, 3, 1), 2.0, 1.5, "Talk ahead of typical"],
-        [date(2020, 6, 1), 1.2, 1.5, "Building ahead of typical"],
-        [date(2020, 9, 1), 2.0, 1.5, "Talk ahead of typical"]]
+        [date(2020, 3, 1), pytest.approx(2.0 / 1.5), 2.0, 1.5, "Talk ahead of typical"],
+        [date(2020, 6, 1), pytest.approx(1.2 / 1.5), 1.2, 1.5, "Building ahead of typical"],
+        [date(2020, 9, 1), pytest.approx(2.0 / 1.5), 2.0, 1.5, "Talk ahead of typical"]]
 
 
 def test_ratio_bars_skip_quarters_without_a_typical_value_or_a_ratio():
