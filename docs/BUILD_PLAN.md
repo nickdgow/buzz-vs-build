@@ -105,7 +105,7 @@ By Sunday you can screen-share a working app.
 - [x] Layout: the verdict and chart come first, and no element spans the whole page; rows split in halves or thirds (first tester's feedback, Oct 13)
 - [x] Headline tiles: HN growth, GitHub growth, today's signal-to-code reading (Oct 8, PR #6; the third tile became "Talk vs. building" on Oct 12)
 - [x] Buzz vs. code chart: both series indexed to 100 at the window start, on one axis (Plotly) (Oct 8, PR #6)
-- [ ] Talk vs. building over time, plus small raw-volume bars
+- [x] Talk vs. building over time (ratio bars by quarter against the typical topic), plus small raw-volume bars (Oct 14)
 - [x] "What matched" panel with linked HN titles and repos (Oct 8, PR #6)
 - [x] Leave automated repos out by default, with a toggle (added Oct 8 after the prototype review; PR #7; `docs/specs/2026-10-08-automated-repos-design.md`)
 - [x] Verdict: ranked against 87 typical topics, shown only beyond 9 in 10 (added Oct 8; done Oct 12, PR #8; `docs/specs/2026-10-09-verdict-design.md`)
@@ -119,7 +119,7 @@ By Sunday you can screen-share a working app.
 
 **Done when:** the three testers explain results without help, and you can demo a search in under 60 seconds.
 
-**Status (Oct 12):** the app is mostly built a week early, and renamed Buzz vs. Build (PR #9). Left: the talk-vs-building chart, volume bars, and the three-person test (script ready Oct 13).
+**Status (Oct 12):** the app is mostly built a week early, and renamed Buzz vs. Build (PR #9). Left: the three-person test (script ready Oct 13).
 
 ## Week 4 (Oct 26–Nov 1): AI search assist and public launch
 
@@ -195,3 +195,4 @@ Pick these up only after launch and only in quieter weeks, in this order.
 3. **Repo metadata upgrade (~12 hours):** the original Phase 6: descriptions, topic tags, language filter, related-term suggestions, and the 50-match precision check.
 4. **Shareable URLs (~2 hours):** search terms and dates in the page URL.
 5. **Insight write-ups (~2 hours each):** for example, revisit your 2024 Edge AI and Robotics calls with 2026 data.
+6. **Ideas from the Oct 14 concept mockups (unscoped):** Compare (two topics side by side), Briefs (an exportable one-page market brief per topic), "Why did it move?" (an AI explanation of a spike from the stories behind it), and per-topic sub-term tables. Scope each one before building.
