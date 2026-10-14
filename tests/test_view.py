@@ -10,8 +10,9 @@ import pytest
 from app.view import (CHART_CAPTION, DASH, GH, HN, NO_MATCHES, TRY_CHIPS, about_text,
                       automated_note,
                       chart_data, escape_markdown, format_growth, format_ratio, format_share,
-                      month_label, repo_list, story_list, talk_vs_building, tiles,
-                      verdict_block, verdict_line)
+                      month_label, quarter_ends, ratio_bars, repo_list, story_list,
+                      talk_vs_building, tiles, verdict_block, verdict_line, volume_bars)
+from core.metrics import month_range
 from core.query import parse_query
 from core.search import MonthRow, RepoMatch, SearchResult, StoryMatch
 from core.verdict import Verdict
@@ -254,3 +255,51 @@ def test_try_chips_show_a_verdict_a_typical_result_and_a_guardrail():
     # Chosen Oct 13: blockchain (building ahead), python (typical), LLM (no verdict yet).
     assert TRY_CHIPS == (("Blockchain", "blockchain"), ("Python", "python"),
                          ("LLM", "llm, large language model"))
+
+
+def quarterly(start: date, end: date, ratios=None) -> SearchResult:
+    """BASE over start..end: 2 HN stories and 10 pushes a month, ratio 2.0 unless given."""
+    rows = tuple(replace(row(m), hn_stories=2, gh_pushes=10,
+                         signal_to_code=(ratios or {}).get(m, 2.0))
+                 for m in month_range(start, end))
+    return replace(BASE, start=start, end=end, months=rows)
+
+
+def test_quarter_ends_after_the_start_plus_the_last_month():
+    result = quarterly(date(2020, 1, 1), date(2020, 11, 1))
+    assert quarter_ends(result) == [date(2020, 3, 1), date(2020, 6, 1), date(2020, 9, 1),
+                                    date(2020, 11, 1)]
+    assert quarter_ends(quarterly(date(2020, 3, 1), date(2020, 12, 1))) == [
+        date(2020, 6, 1), date(2020, 9, 1), date(2020, 12, 1)]
+
+
+def test_ratio_bars_mark_each_quarter_against_the_typical_topic():
+    result = quarterly(date(2020, 1, 1), date(2020, 9, 1), {date(2020, 6, 1): 1.2})
+    typical = {date(2020, 3, 1): 1.5, date(2020, 6, 1): 1.5, date(2020, 9, 1): 1.5}
+    data = ratio_bars(result, typical)
+    assert list(data.columns) == ["quarter", "vs_typical", "ratio", "typical", "side"]
+    assert data.values.tolist() == [
+        [date(2020, 3, 1), pytest.approx(2.0 / 1.5), 2.0, 1.5, "Talk ahead of typical"],
+        [date(2020, 6, 1), pytest.approx(1.2 / 1.5), 1.2, 1.5, "Building ahead of typical"],
+        [date(2020, 9, 1), pytest.approx(2.0 / 1.5), 2.0, 1.5, "Talk ahead of typical"]]
+
+
+def test_ratio_bars_skip_quarters_without_a_typical_value_or_a_ratio():
+    result = quarterly(date(2020, 1, 1), date(2020, 9, 1), {date(2020, 3, 1): None})
+    data = ratio_bars(result, {date(2020, 3, 1): 1.5, date(2020, 9, 1): 1.5})
+    assert data["quarter"].tolist() == [date(2020, 9, 1)]
+    assert ratio_bars(result, {}) is None
+
+
+def test_volume_bars_sum_each_quarter():
+    data = volume_bars(quarterly(date(2020, 2, 1), date(2020, 7, 1)))
+    assert data.values.tolist() == [[date(2020, 3, 1), 4, 20],    # Feb–Mar
+                                    [date(2020, 6, 1), 6, 30],    # Apr–Jun
+                                    [date(2020, 7, 1), 2, 10]]    # Jul (range ends)
+
+
+def test_no_volume_bars_when_nothing_matched():
+    empty = replace(quarterly(date(2020, 2, 1), date(2020, 7, 1)),
+                    months=tuple(replace(r, hn_stories=0, gh_pushes=0)
+                                 for r in quarterly(date(2020, 2, 1), date(2020, 7, 1)).months))
+    assert volume_bars(empty) is None

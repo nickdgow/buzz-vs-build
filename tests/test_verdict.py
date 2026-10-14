@@ -10,7 +10,8 @@ import pytest
 from core.metrics import month_range
 from core.query import parse_query
 from core.search import MonthRow, RepoMatch, SearchResult
-from core.verdict import RefMonth, Reference, evidence_reasons, typical_ratio, verdict
+from core.verdict import (RefMonth, Reference, evidence_reasons, typical_ratio, typical_series,
+                          verdict)
 
 START, END = date(2020, 1, 1), date(2024, 1, 1)   # 49 months: 13 starts with 36 months to END
 KS = range(1, 21)                                  # 20 reference terms; market median 10.5
@@ -178,3 +179,23 @@ def test_typical_ratio_follows_toggle():
     ref = reference(gh_all_end=2.0)
     assert typical_ratio(topic(19, include_automated=True), ref) == pytest.approx(5.25)
     assert typical_ratio(topic(19), ref) == pytest.approx(10.5)
+
+
+MID = date(2022, 3, 1)
+
+
+def test_typical_series_gives_the_market_median_at_each_month():
+    # ref_term's ratio is k at END and 1 at every earlier month.
+    assert typical_series(topic(19), reference(), [MID, END]) == {MID: 1.0, END: 10.5}
+
+
+def test_typical_series_leaves_out_own_term_and_follows_toggle():
+    terms = {**reference(gh_all_end=2.0).terms, "topic": ref_term(1000, gh_all_end=2.0)}
+    assert typical_series(topic(19), Reference(terms), [END]) == {END: 10.5}
+    assert typical_series(topic(19, include_automated=True), Reference(terms), [END]) == {
+        END: pytest.approx(5.25)}
+
+
+def test_typical_series_skips_months_without_20_terms():
+    assert typical_series(topic(19), None, [END]) == {}
+    assert typical_series(topic(19), reference(ks=range(1, 20)), [MID, END]) == {}

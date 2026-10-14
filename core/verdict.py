@@ -134,6 +134,26 @@ def typical_ratio(result: SearchResult, reference: Reference | None) -> float | 
     return median(ratios) if len(ratios) >= MIN_MARKET_TERMS else None
 
 
+def typical_series(result: SearchResult, reference: Reference | None,
+                   months: list[date]) -> dict[date, float]:
+    """The typical topic's talk-vs-building ratio from the result's start to each month.
+
+    Same rules as typical_ratio (the topic's own term left out, the toggle followed).
+    Months with fewer than MIN_MARKET_TERMS usable terms are left out.
+    """
+    if reference is None:
+        return {}
+    terms = list(_other_terms(result, reference).values())
+    series = {}
+    for month in months:
+        ratios = [ratio for s in terms
+                  if (ratio := _term_ratio(s, result.start, month,
+                                           result.include_automated)) is not None]
+        if len(ratios) >= MIN_MARKET_TERMS:
+            series[month] = median(ratios)
+    return series
+
+
 def verdict(result: SearchResult, reference: Reference | None) -> Verdict:
     """Compare the result with the market across start months and rank its effect."""
     end = result.end
