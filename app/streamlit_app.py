@@ -363,9 +363,7 @@ def show_suggestions(topic: str, start: date, end: date, folder: str,
             st.checkbox(f"−{view.escape_markdown(term.term)}", value=False,
                         key=f"assist_ex::{start}::{term.term}")
             st.caption(view.escape_markdown(term.reason))
-        new_firsts = [c.first for c in checks.values()
-                      if not c.checked and c.first is not None and c.first > start]
-        fair = view.fair_start(new_firsts, end)
+        fair = view.fair_start([c.new_since for c in checks.values() if c.new_since], end)
         if fair is not None:
             st.button(view.start_label(fair), key="fair_start", on_click=set_start,
                       args=(fair,))

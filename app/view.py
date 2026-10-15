@@ -388,15 +388,22 @@ class TermCheck:
     note: str | None              # why it's unchecked, shown under the checkbox
     side: str | None              # "HN titles only" or "GitHub repos only"
     first: date | None            # the later side's first month of steady use
+    new_since: date | None = None  # when a new term arrived; feeds the fair start
+
+
+def _new(text: str) -> str:
+    return f"New since {text}: counting it would turn its arrival into growth."
 
 
 def term_check(since: int | None, hn_first: date | None, gh_first: date | None,
                stories: int, repos: int, start: date) -> TermCheck:
     """Whether a suggested term starts checked (Oct 15 integrity checks).
 
-    Unchecked when it has no matches, when our data shows it years before the model
-    says it came into use (an older meaning), or when it only came into steady use
-    after the start month (its arrival would count as growth).
+    Unchecked when it has no matches; when our data shows it years before the model
+    says it came into use (an older meaning); or when it was coined around or after
+    the start month (its arrival would count as growth). An old word that only got
+    popular later stays checked: more use of it is real growth in talk. A term too
+    rare to show steady use is judged by the model's year alone.
     """
     firsts = [d for d in (hn_first, gh_first) if d is not None]
     first = max(firsts, default=None)
@@ -407,9 +414,11 @@ def term_check(since: int | None, hn_first: date | None, gh_first: date | None,
     if since is not None and earliest is not None and earliest.year <= since - OLDER_MEANING_YEARS:
         return TermCheck(False, f"Matches since {earliest.year}, but the term dates from "
                                 f"~{since}; older matches may mean something else.", side, first)
-    if first is not None and first > start:
-        return TermCheck(False, f"New since {month_label(first)}: counting it would turn its "
-                                "arrival into growth.", side, first)
+    coined_lately = since is None or since >= start.year - 1
+    if first is not None and first > start and coined_lately:
+        return TermCheck(False, _new(month_label(first)), side, first, new_since=first)
+    if first is None and since is not None and since >= start.year:
+        return TermCheck(False, _new(f"~{since}"), side, first, new_since=date(since, 1, 1))
     return TermCheck(True, None, side, first)
 
 

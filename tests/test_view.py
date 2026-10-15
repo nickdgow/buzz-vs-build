@@ -350,11 +350,25 @@ CHECK_START = date(2020, 1, 1)
     (2000, None, date(2013, 1, 1), 0, 900, (True, None, "GitHub repos only")),
     (None, date(2012, 1, 1), date(2013, 1, 1), 50, 80, (True, None, None)),       # no year given
     (2020, None, None, 0, 0, (False, "No matches in our data", None)),
+    # Found in the Oct 15 paid re-check: an old word used more is real growth in talk...
+    (1980, date(2023, 4, 1), date(2015, 1, 1), 38, 15, (True, None, None)),      # humanoids
+    # ...and a term too rare to show steady use is judged by the model's year.
+    (2023, None, None, 24, 10,                                                   # unitree h1
+     (False, "New since ~2023: counting it would turn its arrival into growth.", None)),
+    (2016, None, None, 5, 0, (True, None, "HN titles only")),                    # apptronik
 ])
 def test_term_check(since, hn_first, gh_first, stories, repos, expected):
     check = term_check(since, hn_first, gh_first, stories, repos, CHECK_START)
     assert (check.checked, check.note, check.side) == expected
     assert check.first == max((d for d in (hn_first, gh_first) if d), default=None)
+
+
+@pytest.mark.parametrize("since, hn_first, gh_first, new_since", [
+    (2021, date(2023, 1, 1), date(2021, 4, 1), date(2023, 1, 1)),    # by our data
+    (2023, None, None, date(2023, 1, 1)),                            # by the model's year
+    (2010, date(2012, 1, 1), date(2013, 1, 1), None)])               # not new
+def test_term_check_new_since_feeds_the_fair_start(since, hn_first, gh_first, new_since):
+    assert term_check(since, hn_first, gh_first, 10, 10, CHECK_START).new_since == new_since
 
 
 def test_fair_start_is_when_the_last_new_term_appears_if_6_months_remain():
