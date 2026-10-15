@@ -174,7 +174,7 @@ def test_no_block_without_a_verdict(kind):
     ("typical", "Talk and building are moving like a typical tech topic."),
     ("not_enough_history", "No verdict. Too few months have both talk and building to "
                            "compare. Try a later start month."),
-    ("short_range", "Pick a range of at least 4 years to see a verdict."),
+    ("short_range", "Pick a range of at least 3 years to see a verdict."),
     ("no_market", None),
     ("talk_ahead", None),
 ])

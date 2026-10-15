@@ -133,7 +133,7 @@ compare it with the typical topic for the same dates (shown on the tile), not wi
 
 **The verdict.** Your topic is compared with up to {market_terms} everyday tech topics
 (those with enough data for your dates), from every start month that leaves at least
-3 years to the end. The tile looks at one start month; the verdict looks at all of
+2 years to the end. The tile looks at one start month; the verdict looks at all of
 them, so a tile can look unusual while the verdict reads typical. A talk-ahead or
 building-ahead verdict is shown only when your topic is more extreme than 9 in 10 of
 them.
@@ -306,7 +306,7 @@ def verdict_line(v: Verdict, result: SearchResult) -> str | None:
     if v.kind == "typical":
         return "Talk and building are moving like a typical tech topic."
     if v.kind == "short_range":
-        return "Pick a range of at least 4 years to see a verdict."
+        return "Pick a range of at least 3 years to see a verdict."
     if v.kind == "not_enough_history":
         return ("No verdict. Too few months have both talk and building to compare. "
                 "Try a later start month.")

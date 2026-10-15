@@ -278,3 +278,19 @@ The earlier plan, kept for the record:
 - One-sided-term labels.
 - An "AI-suggested terms" note beside the verdict.
 
+## Verdict minimum range, Oct 15, 2026
+
+For each of the 87 market terms, the verdict at the shortest range allowed (ending
+May 2026) was compared with the same range ending 3 months earlier:
+
+| Minimum range | Terms judged | Get a verdict | Flip when dates move 3 months |
+| --- | --- | --- | --- |
+| 4 years (36-month span, 12 starts) | 42 | 19% | 24% |
+| 3 years (24-month span, 12 starts) | 43 | 26% | 23% |
+| 1.5 years (12-month span, 6 starts) | 46 | 24% | 30% |
+
+3 years is as stable as 4, within noise for about 42 terms, and lets newer topics
+in. 1.5 years flips more. The minimum is now 3 years. About 1 in 4 judged topics
+flips at any length, nearly all between "typical" and "ahead" near the 9-in-10
+line. A later fix could mark ranks of 85–90% as "close to the line".
+

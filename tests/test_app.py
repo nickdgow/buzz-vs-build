@@ -134,7 +134,7 @@ def test_short_range_shows_the_verdict_hint(sample_app):
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     assert not at.exception
-    assert any(c.value == "Pick a range of at least 4 years to see a verdict."
+    assert any(c.value == "Pick a range of at least 3 years to see a verdict."
                for c in at.caption)
 
 
@@ -170,7 +170,7 @@ def test_chart_is_left_of_the_verdict(sample_app):
     columns = list(at.columns)
     chart = next(i for i, column in enumerate(columns) if column.get("plotly_chart"))
     beside = columns[chart + 1]
-    assert any(c.value == "Pick a range of at least 4 years to see a verdict."
+    assert any(c.value == "Pick a range of at least 3 years to see a verdict."
                for c in beside.caption)
 
 
