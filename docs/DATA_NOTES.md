@@ -252,7 +252,26 @@ product.
 7. **Tweaking until a verdict appears.** The 9-in-10 bar assumes one query
    chosen in advance.
 
-**Planned before launch** (`docs/BUILD_PLAN.md`, Week 4):
+**Built Oct 15 (the term-history check).** Each suggested term's first month of
+steady use is found per side. Steady use means the first month whose 12 months
+hold at least 6 matches; this skips stray early hits such as one 2008 "tinyml"
+title. The model also gives an "in use since" year. Terms start unchecked when:
+
+- they have no matches;
+- our data shows them 2+ years before the model's year (an older meaning:
+  "pinecone" repos from 2014 against ~2019, "tesla bot" repos from 2013 against
+  ~2021);
+- they were coined around or after the start month and only came into steady
+  use after it.
+
+An old word that only got popular later ("humanoids", ~1980) stays checked,
+because more use of it is real growth in talk. A term too rare to show steady
+use is judged by the model's year. A button moves the start month to when every
+new term exists (vector databases: Jul 2023). One-sided terms are labeled, and
+results built from AI terms say so beside the verdict. The paid re-check on 3
+topics (~$0.03) confirmed the rules on real model output.
+
+The earlier plan, kept for the record:
 - A term-history check: the first month each term matches on each side, a
   warning or a later start date when that's after the range start, and an
   "in use since" year from the model to flag older meanings.
