@@ -25,7 +25,7 @@ from app import view
 from core import assist
 from core.metrics import month_range
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
-                         term_counts)
+                         term_counts, term_history)
 from core.verdict import (Reference, Verdict, load_reference, reference_stamp, typical_ratio,
                           typical_series, verdict)
 from pipeline.build_reference import REFERENCE_TERMS
@@ -41,6 +41,7 @@ TERMS_KEY = "terms"
 START_KEY, END_KEY = "start", "end"   # the range button's From and To
 ASSIST_KEY, ASSIST_NOTE_KEY = "assist_topic", "assist_note"   # the suggestion panel
 STAMPS_KEY = "assist_stamps"          # this visitor's uncached suggestion times
+AI_QUERY_KEY = "assist_query"         # the search text the panel last wrote
 LOG = logging.getLogger(__name__)
 NO_MARKET = ("Verdict hidden: data/reference_month.parquet is missing or out of date. "
              "Rebuild it: python -m pipeline.build_reference")
@@ -225,6 +226,8 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None,
         show_automated(result)
     with answer:
         show_verdict(v, result)
+        if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):
+            st.caption(view.AI_TERMS_NOTE)
 
     for column, tile in zip(st.columns(3), view.tiles(result, typical)):
         with column.container(border=True):
@@ -312,17 +315,27 @@ def ask_for_suggestions() -> None:
     st.session_state[ASSIST_NOTE_KEY] = None if topic else view.ASSIST_EMPTY
 
 
-def search_with(include: list[str], exclude: list[str]) -> None:
+def search_with(include: list[str], exclude: list[str], start: date) -> None:
     """The panel's search click: put the ticked terms in the box and close the panel."""
-    chosen = [t for t in include if st.session_state.get(f"assist_in::{t}")]
-    dropped = [t for t in exclude if st.session_state.get(f"assist_ex::{t}")]
-    st.session_state[TERMS_KEY] = view.suggestion_query(chosen, dropped)
+    chosen = [t for t in include if st.session_state.get(f"assist_in::{start}::{t}")]
+    dropped = [t for t in exclude if st.session_state.get(f"assist_ex::{start}::{t}")]
+    query = view.suggestion_query(chosen, dropped)
+    st.session_state[TERMS_KEY] = query
+    st.session_state[AI_QUERY_KEY] = query     # so the result can say its terms came from AI
     st.session_state[ASSIST_KEY] = None
+
+
+def set_start(month: date) -> None:
+    """The panel's fair-start click: move From to when every suggested term exists."""
+    st.session_state[START_KEY] = month
 
 
 def show_suggestions(topic: str, start: date, end: date, folder: str,
                      builds: tuple[tuple[str, str], ...]) -> None:
-    """The suggestion panel: include and exclude checkboxes with our own match counts."""
+    """The suggestion panel: checkboxes with our own counts and history checks.
+
+    Checkbox keys include the start month, so a new range re-applies the defaults.
+    """
     suggestion, note = get_suggestion(topic)
     if suggestion is None:
         st.caption(note)
@@ -331,29 +344,47 @@ def show_suggestions(topic: str, start: date, end: date, folder: str,
     include = [t.term for t in suggestion.include]
     exclude = [t.term for t in suggestion.exclude]
     counts = cached_counts(tuple(include), start, end, folder, builds)
+    history = cached_history(tuple(include), folder, builds)
+    checks = {t.term: view.term_check(t.since, *history[t.term], *counts[t.term], start)
+              for t in suggestion.include}
     with st.container(border=True):
         st.markdown(f"**✦ Suggested for *{view.escape_markdown(topic)}*: "
                     "keep the ones that fit**")
         for term in suggestion.include:
-            stories, repos = counts[term.term]
-            st.checkbox(f"{view.escape_markdown(term.term)} — {view.count_label(stories, repos)}",
-                        value=bool(stories or repos), key=f"assist_in::{term.term}",
+            check = checks[term.term]
+            label = f"{view.escape_markdown(term.term)} — {view.count_label(*counts[term.term])}"
+            st.checkbox(label, value=check.checked, key=f"assist_in::{start}::{term.term}",
                         help=view.escape_markdown(term.reason))
-            if not (stories or repos):
-                st.caption("No matches in our data")
+            for line in (check.note, check.side):
+                if line:
+                    st.caption(line)
         for term in suggestion.exclude:
             # Opt-in: an exclude removes every match containing it (Oct 14 quality check).
             st.checkbox(f"−{view.escape_markdown(term.term)}", value=False,
-                        key=f"assist_ex::{term.term}")
+                        key=f"assist_ex::{start}::{term.term}")
             st.caption(view.escape_markdown(term.reason))
-        ticked = [t for t in include if st.session_state.get(f"assist_in::{t}")]
+        new_firsts = [c.first for c in checks.values()
+                      if not c.checked and c.first is not None and c.first > start]
+        fair = view.fair_start(new_firsts, end)
+        if fair is not None:
+            st.button(view.start_label(fair), key="fair_start", on_click=set_start,
+                      args=(fair,))
+        ticked = [t for t in include if st.session_state.get(f"assist_in::{start}::{t}")]
         st.caption(view.suggestion_summary(len(ticked), sum(counts[t][0] for t in ticked),
                                            sum(counts[t][1] for t in ticked)))
         st.button("Search with these terms", key="assist_search", disabled=not ticked,
-                  on_click=search_with, args=(include, exclude))
+                  on_click=search_with, args=(include, exclude, start))
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner="Checking when each term came into use…")
+def cached_history(terms: tuple[str, ...], folder: str, builds: tuple[tuple[str, str], ...]
+                   ) -> dict[str, tuple[date | None, date | None]]:
+    """term_history on its own cursor; `builds` keys the cache like cached_search."""
+    with connection(folder).cursor() as cur:
+        return term_history(cur, list(terms))
+
+
+@st.cache_data(show_spinner="Checking terms against our data…")
 def cached_counts(terms: tuple[str, ...], start: date, end: date, folder: str,
                   builds: tuple[tuple[str, str], ...]) -> dict[str, tuple[int, int]]:
     """term_counts on its own cursor; `builds` keys the cache like cached_search."""

@@ -49,12 +49,15 @@ meaning. Never exclude a genuine part of the topic. No exclude terms at all is \
 often right.
 - Give at most 8 include terms and at most 4 exclude terms, each with a short, \
 plain-English reason under 15 words.
+- For each term, give in_use_since: the year the term came into common use with \
+this meaning (for a product or project, the year it launched).
 """
 
 
 class ReplyTerm(BaseModel):
     term: str
     reason: str
+    in_use_since: int      # the year the term came into common use in this meaning
 
 
 class Reply(BaseModel):
@@ -70,6 +73,7 @@ class SuggestedTerm:
 
     term: str
     reason: str
+    since: int | None = None    # the model's "in use since" year, if plausible
 
 
 @dataclass(frozen=True)
@@ -112,7 +116,8 @@ def clean(topic: str, reply: Reply) -> Suggestion | None:
                 continue
             seen.add(term)
             if len(kept) < limit:
-                kept.append(SuggestedTerm(term, item.reason.strip()[:MAX_REASON]))
+                since = item.in_use_since if 1950 <= item.in_use_since <= 2030 else None
+                kept.append(SuggestedTerm(term, item.reason.strip()[:MAX_REASON], since))
         return tuple(kept)
 
     include = keep(reply.include, MAX_INCLUDE)

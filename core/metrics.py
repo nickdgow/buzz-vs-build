@@ -44,3 +44,17 @@ def indexed(values: list[float]) -> list[float] | None:
     if not values or values[0] == 0:
         return None
     return [v / values[0] * 100 for v in values]
+
+
+def first_sustained(monthly: dict[date, int], need: int) -> date | None:
+    """The first month whose 12 months (it and the 11 after) hold at least `need` matches.
+
+    Skips stray early matches (one 2008 title for a 2019 term); None if never reached.
+    """
+    months = sorted(m for m, n in monthly.items() if n > 0)
+    for i, start in enumerate(months):
+        horizon = add_months(start, 11)
+        if sum(monthly[m] for m in months[i:] if m <= horizon) >= need:
+            return start
+    return None
+

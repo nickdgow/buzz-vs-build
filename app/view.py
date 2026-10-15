@@ -13,7 +13,8 @@ from datetime import date
 
 import pandas as pd
 
-from core.search import MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch
+from core.metrics import add_months
+from core.search import MIN_MONTHS, MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch
 from core.verdict import Verdict
 
 DASH = "—"
@@ -136,6 +137,11 @@ compare it with the typical topic for the same dates (shown on the tile), not wi
 them, so a tile can look unusual while the verdict reads typical. A talk-ahead or
 building-ahead verdict is shown only when your topic is more extreme than 9 in 10 of
 them.
+
+**AI-suggested terms.** ✦ Suggest terms asks Claude for search terms, and you
+choose which to keep. Newer product names can make growth look bigger than interest
+really grew, so terms coined after your start month, or whose older matches likely
+mean something else, come unchecked.
 
 **What's left out.** Bot accounts, and automated repos (scripts that push thousands of
 times a month) unless you switch them on.
@@ -365,3 +371,57 @@ def limit_message(stamps: list[float], now: float, used_today: int) -> str | Non
     if sum(now - stamp < 3600 for stamp in stamps) >= VISITOR_PER_HOUR:
         return ASSIST_VISITOR_LIMIT
     return None
+
+
+AI_TERMS_NOTE = ("Terms suggested by AI and chosen by you. Growth can reflect new words "
+                 "being coined; see How this works.")
+# Our data showing a term this many years before the model's "in use since" year
+# suggests an older, unrelated meaning (pinecone: repos from 2013, the database from ~2021).
+OLDER_MEANING_YEARS = 2
+
+
+@dataclass(frozen=True)
+class TermCheck:
+    """How one suggested include term starts in the panel, and why."""
+
+    checked: bool
+    note: str | None              # why it's unchecked, shown under the checkbox
+    side: str | None              # "HN titles only" or "GitHub repos only"
+    first: date | None            # the later side's first month of steady use
+
+
+def term_check(since: int | None, hn_first: date | None, gh_first: date | None,
+               stories: int, repos: int, start: date) -> TermCheck:
+    """Whether a suggested term starts checked (Oct 15 integrity checks).
+
+    Unchecked when it has no matches, when our data shows it years before the model
+    says it came into use (an older meaning), or when it only came into steady use
+    after the start month (its arrival would count as growth).
+    """
+    firsts = [d for d in (hn_first, gh_first) if d is not None]
+    first = max(firsts, default=None)
+    if not (stories or repos):
+        return TermCheck(False, "No matches in our data", None, first)
+    side = ("HN titles only" if not repos else "GitHub repos only" if not stories else None)
+    earliest = min(firsts, default=None)
+    if since is not None and earliest is not None and earliest.year <= since - OLDER_MEANING_YEARS:
+        return TermCheck(False, f"Matches since {earliest.year}, but the term dates from "
+                                f"~{since}; older matches may mean something else.", side, first)
+    if first is not None and first > start:
+        return TermCheck(False, f"New since {month_label(first)}: counting it would turn its "
+                                "arrival into growth.", side, first)
+    return TermCheck(True, None, side, first)
+
+
+def fair_start(firsts: list[date], end: date) -> date | None:
+    """The month every new term exists by, if that still leaves a range search can run."""
+    latest = max(firsts, default=None)
+    if latest is None or latest > add_months(end, -(MIN_MONTHS - 1)):
+        return None
+    return latest
+
+
+def start_label(month: date) -> str:
+    """The button that moves the start month so every suggested term exists."""
+    return f"Start from {month_label(month)} so every term exists"
+
