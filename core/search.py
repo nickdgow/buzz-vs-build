@@ -267,6 +267,36 @@ def gh_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
     return gh_matches(con, query, start, start, end).monthly
 
 
+def term_counts(con: duckdb.DuckDBPyConnection, terms: list[str], start: date,
+                end: date) -> dict[str, tuple[int, int]]:
+    """Per term: matched HN stories and distinct non-automated repos with pushes, start..end.
+
+    For the AI assist's checkboxes. Each table is read once for all terms, and
+    every pattern is a parameter ($p0, $p1, ...).
+    """
+    if not terms:
+        return {}
+    patterns = {f"p{i}": parse_query(term).include_pattern for i, term in enumerate(terms)}
+    stories = con.execute(
+        "SELECT " + ", ".join(f"count(*) FILTER (WHERE regexp_matches({HN_TEXT}, ${key}))"
+                              for key in patterns)
+        + " FROM hn_stories WHERE month BETWEEN $start AND $end",
+        {**patterns, "start": start, "end": end}).fetchone()
+    flags = ", ".join(f"regexp_matches({GH_TEXT}, ${key}) AS {key}" for key in patterns)
+    any_flag = " OR ".join(patterns)
+    repos = con.execute(f"""
+        WITH named AS MATERIALIZED (
+            SELECT * FROM (SELECT name_id, {flags} FROM gh_repo_names WHERE NOT automated)
+            WHERE {any_flag}),
+        hits AS MATERIALIZED (
+            SELECT DISTINCT n.*, g.repo_id FROM gh_name_month g JOIN named n USING (name_id)
+            WHERE g.month BETWEEN $start AND $end AND g.pushes > 0)
+        SELECT {", ".join(f"count(DISTINCT repo_id) FILTER (WHERE {key})" for key in patterns)}
+        FROM hits
+    """, {**patterns, "start": start, "end": end}).fetchone()
+    return {term: (int(stories[i]), int(repos[i])) for i, term in enumerate(terms)}
+
+
 def check_range(start: date, end: date) -> None:
     """Raise ValueError, with a message for the user, unless start–end is a valid range."""
     if start.day != 1 or end.day != 1:

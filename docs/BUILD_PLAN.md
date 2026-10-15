@@ -127,11 +127,12 @@ Add one AI feature that clearly earns its place, then put the app online.
 
 **AI search assist (~5 hours)**
 
-- [ ] A fuzzy topic ("small robots that see") goes to Claude Haiku, which returns include and exclude terms as JSON
-- [ ] Suggest versioned and spelling variants automatically (`c++` → `c++20, c++17`; `node.js` → `nodejs`), since search treats digits and dots literally (decided Oct 7; about 1,700 HN titles say "c++" followed by a version number)
-- [ ] Show the suggested terms as editable chips before the search runs, so the user stays in control
-- [ ] Cache each expansion, rate-limit per visitor, and set a monthly spend cap in the Anthropic Console
-- [ ] If the API fails, fall back silently to plain search
+- [x] A fuzzy topic ("small robots that see") goes to Claude, which returns include and exclude terms as JSON (Oct 14; structured output, `core/assist.py`). Uses Sonnet 5.5, not Haiku: a 10-topic side-by-side showed Haiku checking broad words like "robot" and "android" by default (~$0.008 per suggestion)
+- [x] Suggest versioned and spelling variants automatically (`c++` → `c++20, c++17`; `node.js` → `nodejs`), since search treats digits and dots literally (decided Oct 7; about 1,700 HN titles say "c++" followed by a version number)
+- [x] Show the suggested terms as editable chips before the search runs, so the user stays in control (checkboxes with our own per-term match counts, Oct 14)
+- [x] Cache each expansion, rate-limit per visitor, and set a monthly spend cap in the Anthropic Console (app: 7-day cache, 10/visitor/hour, 300/day, Oct 14; $5 Console cap: user)
+- [x] If the API fails, fall back silently to plain search (no key hides the button; any failure shows one muted line)
+- [ ] Term-history check before launch (Oct 15 integrity review): first month each suggested term matches on each side, a warning or later start date when that's after the range start, an "in use since" year from the model to flag older meanings, one-sided-term labels, and an "AI-suggested terms" note by the verdict. See `docs/DATA_NOTES.md`
 
 **Deploy (~6 hours, original Phase 5 minus automation)**
 

@@ -7,7 +7,9 @@ from datetime import date, datetime
 
 import pytest
 
-from app.view import (CHART_CAPTION, DASH, GH, HN, NO_MATCHES, TRY_CHIPS, about_text,
+from app.view import (ASSIST_DAILY_LIMIT, ASSIST_VISITOR_LIMIT, CHART_CAPTION, DASH, GH, HN,
+                      NO_MATCHES, TRY_CHIPS, about_text, count_label, limit_message,
+                      suggestion_query, suggestion_summary, topic_key,
                       automated_note,
                       chart_data, escape_markdown, format_growth, format_ratio, format_share,
                       month_label, quarter_ends, ratio_bars, repo_list, story_list,
@@ -303,3 +305,30 @@ def test_no_volume_bars_when_nothing_matched():
                     months=tuple(replace(r, hn_stories=0, gh_pushes=0)
                                  for r in quarterly(date(2020, 2, 1), date(2020, 7, 1)).months))
     assert volume_bars(empty) is None
+
+
+def test_topic_key_normalizes_case_and_spaces():
+    assert topic_key("  Small   Robots that SEE ") == "small robots that see"
+
+
+def test_count_label_and_summary():
+    assert count_label(310, 1200) == "310 stories · 1,200 repos"
+    assert count_label(1, 1) == "1 story · 1 repo"
+    assert suggestion_summary(4, 390, 2600) == "4 terms · ~390 HN stories · ~2,600 repos"
+    assert suggestion_summary(1, 1, 1) == "1 term · ~1 HN story · ~1 repo"
+
+
+def test_suggestion_query_joins_includes_and_minus_excludes():
+    assert suggestion_query(["a", "b c"], ["d"]) == "a, b c, -d"
+    assert suggestion_query(["a"], []) == "a"
+
+
+@pytest.mark.parametrize("stamps, used_today, expected", [
+    ([], 0, None),
+    ([1000.0 + i for i in range(9)], 9, None),                  # 9 in the last hour
+    ([1000.0 + i for i in range(10)], 10, ASSIST_VISITOR_LIMIT),  # the 11th
+    ([1000.0 - 3600 - i for i in range(10)], 10, None),          # all over an hour old
+    ([], 19, None),
+    ([], 20, ASSIST_DAILY_LIMIT)])         # 20/day fits the $5 cap at Sonnet's ~$0.008
+def test_limit_message(stamps, used_today, expected):
+    assert limit_message(stamps, 1100.0, used_today) == expected
