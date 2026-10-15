@@ -127,7 +127,7 @@ Add one AI feature that clearly earns its place, then put the app online.
 
 **AI search assist (~5 hours)**
 
-- [x] A fuzzy topic ("small robots that see") goes to Claude Haiku, which returns include and exclude terms as JSON (Oct 14; structured output, `core/assist.py`)
+- [x] A fuzzy topic ("small robots that see") goes to Claude, which returns include and exclude terms as JSON (Oct 14; structured output, `core/assist.py`). Uses Sonnet 5.5, not Haiku: a 10-topic side-by-side showed Haiku checking broad words like "robot" and "android" by default (~$0.008 per suggestion)
 - [x] Suggest versioned and spelling variants automatically (`c++` → `c++20, c++17`; `node.js` → `nodejs`), since search treats digits and dots literally (decided Oct 7; about 1,700 HN titles say "c++" followed by a version number)
 - [x] Show the suggested terms as editable chips before the search runs, so the user stays in control (checkboxes with our own per-term match counts, Oct 14)
 - [x] Cache each expansion, rate-limit per visitor, and set a monthly spend cap in the Anthropic Console (app: 7-day cache, 10/visitor/hour, 300/day, Oct 14; $5 Console cap: user)

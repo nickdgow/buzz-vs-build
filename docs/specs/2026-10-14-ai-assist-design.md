@@ -4,7 +4,7 @@ Oct 14, 2026 · Week 4 (pulled forward, the user's choice) · Approved in
 conversation; this file is the record.
 
 A visitor types a fuzzy topic ("small robots that see") and clicks
-**✦ Suggest terms**. Claude Haiku proposes search terms to include and to
+**✦ Suggest terms**. Claude proposes search terms to include and to
 exclude, each with a short reason. Our own data then counts how often each
 term matches, and the visitor picks which to keep before searching. The AI
 suggests; the data checks; the person decides.
@@ -20,13 +20,16 @@ suggests; the data checks; the person decides.
 | --- | --- | --- |
 | When does it run? | Only on a click of ✦ Suggest terms | A paid call only when asked; the user stays in control; easy to demo |
 | How? | One structured-output call, then a local count per term | One call (~$0.0025, ~1–2 s); counts catch bad terms. A tool-using agent loop was rejected: 2–4 calls and 5–10 s for little gain |
-| Model | `claude-haiku-4-5` (named in the build plan) | $1 / $5 per million input / output tokens; supports structured outputs |
+| Model | `claude-sonnet-5-5`, `max_tokens` 4,096, server-side fallbacks on (`fallbacks: "default"`) | Changed from the build plan's Haiku on Oct 14, after a 10-topic side-by-side. Haiku checked broad words by default (`robot`, `android`, `node`); Sonnet gave specific terms (`jetbot`, `pgvector`, `pymatching`). About $0.008 a suggestion against $0.002, and 3–9 s against ~3 s. 1,024 tokens cut 4 of 10 Sonnet replies short because of adaptive thinking. |
 | Limits | Console cap $5 a month; 10 suggestions per visitor per hour; 300 per day overall; cached repeats are free and don't count | A misbehaving visitor can't cost more than a coffee |
 | No key or a failure | The button is hidden without a key. Any API failure shows one muted line, and plain search keeps working | The build plan's "fall back silently" |
 
 ## `core/assist.py`
 
-- `MODEL = "claude-haiku-4-5"`, `MAX_INCLUDE = 8`, `MAX_EXCLUDE = 4`.
+- `MODEL = "claude-sonnet-5-5"`, `MAX_TOKENS = 4096`, `MAX_INCLUDE = 8`, `MAX_EXCLUDE = 4`. Calls go
+  through `client.beta.messages.parse` with the `server-side-fallback-2026-07-01` beta
+  and `fallbacks="default"`, so a request the model's safeguards decline reroutes
+  instead of failing.
 - `SuggestedTerm(term: str, reason: str)` and
   `Suggestion(topic: str, include: tuple[SuggestedTerm, ...], exclude: tuple[SuggestedTerm, ...])`
   (frozen dataclasses).
@@ -87,8 +90,10 @@ the laptop.
     "{stories:,} stories · {repos:,} repos". It's checked unless both counts
     are 0, in which case it's unchecked with the caption "No matches in our
     data".
-  - **Exclude terms:** each is a checkbox labeled "−{term}", checked, with
-    the model's reason as a caption.
+  - **Exclude terms:** each is a checkbox labeled "−{term}", **unchecked**
+    (opt-in), with the model's reason as a caption. (Revised Oct 14 after the
+    quality check: the model's excludes sometimes cut out genuine parts of a
+    topic, such as "-embedded" for C++.)
   - **Summary:** "{n} terms · ~{stories:,} HN stories · ~{repos:,} repos",
     the sums for the checked include terms (an upper bound, since one story
     can match two terms).

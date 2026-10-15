@@ -23,6 +23,7 @@ class FakeClient:
     def __init__(self, parsed=None, stop_reason="end_turn", error=None):
         self.parsed, self.stop_reason, self.error, self.calls = parsed, stop_reason, error, []
         self.messages = self
+        self.beta = SimpleNamespace(messages=self)    # suggest() uses client.beta.messages.parse
 
     def parse(self, **kwargs):
         self.calls.append(kwargs)
@@ -77,7 +78,10 @@ def test_suggest_sends_one_request_and_returns_the_cleaned_suggestion():
                          SuggestedTerm("visual slam", "why visual slam"))
     assert [t.term for t in s.exclude] == ["robot vacuum"]
     (call,) = client.calls
-    assert call["model"] == "claude-haiku-4-5"
+    assert call["model"] == "claude-sonnet-5-5"      # chosen Oct 14 over Haiku, on quality
+    assert call["max_tokens"] == 4096                  # room for adaptive thinking
+    assert call["betas"] == ["server-side-fallback-2026-07-01"]
+    assert call["fallbacks"] == "default"              # a declined request reroutes, not fails
     assert call["system"] == assist.SYSTEM
     assert call["output_format"] is Reply
     assert "small robots that see" in call["messages"][0]["content"]
@@ -116,3 +120,9 @@ def test_suggest_returns_none_when_no_credentials_resolve():
 
 def test_suggest_returns_none_on_any_sdk_error():
     assert suggest("topic", FakeClient(error=anthropic.CredentialsError("no profile"))) is None
+
+
+def test_suggest_can_use_another_model():
+    client = FakeClient(parsed=reply(include=["ros"]))
+    suggest("robots", client, model="claude-haiku-4-5")
+    assert client.calls[0]["model"] == "claude-haiku-4-5"

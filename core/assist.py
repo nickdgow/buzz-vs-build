@@ -1,4 +1,4 @@
-"""AI search assist: Claude Haiku suggests search terms for a fuzzy topic.
+"""AI search assist: Claude suggests search terms for a fuzzy topic.
 
 Spec: docs/specs/2026-10-14-ai-assist-design.md. One structured-output call.
 Every term is cleaned through the search parser, so model text reaches DuckDB
@@ -15,8 +15,12 @@ from pydantic import BaseModel
 
 from core.query import parse_query
 
-MODEL = "claude-haiku-4-5"     # named in docs/BUILD_PLAN.md, Week 4
-MAX_TOKENS = 1024
+# Sonnet 5.5, chosen Oct 14 over the build plan's Haiku after a side-by-side on 10
+# topics: far fewer broad terms, more specific ones, about $0.008 a suggestion.
+MODEL = "claude-sonnet-5-5"
+MAX_TOKENS = 4096      # room for adaptive thinking; 1,024 cut 4 of 10 replies short
+# A request the model's safeguards decline reroutes inside the same call.
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
 MAX_INCLUDE, MAX_EXCLUDE = 8, 4
 MAX_REASON = 120
 SYSTEM = """\
@@ -33,12 +37,18 @@ no separator at all: "machine learning" also matches "machine-learning", \
 actually write: for c++, also c++20 and c++17; for node.js, also nodejs.
 
 Choose terms well:
-- Prefer specific technical terms that appear in story titles and repo names.
-- Avoid single broad words that match unrelated things ("robot" also matches \
-robot vacuums and chat bots).
-- Exclude terms filter out common false matches for the include terms.
-- Give at most 8 include terms and at most 4 exclude terms.
-- Give each term a short, plain-English reason, under 15 words.
+- Each include term must mean this topic in most of the titles and repo names \
+where it appears. Leave out words that usually mean something else, even when \
+they are related to the topic.
+- Prefer specific technical terms, project and product names, and the spelling \
+and version variants people actually write. Neighboring technologies, competitors, \
+and general tools used alongside the topic are not the topic.
+- An exclude term removes every match that contains it. Use one only for a word \
+that often appears together with one of your include terms but signals a different \
+meaning. Never exclude a genuine part of the topic. No exclude terms at all is \
+often right.
+- Give at most 8 include terms and at most 4 exclude terms, each with a short, \
+plain-English reason under 15 words.
 """
 
 
@@ -110,13 +120,13 @@ def clean(topic: str, reply: Reply) -> Suggestion | None:
     return Suggestion(topic, include, exclude) if include else None
 
 
-def suggest(topic: str, client) -> Suggestion | None:
+def suggest(topic: str, client, model: str = MODEL) -> Suggestion | None:
     """One call to Claude for `topic`'s terms; None on any failure (never raises)."""
     try:
-        response = client.messages.parse(
-            model=MODEL, max_tokens=MAX_TOKENS, system=SYSTEM,
+        response = client.beta.messages.parse(
+            model=model, max_tokens=MAX_TOKENS, system=SYSTEM,
             messages=[{"role": "user", "content": f"Topic: {topic}"}],
-            output_format=Reply)
+            output_format=Reply, betas=[FALLBACK_BETA], fallbacks="default")
     # AnthropicError covers API, connection, and credential errors; ValueError a reply
     # that fails validation; TypeError is what the SDK raises when no key resolves.
     except (anthropic.AnthropicError, ValueError, TypeError):

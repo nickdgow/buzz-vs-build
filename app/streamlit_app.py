@@ -336,7 +336,8 @@ def show_suggestions(topic: str, start: date, end: date, folder: str,
             if not (stories or repos):
                 st.caption("No matches in our data")
         for term in suggestion.exclude:
-            st.checkbox(f"−{view.escape_markdown(term.term)}", value=True,
+            # Opt-in: an exclude removes every match containing it (Oct 14 quality check).
+            st.checkbox(f"−{view.escape_markdown(term.term)}", value=False,
                         key=f"assist_ex::{term.term}")
             st.caption(view.escape_markdown(term.reason))
         ticked = [t for t in include if st.session_state.get(f"assist_in::{t}")]

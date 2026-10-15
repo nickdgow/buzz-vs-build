@@ -241,9 +241,9 @@ def test_suggestions_fill_the_search(assist_app):
     boxes = {box.label: box.value for box in at.checkbox}
     assert boxes["ros — 6 stories · 1 repo"] is True
     assert boxes["zzz — 0 stories · 0 repos"] is False             # no data: unchecked
-    assert boxes["−minecraft"] is True
+    assert boxes["−minecraft"] is False            # excludes are opt-in (Oct 14 quality check)
     at.button(key="assist_search").click().run()
-    assert at.text_input[0].value == "ros, -minecraft"
+    assert at.text_input[0].value == "ros"
 
 
 def test_empty_topic_asks_for_one_first(assist_app):
