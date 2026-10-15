@@ -94,9 +94,10 @@ end month. For any series with monthly `hn_avg` and GitHub average `g`
 ratio at start `s` is `(hn_avg[e] / hn_avg[s]) / (g[e] / g[s])`.
 
 1. **Candidate start months:** every month `s` in the result's range with at
-   least 36 months from `s` to `e` (`MIN_SPAN_MONTHS = 36`). Fewer than 12
-   candidates (`MIN_STARTS = 12`, so a range under 4 years) gives
-   **short range**.
+   least 24 months from `s` to `e` (`MIN_SPAN_MONTHS = 24`; 36 until Oct 15).
+   Fewer than 12 candidates (`MIN_STARTS = 12`, so a range under 3 years) gives
+   **short range**. Lowered after a stability check: 3 years was as stable as 4
+   (see `docs/DATA_NOTES.md`).
 2. **Reference missing or stale** gives **no market**.
 3. **Evidence gate.** Any of the following gives **not enough evidence**,
    listing every reason that applies:
@@ -165,7 +166,7 @@ in new repo names."
 | typical | Talk and building are moving like a typical tech topic. |
 | not enough evidence | No verdict: {reasons, one sentence each}. When too little HN talk is the only reason and GitHub growth exists, add "GitHub building changed {gh_growth}." |
 | not enough history | No verdict: too few months have both talk and building to compare. Try a later start month. |
-| short range | Pick a range of at least 4 years to see a verdict. |
+| short range | Pick a range of at least 3 years to see a verdict. |
 | no market | Nothing shown; the app logs the rebuild command. |
 
 Reason sentences:

@@ -7,7 +7,8 @@ from datetime import date, datetime
 
 import pytest
 
-from app.view import (ASSIST_DAILY_LIMIT, ASSIST_VISITOR_LIMIT, CHART_CAPTION, DASH, GH, HN,
+from app.view import (AI_TERMS_NOTE, ASSIST_DAILY_LIMIT, ASSIST_VISITOR_LIMIT, CHART_CAPTION,
+                      DASH, GH, HN, fair_start, start_label, term_check,
                       NO_MATCHES, TRY_CHIPS, about_text, count_label, limit_message,
                       suggestion_query, suggestion_summary, topic_key,
                       automated_note,
@@ -173,7 +174,7 @@ def test_no_block_without_a_verdict(kind):
     ("typical", "Talk and building are moving like a typical tech topic."),
     ("not_enough_history", "No verdict. Too few months have both talk and building to "
                            "compare. Try a later start month."),
-    ("short_range", "Pick a range of at least 4 years to see a verdict."),
+    ("short_range", "Pick a range of at least 3 years to see a verdict."),
     ("no_market", None),
     ("talk_ahead", None),
 ])
@@ -332,3 +333,52 @@ def test_suggestion_query_joins_includes_and_minus_excludes():
     ([], 20, ASSIST_DAILY_LIMIT)])         # 20/day fits the $5 cap at Sonnet's ~$0.008
 def test_limit_message(stamps, used_today, expected):
     assert limit_message(stamps, 1100.0, used_today) == expected
+
+
+
+CHECK_START = date(2020, 1, 1)
+
+
+@pytest.mark.parametrize("since, hn_first, gh_first, stories, repos, expected", [
+    (2010, date(2012, 1, 1), date(2013, 1, 1), 50, 80, (True, None, None)),
+    (2021, date(2023, 1, 1), date(2021, 4, 1), 50, 80,       # pgvector: coined after the start
+     (False, "New since Jan 2023: counting it would turn its arrival into growth.", None)),
+    (2021, date(2017, 2, 1), date(2014, 10, 1), 179, 243,    # pinecone: an older meaning
+     (False, "Matches since 2014, but the term dates from ~2021; older matches may mean "
+             "something else.", None)),
+    (2000, date(2010, 1, 1), None, 500, 0, (True, None, "HN titles only")),       # c++
+    (2000, None, date(2013, 1, 1), 0, 900, (True, None, "GitHub repos only")),
+    (None, date(2012, 1, 1), date(2013, 1, 1), 50, 80, (True, None, None)),       # no year given
+    (2020, None, None, 0, 0, (False, "No matches in our data", None)),
+    # Found in the Oct 15 paid re-check: an old word used more is real growth in talk...
+    (1980, date(2023, 4, 1), date(2015, 1, 1), 38, 15, (True, None, None)),      # humanoids
+    # ...and a term too rare to show steady use is judged by the model's year.
+    (2023, None, None, 24, 10,                                                   # unitree h1
+     (False, "New since ~2023: counting it would turn its arrival into growth.", None)),
+    (2016, None, None, 5, 0, (True, None, "HN titles only")),                    # apptronik
+])
+def test_term_check(since, hn_first, gh_first, stories, repos, expected):
+    check = term_check(since, hn_first, gh_first, stories, repos, CHECK_START)
+    assert (check.checked, check.note, check.side) == expected
+    assert check.first == max((d for d in (hn_first, gh_first) if d), default=None)
+
+
+@pytest.mark.parametrize("since, hn_first, gh_first, new_since", [
+    (2021, date(2023, 1, 1), date(2021, 4, 1), date(2023, 1, 1)),    # by our data
+    (2023, None, None, date(2023, 1, 1)),                            # by the model's year
+    (2010, date(2012, 1, 1), date(2013, 1, 1), None)])               # not new
+def test_term_check_new_since_feeds_the_fair_start(since, hn_first, gh_first, new_since):
+    assert term_check(since, hn_first, gh_first, 10, 10, CHECK_START).new_since == new_since
+
+
+def test_fair_start_is_when_the_last_new_term_appears_if_6_months_remain():
+    end = date(2026, 5, 1)
+    assert fair_start([date(2021, 4, 1), date(2023, 1, 1)], end) == date(2023, 1, 1)
+    assert fair_start([date(2026, 3, 1)], end) is None
+    assert fair_start([], end) is None
+    assert start_label(date(2023, 1, 1)) == "Start from Jan 2023 so every term exists"
+
+
+def test_about_text_explains_ai_terms():
+    assert "**AI-suggested terms.**" in about_text(87)
+    assert AI_TERMS_NOTE.startswith("Terms suggested by AI and chosen by you.")

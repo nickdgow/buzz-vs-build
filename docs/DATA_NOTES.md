@@ -252,10 +252,45 @@ product.
 7. **Tweaking until a verdict appears.** The 9-in-10 bar assumes one query
    chosen in advance.
 
-**Planned before launch** (`docs/BUILD_PLAN.md`, Week 4):
+**Built Oct 15 (the term-history check).** Each suggested term's first month of
+steady use is found per side. Steady use means the first month whose 12 months
+hold at least 6 matches; this skips stray early hits such as one 2008 "tinyml"
+title. The model also gives an "in use since" year. Terms start unchecked when:
+
+- they have no matches;
+- our data shows them 2+ years before the model's year (an older meaning:
+  "pinecone" repos from 2014 against ~2019, "tesla bot" repos from 2013 against
+  ~2021);
+- they were coined around or after the start month and only came into steady
+  use after it.
+
+An old word that only got popular later ("humanoids", ~1980) stays checked,
+because more use of it is real growth in talk. A term too rare to show steady
+use is judged by the model's year. A button moves the start month to when every
+new term exists (vector databases: Jul 2023). One-sided terms are labeled, and
+results built from AI terms say so beside the verdict. The paid re-check on 3
+topics (~$0.03) confirmed the rules on real model output.
+
+The earlier plan, kept for the record:
 - A term-history check: the first month each term matches on each side, a
   warning or a later start date when that's after the range start, and an
   "in use since" year from the model to flag older meanings.
 - One-sided-term labels.
 - An "AI-suggested terms" note beside the verdict.
+
+## Verdict minimum range, Oct 15, 2026
+
+For each of the 87 market terms, the verdict at the shortest range allowed (ending
+May 2026) was compared with the same range ending 3 months earlier:
+
+| Minimum range | Terms judged | Get a verdict | Flip when dates move 3 months |
+| --- | --- | --- | --- |
+| 4 years (36-month span, 12 starts) | 42 | 19% | 24% |
+| 3 years (24-month span, 12 starts) | 43 | 26% | 23% |
+| 1.5 years (12-month span, 6 starts) | 46 | 24% | 30% |
+
+3 years is as stable as 4, within noise for about 42 terms, and lets newer topics
+in. 1.5 years flips more. The minimum is now 3 years. About 1 in 4 judged topics
+flips at any length, nearly all between "typical" and "ahead" near the 9-in-10
+line. A later fix could mark ranks of 85–90% as "close to the line".
 

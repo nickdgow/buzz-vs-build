@@ -13,7 +13,7 @@ from core.search import MonthRow, RepoMatch, SearchResult
 from core.verdict import (RefMonth, Reference, evidence_reasons, typical_ratio, typical_series,
                           verdict)
 
-START, END = date(2020, 1, 1), date(2024, 1, 1)   # 49 months: 13 starts with 36 months to END
+START, END = date(2020, 1, 1), date(2023, 1, 1)   # 37 months: 13 starts with 24 months to END
 KS = range(1, 21)                                  # 20 reference terms; market median 10.5
 
 
@@ -80,18 +80,18 @@ def test_ties_count_in_neither_rank_and_are_not_ahead():
 
 
 def test_short_range_under_twelve_starts():
-    end = date(2023, 11, 1)                      # 11 starts with 36 months to go
+    end = date(2022, 11, 1)                      # 11 starts with 24 months to go
     assert verdict(topic(19, end), reference(end=end)).kind == "short_range"
 
 
 def test_twelve_starts_is_enough():
-    end = date(2023, 12, 1)
+    end = date(2022, 12, 1)
     v = verdict(topic(19, end), reference(end=end))
     assert (v.kind, v.usable) == ("talk_ahead", 12)
 
 
 def test_short_range_comes_before_missing_reference():
-    assert verdict(topic(19, date(2023, 11, 1)), None).kind == "short_range"
+    assert verdict(topic(19, date(2022, 11, 1)), None).kind == "short_range"
 
 
 def test_no_market_when_reference_missing():

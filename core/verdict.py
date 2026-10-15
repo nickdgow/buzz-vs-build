@@ -2,7 +2,7 @@
 
 Spec: docs/specs/2026-10-09-verdict-design.md. The topic's talk-vs-building
 ratio is compared with the market (the median of everyday tech terms) at
-every start month with 36 months to the end. The topic's effect, the median
+every start month with 24 months to the end. The topic's effect, the median
 of its ratio over the market's, is then ranked against the market terms' own
 effects. A verdict needs the topic to be more extreme than 9 in 10 of them.
 """
@@ -20,8 +20,10 @@ from core.metrics import add_months
 from core.query import parse_query
 from core.search import CONCENTRATION, MIN_REPOS, MIN_STORIES, SearchResult
 
-MIN_SPAN_MONTHS = 36         # months from a start month to the end
-MIN_STARTS = 12              # start months needed, so a range of at least 4 years
+# Lowered from 36 (a 4-year minimum) on Oct 15: a stability check found 3 years as
+# stable (23% of judged topics flip when the dates move 3 months, against 24%).
+MIN_SPAN_MONTHS = 24         # months from a start month to the end
+MIN_STARTS = 12              # start months needed, so a range of at least 3 years
 MIN_MARKET_TERMS = 20        # usable reference terms needed at a start month
 MIN_REFERENCE_EFFECTS = 20   # reference terms with an effect needed to rank against
 EXTREME = 0.9                # more extreme than 9 in 10 typical topics

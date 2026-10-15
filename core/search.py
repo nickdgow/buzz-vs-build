@@ -13,7 +13,8 @@ from pathlib import Path
 
 import duckdb
 
-from core.metrics import add_months, indexed, month_range, shares, trailing_average
+from core.metrics import (add_months, first_sustained, indexed, month_range, shares,
+                          trailing_average)
 from core.query import Query, parse_query
 
 DATA_DIR = Path("data")
@@ -41,6 +42,9 @@ TOP_N = 20
 # pushes gets a concentration note (decided Oct 7; spec section 2).
 MIN_REPOS = 30
 CONCENTRATION = 0.5
+# A term is in steady use from the first month whose 12 months hold this many
+# matches (stories, or repos with pushes); decided Oct 15 from real-data checks.
+SUSTAINED = 6
 # How many automated repos the page names (docs/specs/2026-10-08-automated-repos-design.md).
 AUTOMATED_NAMES = 3
 
@@ -296,6 +300,40 @@ def term_counts(con: duckdb.DuckDBPyConnection, terms: list[str], start: date,
     """, {**patterns, "start": start, "end": end}).fetchone()
     return {term: (int(stories[i]), int(repos[i])) for i, term in enumerate(terms)}
 
+
+
+def term_history(con: duckdb.DuckDBPyConnection,
+                 terms: list[str]) -> dict[str, tuple[date | None, date | None]]:
+    """Per term: the first month of steady use on HN and on GitHub, over all the data.
+
+    Steady use means SUSTAINED matches within 12 months (first_sustained); GitHub
+    counts distinct non-automated repos with pushes each month. Patterns are
+    parameters, and each table is read once for all terms.
+    """
+    if not terms:
+        return {}
+    patterns = {f"p{i}": parse_query(term).include_pattern for i, term in enumerate(terms)}
+    hn_rows = con.execute(
+        "SELECT month, " + ", ".join(f"count(*) FILTER (WHERE regexp_matches({HN_TEXT}, ${key}))"
+                                     for key in patterns)
+        + " FROM hn_stories GROUP BY month", patterns).fetchall()
+    flags = ", ".join(f"regexp_matches({GH_TEXT}, ${key}) AS {key}" for key in patterns)
+    any_flag = " OR ".join(patterns)
+    gh_rows = con.execute(f"""
+        WITH named AS MATERIALIZED (
+            SELECT * FROM (SELECT name_id, {flags} FROM gh_repo_names WHERE NOT automated)
+            WHERE {any_flag})
+        SELECT g.month, {", ".join(f"count(DISTINCT g.repo_id) FILTER (WHERE n.{key})"
+                                   for key in patterns)}
+        FROM gh_name_month g JOIN named n USING (name_id)
+        WHERE g.pushes > 0 GROUP BY g.month
+    """, patterns).fetchall()
+    history = {}
+    for i, term in enumerate(terms):
+        hn = first_sustained({row[0]: row[i + 1] for row in hn_rows}, SUSTAINED)
+        gh = first_sustained({row[0]: row[i + 1] for row in gh_rows}, SUSTAINED)
+        history[term] = (hn, gh)
+    return history
 
 def check_range(start: date, end: date) -> None:
     """Raise ValueError, with a message for the user, unless start–end is a valid range."""

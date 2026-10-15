@@ -134,7 +134,7 @@ def test_short_range_shows_the_verdict_hint(sample_app):
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     assert not at.exception
-    assert any(c.value == "Pick a range of at least 4 years to see a verdict."
+    assert any(c.value == "Pick a range of at least 3 years to see a verdict."
                for c in at.caption)
 
 
@@ -170,7 +170,7 @@ def test_chart_is_left_of_the_verdict(sample_app):
     columns = list(at.columns)
     chart = next(i for i, column in enumerate(columns) if column.get("plotly_chart"))
     beside = columns[chart + 1]
-    assert any(c.value == "Pick a range of at least 4 years to see a verdict."
+    assert any(c.value == "Pick a range of at least 3 years to see a verdict."
                for c in beside.caption)
 
 
@@ -309,3 +309,29 @@ def test_reasons_in_tooltips_are_escaped(assist_app):
     at.text_input[0].input("robots that see").run()
     at.button(key="suggest").click().run()
     assert at.checkbox[0].help == r"the \*core\* term"
+
+
+
+def test_terms_coined_after_the_start_come_unchecked_with_a_fix(assist_app):
+    # Oct 15 term-history check: from Jan 2015, "ros" (first seen Nov 2019 in the
+    # sample) would count its own arrival as growth, so it comes unchecked.
+    at, _ = assist_app
+    at.run()
+    set_range(at, date(2015, 1, 1), JUN)
+    at.text_input[0].input("robots that see").run()
+    at.button(key="suggest").click().run()
+    boxes = {box.label: box.value for box in at.checkbox}
+    assert boxes["ros — 8 stories · 1 repo"] is False
+    assert any(c.value.startswith("New since Nov 2019") for c in at.caption)
+    at.button(key="fair_start").click().run()
+    assert at.selectbox(key="start").value == date(2019, 11, 1)
+    assert {box.label: box.value for box in at.checkbox}["ros — 8 stories · 1 repo"] is True
+
+
+def test_searches_built_from_ai_terms_say_so(assist_app):
+    at, _ = assist_app
+    at.run()
+    at.text_input[0].input("robots that see").run()
+    at.button(key="suggest").click().run()
+    at.button(key="assist_search").click().run()
+    assert any(c.value.startswith("Terms suggested by AI and chosen by you.") for c in at.caption)

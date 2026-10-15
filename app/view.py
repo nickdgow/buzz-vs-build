@@ -13,7 +13,8 @@ from datetime import date
 
 import pandas as pd
 
-from core.search import MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch
+from core.metrics import add_months
+from core.search import MIN_MONTHS, MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch
 from core.verdict import Verdict
 
 DASH = "—"
@@ -132,10 +133,15 @@ compare it with the typical topic for the same dates (shown on the tile), not wi
 
 **The verdict.** Your topic is compared with up to {market_terms} everyday tech topics
 (those with enough data for your dates), from every start month that leaves at least
-3 years to the end. The tile looks at one start month; the verdict looks at all of
+2 years to the end. The tile looks at one start month; the verdict looks at all of
 them, so a tile can look unusual while the verdict reads typical. A talk-ahead or
 building-ahead verdict is shown only when your topic is more extreme than 9 in 10 of
 them.
+
+**AI-suggested terms.** ✦ Suggest terms asks Claude for search terms, and you
+choose which to keep. Newer product names can make growth look bigger than interest
+really grew, so terms coined after your start month, or whose older matches likely
+mean something else, come unchecked.
 
 **What's left out.** Bot accounts, and automated repos (scripts that push thousands of
 times a month) unless you switch them on.
@@ -300,7 +306,7 @@ def verdict_line(v: Verdict, result: SearchResult) -> str | None:
     if v.kind == "typical":
         return "Talk and building are moving like a typical tech topic."
     if v.kind == "short_range":
-        return "Pick a range of at least 4 years to see a verdict."
+        return "Pick a range of at least 3 years to see a verdict."
     if v.kind == "not_enough_history":
         return ("No verdict. Too few months have both talk and building to compare. "
                 "Try a later start month.")
@@ -365,3 +371,66 @@ def limit_message(stamps: list[float], now: float, used_today: int) -> str | Non
     if sum(now - stamp < 3600 for stamp in stamps) >= VISITOR_PER_HOUR:
         return ASSIST_VISITOR_LIMIT
     return None
+
+
+AI_TERMS_NOTE = ("Terms suggested by AI and chosen by you. Growth can reflect new words "
+                 "being coined; see How this works.")
+# Our data showing a term this many years before the model's "in use since" year
+# suggests an older, unrelated meaning (pinecone: repos from 2013, the database from ~2021).
+OLDER_MEANING_YEARS = 2
+
+
+@dataclass(frozen=True)
+class TermCheck:
+    """How one suggested include term starts in the panel, and why."""
+
+    checked: bool
+    note: str | None              # why it's unchecked, shown under the checkbox
+    side: str | None              # "HN titles only" or "GitHub repos only"
+    first: date | None            # the later side's first month of steady use
+    new_since: date | None = None  # when a new term arrived; feeds the fair start
+
+
+def _new(text: str) -> str:
+    return f"New since {text}: counting it would turn its arrival into growth."
+
+
+def term_check(since: int | None, hn_first: date | None, gh_first: date | None,
+               stories: int, repos: int, start: date) -> TermCheck:
+    """Whether a suggested term starts checked (Oct 15 integrity checks).
+
+    Unchecked when it has no matches; when our data shows it years before the model
+    says it came into use (an older meaning); or when it was coined around or after
+    the start month (its arrival would count as growth). An old word that only got
+    popular later stays checked: more use of it is real growth in talk. A term too
+    rare to show steady use is judged by the model's year alone.
+    """
+    firsts = [d for d in (hn_first, gh_first) if d is not None]
+    first = max(firsts, default=None)
+    if not (stories or repos):
+        return TermCheck(False, "No matches in our data", None, first)
+    side = ("HN titles only" if not repos else "GitHub repos only" if not stories else None)
+    earliest = min(firsts, default=None)
+    if since is not None and earliest is not None and earliest.year <= since - OLDER_MEANING_YEARS:
+        return TermCheck(False, f"Matches since {earliest.year}, but the term dates from "
+                                f"~{since}; older matches may mean something else.", side, first)
+    coined_lately = since is None or since >= start.year - 1
+    if first is not None and first > start and coined_lately:
+        return TermCheck(False, _new(month_label(first)), side, first, new_since=first)
+    if first is None and since is not None and since >= start.year:
+        return TermCheck(False, _new(f"~{since}"), side, first, new_since=date(since, 1, 1))
+    return TermCheck(True, None, side, first)
+
+
+def fair_start(firsts: list[date], end: date) -> date | None:
+    """The month every new term exists by, if that still leaves a range search can run."""
+    latest = max(firsts, default=None)
+    if latest is None or latest > add_months(end, -(MIN_MONTHS - 1)):
+        return None
+    return latest
+
+
+def start_label(month: date) -> str:
+    """The button that moves the start month so every suggested term exists."""
+    return f"Start from {month_label(month)} so every term exists"
+

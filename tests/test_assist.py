@@ -13,8 +13,8 @@ from core.assist import (MAX_EXCLUDE, MAX_INCLUDE, Reply, ReplyTerm, SuggestedTe
 
 
 def reply(include=(), exclude=()) -> Reply:
-    return Reply(include=[ReplyTerm(term=t, reason=f"why {t}") for t in include],
-                 exclude=[ReplyTerm(term=t, reason=f"why {t}") for t in exclude])
+    return Reply(include=[ReplyTerm(term=t, reason=f"why {t}", in_use_since=2015) for t in include],
+                 exclude=[ReplyTerm(term=t, reason=f"why {t}", in_use_since=2015) for t in exclude])
 
 
 class FakeClient:
@@ -58,8 +58,9 @@ def test_clean_removes_duplicates_and_excludes_that_repeat_an_include():
 
 
 def test_clean_applies_the_limits_and_trims_reasons():
-    long = Reply(include=[ReplyTerm(term=f"term{i}", reason="r" * 200) for i in range(12)],
-                 exclude=[ReplyTerm(term=f"no{i}", reason="r") for i in range(6)])
+    long = Reply(include=[ReplyTerm(term=f"term{i}", reason="r" * 200, in_use_since=2015)
+                          for i in range(12)],
+                 exclude=[ReplyTerm(term=f"no{i}", reason="r", in_use_since=2015) for i in range(6)])
     s = clean("t", long)
     assert (len(s.include), len(s.exclude)) == (MAX_INCLUDE, MAX_EXCLUDE)
     assert len(s.include[0].reason) == 120
@@ -74,8 +75,8 @@ def test_suggest_sends_one_request_and_returns_the_cleaned_suggestion():
                                      exclude=["robot vacuum"]))
     s = suggest("small robots that see", client)
     assert s.topic == "small robots that see"
-    assert s.include == (SuggestedTerm("computer vision", "why computer vision"),
-                         SuggestedTerm("visual slam", "why visual slam"))
+    assert s.include == (SuggestedTerm("computer vision", "why computer vision", 2015),
+                         SuggestedTerm("visual slam", "why visual slam", 2015))
     assert [t.term for t in s.exclude] == ["robot vacuum"]
     (call,) = client.calls
     assert call["model"] == "claude-sonnet-5-5"      # chosen Oct 14 over Haiku, on quality
@@ -126,3 +127,11 @@ def test_suggest_can_use_another_model():
     client = FakeClient(parsed=reply(include=["ros"]))
     suggest("robots", client, model="claude-haiku-4-5")
     assert client.calls[0]["model"] == "claude-haiku-4-5"
+
+
+
+@pytest.mark.parametrize("year, kept", [(2019, 2019), (1800, None), (2100, None)])
+def test_clean_keeps_a_plausible_in_use_since_year(year, kept):
+    s = clean("t", Reply(include=[ReplyTerm(term="pgvector", reason="r", in_use_since=year)],
+                         exclude=[]))
+    assert s.include[0].since == kept

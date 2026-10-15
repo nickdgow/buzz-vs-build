@@ -9,7 +9,8 @@ import pytest
 
 from core.query import parse_query
 from core.search import (check_range, gh_matches, gh_monthly_matches, hn_matches,
-                         hn_monthly_matches, open_data, search, term_counts)
+                         hn_monthly_matches, open_data, search, term_counts,
+                         term_history)
 from pipeline.build_gh_names import build_names
 from pipeline.hn_combine import CLEAN_TITLE
 
@@ -555,3 +556,15 @@ def test_term_counts_stories_and_repos_in_range_per_term(make_data):
 
 def test_term_counts_with_no_terms_is_empty(make_data):
     assert term_counts(make_data(), [], MAR, AUG) == {}
+
+
+
+def test_term_history_gives_the_first_sustained_month_per_side(make_data):
+    con = make_data(
+        stories=[("tinyml", date(2008, 2, 1))] + [("tinyml news", m) for m in ALL_2020[:6]],
+        repo_months=[(1, "acme/tinyml", m, 5) for m in ALL_2020[2:]])         # Mar–Aug
+    assert term_history(con, ["tinyml", "zzz"]) == {"tinyml": (JAN, MAR), "zzz": (None, None)}
+
+
+def test_term_history_with_no_terms_is_empty(make_data):
+    assert term_history(make_data(), []) == {}
