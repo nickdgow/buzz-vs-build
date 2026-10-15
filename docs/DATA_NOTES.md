@@ -216,3 +216,46 @@ On monthly changes, all eight topics checked sit between −0.12 and +0.08, so
 talk and building don't move together within a month. Any real link is likely
 delayed, which is the post-launch lead/lag item; it should compare each r with
 unrelated pairs, the way the verdict compares with typical topics.
+
+## AI-suggested term sets: integrity risks, Oct 15, 2026
+
+The ✦ Suggest terms assist lets the visitor tick terms, but a visitor who
+accepts the AI's set inherits these problems. They were measured on the
+Sonnet 5.5 set for "vector databases" (local data, no API calls):
+
+| Term | First HN match | First GitHub match |
+| --- | --- | --- |
+| vector database | Oct 2020 | Mar 2023 |
+| pgvector | Apr 2021 | Apr 2021 |
+| qdrant | May 2021 | Oct 2020 |
+| milvus | Jan 2020 | Jun 2019 |
+| pinecone | Feb 2017 | Oct 2013 |
+
+From Jan 2018, the generic terms alone give no answer, because they didn't
+exist yet. All 8 terms give GitHub +484%, and most of that is new words
+being coined, with the start held up by "pinecone" repos that predate the
+product.
+
+1. **Vocabulary drift (measured).** Product names coined mid-range turn
+   "the word appeared" into growth.
+2. **Older meanings of the same name (measured).** Earlier unrelated
+   meanings ("pinecone", "atlas", "figure") inflate the start of a series.
+3. **One-sided terms.** `c++` matches HN titles only (repo names can't
+   contain "+"), and `cpp` mostly GitHub, so talk and building track
+   different words.
+4. **Hindsight bias.** The model knows which tools won, so recent periods
+   get better term coverage than early ones.
+5. **Mismatched comparison group.** The verdict's market is single,
+   hand-written terms; an AI union of 8 terms is a different kind of query.
+6. **No reproducibility.** The same topic can get different terms after the
+   7-day cache. Not yet measured: 5 repeat calls would cost about $0.05.
+7. **Tweaking until a verdict appears.** The 9-in-10 bar assumes one query
+   chosen in advance.
+
+**Planned before launch** (`docs/BUILD_PLAN.md`, Week 4):
+- A term-history check: the first month each term matches on each side, a
+  warning or a later start date when that's after the range start, and an
+  "in use since" year from the model to flag older meanings.
+- One-sided-term labels.
+- An "AI-suggested terms" note beside the verdict.
+
