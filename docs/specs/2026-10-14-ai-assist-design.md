@@ -21,7 +21,7 @@ suggests; the data checks; the person decides.
 | When does it run? | Only on a click of ✦ Suggest terms | A paid call only when asked; the user stays in control; easy to demo |
 | How? | One structured-output call, then a local count per term | One call (~$0.0025, ~1–2 s); counts catch bad terms. A tool-using agent loop was rejected: 2–4 calls and 5–10 s for little gain |
 | Model | `claude-sonnet-5-5`, `max_tokens` 4,096, server-side fallbacks on (`fallbacks: "default"`) | Changed from the build plan's Haiku on Oct 14, after a 10-topic side-by-side. Haiku checked broad words by default (`robot`, `android`, `node`); Sonnet gave specific terms (`jetbot`, `pgvector`, `pymatching`). About $0.008 a suggestion against $0.002, and 3–9 s against ~3 s. 1,024 tokens cut 4 of 10 Sonnet replies short because of adaptive thinking. |
-| Limits | Console cap $5 a month; 10 suggestions per visitor per hour; 300 per day overall; cached repeats are free and don't count | A misbehaving visitor can't cost more than a coffee |
+| Limits | Console cap $5 a month; 10 suggestions per visitor per hour; 20 per day overall (lowered from 300 after the final review: at Sonnet's ~$0.008, 300 a day could spend the $5 cap in two days); topics over 100 characters aren't sent; cached repeats are free and don't count; every call that reaches the API counts, success or not, because cut-off and refused replies are billed | A misbehaving visitor can't cost more than a coffee |
 | No key or a failure | The button is hidden without a key. Any API failure shows one muted line, and plain search keeps working | The build plan's "fall back silently" |
 
 ## `core/assist.py`

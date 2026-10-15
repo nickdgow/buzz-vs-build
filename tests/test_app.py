@@ -218,7 +218,7 @@ def assist_app(sample_app, monkeypatch):
 
     def fake_suggest(topic, client):
         calls.append(topic)
-        return Suggestion(topic, (SuggestedTerm("ros", "the core term"),
+        return Suggestion(topic, (SuggestedTerm("ros", "the *core* term"),
                                   SuggestedTerm("zzz", "a term with no data")),
                           (SuggestedTerm("minecraft", "games, not robots"),))
 
@@ -264,6 +264,8 @@ def test_failed_suggestion_is_retried_next_click(assist_app, monkeypatch):
     assert any(c.value.startswith("Suggestions aren't available right now") for c in at.caption)
     at.button(key="suggest").click().run()
     assert attempts == ["robots", "robots"]                        # not cached as a failure
+    # Found by the final review: failed calls can still be billed, so each one counts.
+    assert len(at.session_state["assist_stamps"]) == 2
 
 
 def test_panel_closes_when_the_topic_changes(assist_app):
@@ -274,3 +276,36 @@ def test_panel_closes_when_the_topic_changes(assist_app):
     assert at.checkbox
     at.text_input[0].input("something else").run()
     assert not at.checkbox
+
+
+
+def test_a_topic_over_100_characters_is_not_sent(assist_app):
+    # Found by the final review: an unbounded topic makes each paid call far costlier.
+    at, calls = assist_app
+    at.run()
+    at.text_input[0].input("robots " * 20).run()                     # 140 characters
+    at.button(key="suggest").click().run()
+    assert calls == []
+    assert any(c.value == "Keep the topic under 100 characters to get suggestions."
+               for c in at.caption)
+
+
+def test_typing_an_old_topic_back_does_not_reopen_its_panel(assist_app):
+    # Found by the final review: a reopened panel could make a paid call nobody clicked for.
+    at, calls = assist_app
+    at.run()
+    at.text_input[0].input("robots that see").run()
+    at.button(key="suggest").click().run()
+    at.text_input[0].input("something else").run()
+    at.text_input[0].input("robots that see").run()
+    assert not at.checkbox
+    assert calls == ["robots that see"]
+
+
+def test_reasons_in_tooltips_are_escaped(assist_app):
+    # Found by the final review: model text in the hover tooltip went out as raw Markdown.
+    at, _ = assist_app
+    at.run()
+    at.text_input[0].input("robots that see").run()
+    at.button(key="suggest").click().run()
+    assert at.checkbox[0].help == r"the \*core\* term"

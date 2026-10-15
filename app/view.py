@@ -322,7 +322,10 @@ ASSIST_EMPTY = "Type a topic first, then ask for suggestions."
 ASSIST_FAILED = "Suggestions aren't available right now. Search still works as usual."
 ASSIST_VISITOR_LIMIT = "You've reached 10 suggestions this hour. Search still works as usual."
 ASSIST_DAILY_LIMIT = "Suggestions are paused for today. Search still works as usual."
-VISITOR_PER_HOUR, PER_DAY = 10, 300
+ASSIST_TOO_LONG = "Keep the topic under 100 characters to get suggestions."
+# 20 a day fits the $5 monthly Console cap at Sonnet's ~$0.008 a suggestion (Oct 14 review).
+VISITOR_PER_HOUR, PER_DAY = 10, 20
+MAX_TOPIC = 100              # characters sent for suggestions; longer costs more per call
 
 
 def topic_key(text: str) -> str:

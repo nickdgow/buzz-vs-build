@@ -328,6 +328,7 @@ def test_suggestion_query_joins_includes_and_minus_excludes():
     ([1000.0 + i for i in range(9)], 9, None),                  # 9 in the last hour
     ([1000.0 + i for i in range(10)], 10, ASSIST_VISITOR_LIMIT),  # the 11th
     ([1000.0 - 3600 - i for i in range(10)], 10, None),          # all over an hour old
-    ([], 300, ASSIST_DAILY_LIMIT)])
+    ([], 19, None),
+    ([], 20, ASSIST_DAILY_LIMIT)])         # 20/day fits the $5 cap at Sonnet's ~$0.008
 def test_limit_message(stamps, used_today, expected):
     assert limit_message(stamps, 1100.0, used_today) == expected

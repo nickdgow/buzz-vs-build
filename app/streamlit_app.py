@@ -273,7 +273,8 @@ def assist_store() -> dict:
 def get_suggestion(topic: str) -> tuple[assist.Suggestion | None, str | None]:
     """The suggestion for a topic (cached, or one new call within the limits), or a message.
 
-    Failures aren't cached and don't count against the visitor or the day.
+    Every call that reaches the API counts against the visitor and the day, success
+    or not, because a cut-off or refused reply is still billed. Failures aren't cached.
     """
     store, now = assist_store(), time.time()
     hit = store["cache"].get(topic)
@@ -290,18 +291,23 @@ def get_suggestion(topic: str) -> tuple[assist.Suggestion | None, str | None]:
         client = assist_client()
     except anthropic.AnthropicError:     # e.g. a saved login profile that can't be read
         return None, view.ASSIST_FAILED
-    suggestion = assist.suggest(topic, client)
+    store["count"] += 1
+    stamps.append(now)
+    with st.spinner("Suggesting terms…"):
+        suggestion = assist.suggest(topic, client)
     if suggestion is None:
         return None, view.ASSIST_FAILED
     store["cache"][topic] = (now, suggestion)
-    store["count"] += 1
-    stamps.append(now)
     return suggestion, None
 
 
 def ask_for_suggestions() -> None:
     """The ✦ Suggest terms click: remember which topic the panel is for."""
     topic = view.topic_key(st.session_state.get(TERMS_KEY, ""))
+    if len(topic) > view.MAX_TOPIC:
+        st.session_state[ASSIST_KEY] = None
+        st.session_state[ASSIST_NOTE_KEY] = view.ASSIST_TOO_LONG
+        return
     st.session_state[ASSIST_KEY] = topic
     st.session_state[ASSIST_NOTE_KEY] = None if topic else view.ASSIST_EMPTY
 
@@ -332,7 +338,7 @@ def show_suggestions(topic: str, start: date, end: date, folder: str,
             stories, repos = counts[term.term]
             st.checkbox(f"{view.escape_markdown(term.term)} — {view.count_label(stories, repos)}",
                         value=bool(stories or repos), key=f"assist_in::{term.term}",
-                        help=term.reason)
+                        help=view.escape_markdown(term.reason))
             if not (stories or repos):
                 st.caption("No matches in our data")
         for term in suggestion.exclude:
@@ -388,6 +394,10 @@ def main() -> None:
         st.markdown(view.about_text(len(REFERENCE_TERMS)))
     note = st.session_state.get(ASSIST_NOTE_KEY)
     panel_topic = st.session_state.get(ASSIST_KEY)
+    if panel_topic and panel_topic != view.topic_key(terms):
+        # The topic changed: close the panel for good, so typing the old topic back
+        # never reopens it (or makes a paid call nobody clicked for).
+        st.session_state[ASSIST_KEY] = panel_topic = None
     if note:
         st.columns([2, 1])[0].caption(note)
         st.session_state[ASSIST_NOTE_KEY] = None
