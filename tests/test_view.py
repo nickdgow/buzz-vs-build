@@ -382,3 +382,8 @@ def test_fair_start_is_when_the_last_new_term_appears_if_6_months_remain():
 def test_about_text_explains_ai_terms():
     assert "**AI-suggested terms.**" in about_text(87)
     assert AI_TERMS_NOTE.startswith("Terms suggested by AI and chosen by you.")
+
+
+
+def test_about_text_says_searches_are_logged_anonymously():
+    assert "logged without IP addresses or personal data" in " ".join(about_text(87).split())

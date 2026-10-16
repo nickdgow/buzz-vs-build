@@ -1,0 +1,34 @@
+"""Search log: one JSON line per new search, with no IP addresses or personal data.
+
+Decided Oct 15 (docs/BUILD_PLAN.md, Week 4, search logging): each line holds the
+search text, the UTC minute, and how the search ran (source, dates, the automated
+toggle, the verdict shown). Writing the log never breaks a search.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from datetime import date, datetime
+from pathlib import Path
+
+LOG_FILE = "search_log.jsonl"     # in the data folder, which Git ignores
+FIELDS = ("time", "terms", "source", "start", "end", "automated", "verdict")
+
+
+def log_line(terms: str, source: str, start: date, end: date, automated: bool,
+             verdict: str, now: datetime) -> dict:
+    """One log record. `now` is UTC; only its minute is kept."""
+    return {"time": now.strftime("%Y-%m-%dT%H:%MZ"), "terms": terms, "source": source,
+            "start": start.strftime("%Y-%m"), "end": end.strftime("%Y-%m"),
+            "automated": automated, "verdict": verdict}
+
+
+def append(path: Path, record: dict, lock: threading.Lock) -> bool:
+    """Add one JSON line to the log; False (never an error) if it can't be written."""
+    try:
+        with lock, open(path, "a", encoding="utf-8") as log:
+            log.write(json.dumps(record, ensure_ascii=False) + "\n")
+        return True
+    except OSError:
+        return False

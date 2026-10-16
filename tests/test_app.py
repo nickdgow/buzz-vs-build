@@ -335,3 +335,39 @@ def test_searches_built_from_ai_terms_say_so(assist_app):
     at.button(key="suggest").click().run()
     at.button(key="assist_search").click().run()
     assert any(c.value.startswith("Terms suggested by AI and chosen by you.") for c in at.caption)
+
+
+def logged(at=None) -> list[dict]:
+    """The sample folder's search log, one dict per line."""
+    import json
+    import os
+    path = Path(os.environ["BUZZ_VS_BUILD_DATA_DIR"]) / "search_log.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def test_each_new_search_is_logged_once(sample_app):
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    at.toggle[0].set_value(True).run()            # a new search: the toggle changed
+    at.run()                                      # a plain rerun: not logged again
+    entries = logged()
+    assert [(e["terms"], e["source"], e["automated"]) for e in entries] == [
+        ("ros", "typed", False), ("ros", "typed", True)]
+    assert entries[0]["start"] == "2020-01" and entries[0]["end"] == "2026-05"
+
+
+def test_chip_and_invalid_searches_are_logged_with_their_source(sample_app):
+    at = sample_app.run()
+    at.button[1].click().run()                    # the Python chip
+    at.text_input[0].input("-ros").run()          # not a valid search
+    assert [(e["terms"], e["source"], e["verdict"]) for e in logged()] == [
+        ("python", "chip", logged()[0]["verdict"]), ("-ros", "typed", "invalid")]
+
+
+def test_assist_searches_are_logged_as_assist(assist_app):
+    at, _ = assist_app
+    at.run()
+    at.text_input[0].input("robots that see").run()
+    at.button(key="suggest").click().run()
+    at.button(key="assist_search").click().run()
+    assert logged()[-1]["source"] == "assist"

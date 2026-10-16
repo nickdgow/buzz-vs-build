@@ -143,7 +143,7 @@ Add one AI feature that clearly earns its place, then put the app online.
 
 **Search logging (~1 hour)**
 
-- [ ] Log search text and timestamp only, with no IP addresses or personal data
+- [x] Log search text and timestamp only, with no IP addresses or personal data (Oct 15: plus non-personal context: source, dates, toggle, verdict; `data/search_log.jsonl`, `app/searchlog.py`)
 
 **Done when:** the public URL loads in under 3 seconds on a phone, and the AI assist turns a vague topic into a sensible term list.
 

@@ -73,6 +73,9 @@ docs/       BUILD_PLAN.md
 - `reference_month.parquet`: the verdict's market, monthly averages for 87
   everyday tech terms, built by `python -m pipeline.build_reference` after any
   data rebuild (it records the HN and GitHub build IDs; stale means no verdict).
+- `search_log.jsonl`: one line per new search (UTC minute, search text, source,
+  dates, automated toggle, verdict shown); no IP addresses or personal data
+  (`app/searchlog.py`). On the server it must live on a persistent disk.
 - `hn_stories.parquet` (with a cleaned `title_lc`) and `hn_totals.parquet`:
   Hacker News stories and monthly totals, built by
   `python -m pipeline.hn_combine`. They share a build ID.

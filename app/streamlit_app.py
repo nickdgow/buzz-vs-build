@@ -10,8 +10,9 @@ from __future__ import annotations
 import logging
 import math
 import os
+import threading
 import time
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import anthropic
@@ -21,7 +22,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
 
-from app import view
+from app import searchlog, view
 from core import assist
 from core.metrics import month_range
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
@@ -42,6 +43,8 @@ START_KEY, END_KEY = "start", "end"   # the range button's From and To
 ASSIST_KEY, ASSIST_NOTE_KEY = "assist_topic", "assist_note"   # the suggestion panel
 STAMPS_KEY = "assist_stamps"          # this visitor's uncached suggestion times
 AI_QUERY_KEY = "assist_query"         # the search text the panel last wrote
+SOURCE_KEY = "search_source"          # how the current search text got there
+LOGGED_KEY = "logged_search"          # the last search this visit logged
 LOG = logging.getLogger(__name__)
 NO_MARKET = ("Verdict hidden: data/reference_month.parquet is missing or out of date. "
              "Rebuild it: python -m pipeline.build_reference")
@@ -256,6 +259,30 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None,
 def choose(terms: str) -> None:
     """A Try chip's click: put its search in the box; the rerun then searches it."""
     st.session_state[TERMS_KEY] = terms
+    st.session_state[SOURCE_KEY] = "chip"
+
+
+def typed() -> None:
+    """The search box changed by hand: the search is the visitor's own."""
+    st.session_state[SOURCE_KEY] = "typed"
+
+
+@st.cache_resource
+def log_lock() -> threading.Lock:
+    """One lock per app process, so visitors' log lines never interleave."""
+    return threading.Lock()
+
+
+def log_search(terms: str, start: date, end: date, include_automated: bool,
+               verdict_kind: str) -> None:
+    """Log a search once per visit (reruns of the same search aren't logged again)."""
+    key = (terms, start, end, include_automated)
+    if st.session_state.get(LOGGED_KEY) == key:
+        return
+    st.session_state[LOGGED_KEY] = key
+    record = searchlog.log_line(terms, st.session_state.get(SOURCE_KEY, "typed"), start, end,
+                                include_automated, verdict_kind, datetime.now(timezone.utc))
+    searchlog.append(Path(data_dir()) / searchlog.LOG_FILE, record, log_lock())
 
 
 SUGGESTION_TTL = 7 * 24 * 3600
@@ -322,6 +349,7 @@ def search_with(include: list[str], exclude: list[str], start: date) -> None:
     query = view.suggestion_query(chosen, dropped)
     st.session_state[TERMS_KEY] = query
     st.session_state[AI_QUERY_KEY] = query     # so the result can say its terms came from AI
+    st.session_state[SOURCE_KEY] = "assist"
     st.session_state[ASSIST_KEY] = None
 
 
@@ -407,7 +435,7 @@ def main() -> None:
     else:
         search_col, range_col = st.columns([3, 1])
     terms = search_col.text_input("Topic", placeholder=f"Search a technology, e.g. {EXAMPLE}",
-                                  key=TERMS_KEY, label_visibility="collapsed")
+                                  key=TERMS_KEY, label_visibility="collapsed", on_change=typed)
     span = (f"{view.month_label(st.session_state[START_KEY])} – "
             f"{view.month_label(st.session_state[END_KEY])}")
     with range_col.popover(span, icon=":material/calendar_month:", width="stretch"):
@@ -456,12 +484,15 @@ def main() -> None:
         message.error(DATA_ERROR)
         return
     except ValueError as error:          # bad terms or range; search() wrote the message
+        log_search(terms, start, end, include_automated, "invalid")
         message.warning(view.escape_markdown(str(error)))
         return
     except RuntimeError as error:        # files from different builds; names the fix
         message.error(view.escape_markdown(str(error)))
         return
-    show_result(result, verdict(result, reference), typical_ratio(result, reference),
+    v = verdict(result, reference)
+    log_search(terms, start, end, include_automated, v.kind)
+    show_result(result, v, typical_ratio(result, reference),
                 typical_series(result, reference, view.quarter_ends(result)))
 
 
