@@ -151,6 +151,7 @@ happens off GitHub. Mature tools rarely appear in new repo names. Projects named
 without your term are missed. Data covers Jan 2015 – May 2026.
 
 **Sources.** Hacker News (Algolia API) and GH Archive (via Google BigQuery).
+Searches are logged without IP addresses or personal data, to improve the tool.
 """
 
 
