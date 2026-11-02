@@ -1,0 +1,6 @@
+# Caddy gets and renews the HTTPS certificate for DOMAIN automatically,
+# then passes every visit to the Streamlit app.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8501
+}
