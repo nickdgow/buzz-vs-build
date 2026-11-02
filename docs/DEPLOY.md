@@ -1,0 +1,105 @@
+# Deploying Buzz vs. Build
+
+How the public site runs, and the steps to set it up or update it. Chosen
+Oct 30, 2026: AWS Lightsail, Ubuntu, Docker, and Caddy for HTTPS.
+
+## How it fits together
+
+```
+visitor ──HTTPS──▶ Caddy (ports 80/443) ──▶ Streamlit app (port 8501) ──▶ data/*.parquet
+```
+
+- `Dockerfile` packages the app. Data files are not inside it; `docker-compose.yml`
+  mounts the server's `data/` folder, where the search log is also written.
+- `Caddyfile` makes Caddy get and renew the HTTPS certificate for the domain.
+- A `.env` file on the server (never committed) holds `DOMAIN` and
+  `ANTHROPIC_API_KEY`. Without the key, the ✦ Suggest terms button is hidden.
+
+## Server size
+
+Measured Oct 30 on the laptop: a search peaks at about 370 MB of memory and
+takes about 2.6 s on 2 CPUs (repeat searches are cached). The app needs about
+2.1 GB of data. Start on the $12/month Lightsail plan (2 vCPU, 2 GB, 60 GB SSD)
+if the local 2 GB test passes, else the $24 plan (4 GB). Lightsail can resize
+a server from a snapshot, so this can change later.
+
+## First-time setup
+
+### 1. Create the server (Lightsail console)
+
+1. Create instance → region **Virginia (us-east-1)** → Linux/Unix → OS only →
+   **Ubuntu 24.04 LTS** → the plan chosen above → name it `buzz-vs-build`.
+2. Networking → **Create static IP** and attach it (free while attached).
+3. Instance → Networking → IPv4 firewall → **add HTTPS (443)**. SSH (22) and
+   HTTP (80) are open by default; Caddy needs 80 to get its certificate.
+4. Download the default SSH key (Account → SSH keys) to `~/.ssh/lightsail.pem`,
+   then on the laptop: `chmod 600 ~/.ssh/lightsail.pem`.
+
+The rest uses `SERVER=ubuntu@<static IP>` and `KEY=~/.ssh/lightsail.pem`.
+
+### 2. Install Docker and add swap (on the server)
+
+```bash
+ssh -i $KEY $SERVER
+curl -fsSL https://get.docker.com | sudo sh     # Docker's official install script
+sudo usermod -aG docker ubuntu                   # run docker without sudo (log out and back in)
+# 2 GB of swap: a safety net if memory runs short, instead of a crash
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+mkdir -p ~/buzz-vs-build/data
+```
+
+### 3. Copy the code and data (from the laptop)
+
+```bash
+# Code: only files Git tracks, so .env and secrets can't come along
+git archive main | ssh -i $KEY $SERVER 'tar -x -C ~/buzz-vs-build'
+# Data: only the files the app reads (about 2.1 GB; not gh_repo_month.parquet)
+rsync -avP -e "ssh -i $KEY" data/{hn_stories,hn_totals,gh_repo_names,gh_name_month,gh_automated_month,gh_totals,reference_month}.parquet $SERVER:~/buzz-vs-build/data/
+```
+
+### 4. Add the secrets file (on the server)
+
+Create `~/buzz-vs-build/.env` with an editor (`nano .env`), never by pasting the
+key into a command (commands are saved in shell history):
+
+```
+DOMAIN=<your domain>
+ANTHROPIC_API_KEY=<key from the Anthropic Console>
+```
+
+Then `chmod 600 .env` so only your user can read it.
+
+### 5. Point the domain at the server
+
+At the domain registrar, add an **A record** for the domain (and `www` if
+wanted) pointing to the static IP. Check with `dig +short <domain>` until it
+returns the IP; this can take a few minutes to a few hours.
+
+### 6. Start it
+
+```bash
+cd ~/buzz-vs-build && docker compose up -d --build
+docker compose logs -f caddy     # watch for "certificate obtained successfully"
+```
+
+Open `https://<domain>` on a phone. Done when it loads in under 3 seconds.
+
+## Updating
+
+- **Code:** repeat the `git archive` line in step 3, then
+  `docker compose up -d --build` on the server.
+- **Data:** `rsync` the changed files; the app checks build IDs on every search,
+  so a half-copied set shows an error instead of wrong numbers. Then
+  `docker compose restart app` to clear the cache.
+- **Search log:** `rsync -e "ssh -i $KEY" $SERVER:~/buzz-vs-build/data/search_log.jsonl data/server_search_log.jsonl`
+
+## Useful commands (on the server)
+
+| Command | What it does |
+| --- | --- |
+| `docker compose ps` | Is everything running and healthy? |
+| `docker compose logs --tail 50 app` | Recent app errors |
+| `docker stats --no-stream` | Memory and CPU in use right now |
+| `docker compose down` | Stop the site |
