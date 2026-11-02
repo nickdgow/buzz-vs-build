@@ -136,8 +136,8 @@ Add one AI feature that clearly earns its place, then put the app online.
 
 **Deploy (~6 hours, original Phase 5 minus automation)**
 
-- [ ] Rent a ~2 vCPU / 4 GB server (about $5–10 a month); check current prices at signup
-- [ ] Package with Docker; put Caddy in front for automatic HTTPS
+- [ ] Rent a ~2 vCPU / 4 GB server (about $5–10 a month); check current prices at signup. Oct 30: prices have roughly doubled; AWS Lightsail chosen at $12 (2 GB) or $24 (4 GB), sized by a local 2 GB memory test (a search peaks at ~370 MB). Hetzner, the cheap option, was sold out. Steps in `docs/DEPLOY.md`
+- [ ] Package with Docker; put Caddy in front for automatic HTTPS (files written Oct 30; local Docker test pending)
 - [ ] Copy the Parquet files up manually; store the API key as a server environment variable
 - [ ] Buy a custom domain (about $10–15 a year); it reads better than a hosting subdomain
 
@@ -197,3 +197,4 @@ Pick these up only after launch and only in quieter weeks, in this order.
 4. **Shareable URLs (~2 hours):** search terms and dates in the page URL.
 5. **Insight write-ups (~2 hours each):** for example, revisit your 2024 Edge AI and Robotics calls with 2026 data.
 6. **Ideas from the Oct 14 concept mockups (unscoped):** Compare (two topics side by side), Briefs (an exportable one-page market brief per topic), "Why did it move?" (an AI explanation of a spike from the stories behind it), and per-topic sub-term tables. Scope each one before building.
+7. **Paid version (unscoped; idea Oct 30):** test demand before building anything: ask "would you pay, and how much?" in user tests and watch the search log. Then check whether the Hacker News (Algolia) and GH Archive terms allow commercial use. Building it means login, Stripe payments, terms and privacy pages, and fresh monthly data (needs item 2), about 25–40 hours. The site launches free: a paywall would block the visitors it's for.
