@@ -1,7 +1,8 @@
 # Deploying Buzz vs. Build
 
 How the public site runs, and the steps to set it up or update it. Chosen
-Oct 30, 2026: AWS Lightsail, Ubuntu, Docker, and Caddy for HTTPS.
+Oct 30, 2026: AWS Lightsail, Ubuntu, Docker, and Caddy for HTTPS. The server,
+`buzz-vs-build`, was created Nov 3 in Ohio (us-east-2a).
 
 ## How it fits together
 
@@ -38,7 +39,7 @@ from a snapshot.
 
 0. First time only: turn on MFA for the AWS root account, and add a $15/month
    cost budget with an email alert (AWS console → Budgets).
-1. **Create instance** → region **Virginia (us-east-1)** → Linux/Unix →
+1. **Create instance** → region **Ohio (us-east-2)**; any US East region is fine → Linux/Unix →
    **OS Only** → **Ubuntu 24.04 LTS** → default SSH key → network type
    **Dual-stack** (static IPs need it) → the plan chosen above → name it
    `buzz-vs-build`.
@@ -47,7 +48,7 @@ from a snapshot.
 3. Instance → **Networking** tab → **Add rule** → **HTTPS** in both the
    **IPv4 Firewall** and the **IPv6 Firewall** (they are separate). SSH (22)
    and HTTP (80) are open by default; Caddy needs 80 to get its certificate.
-4. Download the default SSH key (**Account** → SSH keys, Virginia) to
+4. Download the default SSH key (**Account** → SSH keys, same region as the server) to
    `~/.ssh/lightsail.pem`, then on the laptop: `chmod 600 ~/.ssh/lightsail.pem`.
    It is a secret: never in the project folder, never pasted anywhere.
 5. Test: `ssh -i ~/.ssh/lightsail.pem ubuntu@<static IP>`; type `yes` the first time.
