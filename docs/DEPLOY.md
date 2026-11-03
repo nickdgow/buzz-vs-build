@@ -19,9 +19,18 @@ visitor ──HTTPS──▶ Caddy (ports 80/443) ──▶ Streamlit app (port 
 
 Measured Oct 30 on the laptop: a search peaks at about 370 MB of memory and
 takes about 2.6 s on 2 CPUs (repeat searches are cached). The app needs about
-2.1 GB of data. Start on the $12/month Lightsail plan (2 vCPU, 2 GB, 60 GB SSD)
-if the local 2 GB test passes, else the $24 plan (4 GB). Lightsail can resize
-a server from a snapshot, so this can change later.
+2.1 GB of data.
+
+**Docker test (Nov 3):** the app in Docker, capped at 2 CPUs and 1.5 GB (what's
+left on a 2 GB server after the system and Caddy), ran 4 and then 8 different
+searches at once. App memory peaked at 813 MB (1,259 MB with file cache); the
+cap was never hit. DuckDB reads the cap and holds itself to 1.1 GB. Time is the
+limit, not memory: 4 searches at once took about 13 s each, 8 about 40 s.
+
+**Choice: the $12/month plan** (2 vCPU, 2 GB, 60 GB SSD). The $24 plan adds
+memory, not CPUs, so it wouldn't speed up searches that arrive together. If
+traffic grows, a plan with more CPUs is the fix. Lightsail can resize a server
+from a snapshot.
 
 ## First-time setup
 
