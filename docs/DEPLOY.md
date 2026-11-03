@@ -43,11 +43,13 @@ from a snapshot.
    **OS Only** → **Ubuntu 24.04 LTS** → default SSH key → network type
    **Dual-stack** (static IPs need it) → the plan chosen above → name it
    `buzz-vs-build`.
-2. **Networking** → **Create static IP** and attach it (free while attached;
-   delete it if the server is deleted).
-3. Instance → **Networking** tab → **Add rule** → **HTTPS** in both the
-   **IPv4 Firewall** and the **IPv6 Firewall** (they are separate). SSH (22)
-   and HTTP (80) are open by default; Caddy needs 80 to get its certificate.
+2. Left menu **Networking** → **Create static IP** and attach it (free while
+   attached; delete it if the server is deleted). Ours: 52.14.248.165.
+3. The server's own **Networking** tab (not the left menu) → **Firewall rules**
+   → **Add rule** → Application **HTTPS**; sources: any IPv4 address
+   (`0.0.0.0/0`) and any IPv6 address (`::/0`). As of Nov 2026, one rule covers
+   both. SSH (22) and HTTP (80) are open by default; Caddy needs 80 to get its
+   certificate.
 4. Download the default SSH key (**Account** → SSH keys, same region as the server) to
    `~/.ssh/lightsail.pem`, then on the laptop: `chmod 600 ~/.ssh/lightsail.pem`.
    It is a secret: never in the project folder, never pasted anywhere.
