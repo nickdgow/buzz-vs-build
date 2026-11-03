@@ -36,13 +36,21 @@ from a snapshot.
 
 ### 1. Create the server (Lightsail console)
 
-1. Create instance → region **Virginia (us-east-1)** → Linux/Unix → OS only →
-   **Ubuntu 24.04 LTS** → the plan chosen above → name it `buzz-vs-build`.
-2. Networking → **Create static IP** and attach it (free while attached).
-3. Instance → Networking → IPv4 firewall → **add HTTPS (443)**. SSH (22) and
-   HTTP (80) are open by default; Caddy needs 80 to get its certificate.
-4. Download the default SSH key (Account → SSH keys) to `~/.ssh/lightsail.pem`,
-   then on the laptop: `chmod 600 ~/.ssh/lightsail.pem`.
+0. First time only: turn on MFA for the AWS root account, and add a $15/month
+   cost budget with an email alert (AWS console → Budgets).
+1. **Create instance** → region **Virginia (us-east-1)** → Linux/Unix →
+   **OS Only** → **Ubuntu 24.04 LTS** → default SSH key → network type
+   **Dual-stack** (static IPs need it) → the plan chosen above → name it
+   `buzz-vs-build`.
+2. **Networking** → **Create static IP** and attach it (free while attached;
+   delete it if the server is deleted).
+3. Instance → **Networking** tab → **Add rule** → **HTTPS** in both the
+   **IPv4 Firewall** and the **IPv6 Firewall** (they are separate). SSH (22)
+   and HTTP (80) are open by default; Caddy needs 80 to get its certificate.
+4. Download the default SSH key (**Account** → SSH keys, Virginia) to
+   `~/.ssh/lightsail.pem`, then on the laptop: `chmod 600 ~/.ssh/lightsail.pem`.
+   It is a secret: never in the project folder, never pasted anywhere.
+5. Test: `ssh -i ~/.ssh/lightsail.pem ubuntu@<static IP>`; type `yes` the first time.
 
 The rest uses `SERVER=ubuntu@<static IP>` and `KEY=~/.ssh/lightsail.pem`.
 
