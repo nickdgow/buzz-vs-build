@@ -24,6 +24,13 @@ HN, GH = "Hacker News", "GitHub"
 # (building ahead), one typical result, and one guardrail (no verdict yet).
 TRY_CHIPS = (("Blockchain", "blockchain"), ("Python", "python"),
              ("LLM", "llm, large language model"))
+# Time-range presets (Nov 4), counted back from the last month of data; None = all
+# of it. Under 3 years there's no verdict (core.verdict), so those say "chart only".
+RANGE_PRESETS = {"Past year (chart only)": 12, "Past 2 years (chart only)": 24,
+                 "Past 3 years": 36, "Past 5 years": 60, "Past 10 years": 120,
+                 "All (since 2015)": None}
+CUSTOM = "Custom…"
+DEFAULT_PRESET = "Past 5 years"
 # Characters Streamlit's Markdown treats as formatting; `$` starts LaTeX math.
 _MARKDOWN = re.compile(r"([\\`*_{}\[\]()#+\-.!|<>~$])")
 
@@ -60,6 +67,27 @@ def format_ratio(ratio: float | None) -> str:
 def month_label(month: date) -> str:
     """A month as 'Jan 2020'."""
     return month.strftime("%b %Y")
+
+
+def preset_range(preset: str, first: date, last: date) -> tuple[date, date]:
+    """A preset's (start, end): the last N months of data, or all of it."""
+    months = RANGE_PRESETS[preset]
+    start = first if months is None else max(first, add_months(last, -(months - 1)))
+    return start, last
+
+
+def range_label(start: date, end: date) -> str:
+    """The dates a range covers, as 'Jun 2021 – May 2026'."""
+    return f"{month_label(start)} – {month_label(end)}"
+
+
+def range_problem(start: date, end: date) -> str | None:
+    """Why a custom range can't be searched, or None if it can."""
+    if end < start:
+        return "The end month comes before the start month."
+    if add_months(start, MIN_MONTHS - 1) > end:
+        return f"Pick a range of at least {MIN_MONTHS} months."
+    return None
 
 
 def format_share(share: float) -> str:

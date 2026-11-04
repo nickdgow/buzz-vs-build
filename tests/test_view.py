@@ -387,3 +387,30 @@ def test_about_text_explains_ai_terms():
 
 def test_about_text_says_searches_are_logged_anonymously():
     assert "logged without IP addresses or personal data" in " ".join(about_text(87).split())
+
+
+def test_presets_count_back_from_the_last_month():
+    from app.view import preset_range
+    first, last = date(2015, 1, 1), date(2026, 5, 1)
+    assert preset_range("Past year (chart only)", first, last) == (date(2025, 6, 1), last)
+    assert preset_range("Past 3 years", first, last) == (date(2023, 6, 1), last)
+    assert preset_range("Past 5 years", first, last) == (date(2021, 6, 1), last)
+    assert preset_range("All (since 2015)", first, last) == (first, last)
+    # Never before the first month of data.
+    assert preset_range("Past 10 years", date(2018, 1, 1), last) == (date(2018, 1, 1), last)
+
+
+def test_every_verdict_preset_is_long_enough_for_a_verdict():
+    # The verdict needs 3 years (core.verdict); only presets marked "chart only" are shorter.
+    from app.view import RANGE_PRESETS
+    for label, months in RANGE_PRESETS.items():
+        assert (months is None or months >= 36) != ("chart only" in label)
+
+
+def test_range_problem_catches_backwards_and_short_ranges():
+    from app.view import range_label, range_problem
+    assert range_problem(date(2020, 6, 1), date(2020, 1, 1)) == (
+        "The end month comes before the start month.")
+    assert range_problem(date(2020, 1, 1), date(2020, 5, 1)) == "Pick a range of at least 6 months."
+    assert range_problem(date(2020, 1, 1), date(2020, 6, 1)) is None
+    assert range_label(date(2021, 6, 1), date(2026, 5, 1)) == "Jun 2021 – May 2026"

@@ -26,9 +26,9 @@ DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them
 
 
 def set_range(at, start, end):
-    """Pick From and To in the range button's dropdowns, then rerun."""
-    at.selectbox(key="start").set_value(start)
-    at.selectbox(key="end").set_value(end)
+    """Set a custom range, as the Custom dialog's Apply does, then rerun."""
+    at.session_state["start"], at.session_state["end"] = start, end
+    at.session_state["range_preset"] = "Custom…"
     at.run()
 
 
@@ -184,13 +184,46 @@ def test_automated_toggle_sits_under_the_chart(sample_app):
     assert any(c.value.startswith("Left out 1 automated repo") for c in chart_column.caption)
 
 
-def test_range_button_holds_from_and_to_dropdowns(sample_app):
-    # Oct 13 design change: a range button beside the search replaces the slider.
+def test_time_range_opens_on_the_past_5_years(sample_app):
+    # Nov 4 design change: presets like Google Trends replace the From and To dropdowns.
     at = sample_app.run()
-    assert not at.select_slider
-    assert [box.label for box in at.selectbox] == ["From", "To"]
-    assert (at.selectbox(key="start").value, at.selectbox(key="end").value) == (
-        date(2020, 1, 1), date(2026, 5, 1))
+    assert [box.label for box in at.selectbox] == ["Time range"]
+    assert at.selectbox(key="range_preset").value == "Past 5 years"
+    assert (at.session_state["start"], at.session_state["end"]) == (
+        date(2021, 6, 1), date(2026, 5, 1))
+    assert any(c.value == "Jun 2021 – May 2026" for c in at.caption)
+
+
+def test_a_preset_sets_the_range(sample_app):
+    at = sample_app.run()
+    at.selectbox(key="range_preset").set_value("Past year (chart only)").run()
+    assert (at.session_state["start"], at.session_state["end"]) == (
+        date(2025, 6, 1), date(2026, 5, 1))
+    at.selectbox(key="range_preset").set_value("All (since 2015)").run()
+    assert at.session_state["start"] == date(2015, 1, 1)
+
+
+def test_custom_opens_a_dialog_that_sets_the_range(sample_app):
+    at = sample_app.run()
+    at.selectbox(key="range_preset").set_value("Custom…").run()
+    assert not at.exception
+    assert [box.label for box in at.selectbox] == ["Time range", "From", "To"]
+    at.selectbox[1].set_value(JAN)
+    at.selectbox[2].set_value(JUN)
+    next(b for b in at.button if b.label == "Apply").click().run()
+    assert not at.exception
+    assert (at.session_state["start"], at.session_state["end"]) == (JAN, JUN)
+    assert [box.label for box in at.selectbox] == ["Time range"]       # the dialog closed
+    assert at.button(key="edit_range").label == "Jan 2020 – Jun 2020"
+
+
+def test_custom_dialog_blocks_a_range_under_6_months(sample_app):
+    at = sample_app.run()
+    at.selectbox(key="range_preset").set_value("Custom…").run()
+    at.selectbox[1].set_value(JAN)
+    at.selectbox[2].set_value(MAR).run()
+    assert next(b for b in at.button if b.label == "Apply").disabled
+    assert any(c.value == "Pick a range of at least 6 months." for c in at.caption)
 
 
 def test_volume_card_appears_beside_the_ratio_slot(sample_app):
@@ -259,6 +292,9 @@ def assist_app(sample_app, monkeypatch):
                           (SuggestedTerm("minecraft", "games, not robots"),))
 
     monkeypatch.setattr(assist, "suggest", fake_suggest)
+    # The sample's own dates (the default, the past 5 years, has no sample data).
+    sample_app.session_state["start"], sample_app.session_state["end"] = JAN, JUN
+    sample_app.session_state["range_preset"] = "Custom…"
     return sample_app, calls
 
 
@@ -360,7 +396,8 @@ def test_terms_coined_after_the_start_come_unchecked_with_a_fix(assist_app):
     assert boxes["ros — 8 stories · 1 repo"] is False
     assert any(c.value.startswith("New since Nov 2019") for c in at.caption)
     at.button(key="fair_start").click().run()
-    assert at.selectbox(key="start").value == date(2019, 11, 1)
+    assert at.session_state["start"] == date(2019, 11, 1)
+    assert at.selectbox(key="range_preset").value == "Custom…"
     assert {box.label: box.value for box in at.checkbox}["ros — 8 stories · 1 repo"] is True
 
 
@@ -389,7 +426,7 @@ def test_each_new_search_is_logged_once(sample_app):
     entries = logged()
     assert [(e["terms"], e["source"], e["automated"]) for e in entries] == [
         ("ros", "typed", False), ("ros", "typed", True)]
-    assert entries[0]["start"] == "2020-01" and entries[0]["end"] == "2026-05"
+    assert entries[0]["start"] == "2021-06" and entries[0]["end"] == "2026-05"
 
 
 def test_chip_and_invalid_searches_are_logged_with_their_source(sample_app):

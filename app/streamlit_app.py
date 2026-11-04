@@ -34,7 +34,7 @@ from core.verdict import (Reference, Verdict, load_reference, reference_stamp, t
 from pipeline.build_reference import REFERENCE_TERMS
 
 EXAMPLE = "robotics, ros"
-DEFAULT_START = date(2020, 1, 1)
+DEFAULT_START, _ = view.preset_range(view.DEFAULT_PRESET, FIRST_MONTH, LAST_MONTH)
 WARM_ENV = "BUZZ_VS_BUILD_WARM_CHIPS"   # "1": run the Try chips at start-up (the server)
 SEARCHING = "Searching… a new topic takes about 15 seconds; repeats are instant."
 DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
@@ -43,7 +43,9 @@ DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them
 INCLUDE_KEY = "include_automated"
 TOGGLE_KEY = "include_automated_toggle"
 TERMS_KEY = "terms"
-START_KEY, END_KEY = "start", "end"   # the range button's From and To
+START_KEY, END_KEY = "start", "end"   # the range searched, set by a preset or Custom
+PRESET_KEY = "range_preset"           # the time-range dropdown
+DIALOG_KEY = "range_dialog"           # True: open the Custom dates dialog on this run
 ASSIST_KEY, ASSIST_NOTE_KEY = "assist_topic", "assist_note"   # the suggestion panel
 STAMPS_KEY = "assist_stamps"          # this visitor's uncached suggestion times
 AI_QUERY_KEY = "assist_query"         # the search text the panel last wrote
@@ -407,8 +409,70 @@ def search_with(include: list[str], exclude: list[str], start: date) -> None:
 
 
 def set_start(month: date) -> None:
-    """The panel's fair-start click: move From to when every suggested term exists."""
+    """The panel's fair-start click: move the start to when every suggested term exists."""
     st.session_state[START_KEY] = month
+    st.session_state[PRESET_KEY] = view.CUSTOM
+
+
+def pick_preset() -> None:
+    """The time-range dropdown changed: apply the preset, or open the Custom dialog."""
+    preset = st.session_state[PRESET_KEY]
+    if preset == view.CUSTOM:
+        st.session_state[DIALOG_KEY] = True
+    else:
+        st.session_state[START_KEY], st.session_state[END_KEY] = view.preset_range(
+            preset, FIRST_MONTH, LAST_MONTH)
+
+
+def open_dialog() -> None:
+    """The custom dates' edit click: open the dialog again."""
+    st.session_state[DIALOG_KEY] = True
+
+
+def close_dialog() -> None:
+    """The dialog's ✕ (or a click outside it): close it without changing the range."""
+    st.session_state[DIALOG_KEY] = False
+
+
+def apply_custom() -> None:
+    """The dialog's Apply click: search the months now picked and close the dialog."""
+    st.session_state[START_KEY] = st.session_state["custom_start"]
+    st.session_state[END_KEY] = st.session_state["custom_end"]
+    st.session_state[PRESET_KEY] = view.CUSTOM
+    close_dialog()
+
+
+# The dialog stays open across reruns until Apply or ✕, so DIALOG_KEY is cleared
+# only by those two, never by simply drawing the dialog.
+@st.dialog("Custom time range", on_dismiss=close_dialog)
+def custom_range(months: list[date]) -> None:
+    """From and To month pickers; Apply closes the dialog and reruns the page."""
+    start = st.selectbox("From", months, index=months.index(st.session_state[START_KEY]),
+                         format_func=view.month_label, key="custom_start")
+    end = st.selectbox("To", months, index=months.index(st.session_state[END_KEY]),
+                       format_func=view.month_label, key="custom_end")
+    problem = view.range_problem(start, end)
+    if problem:
+        st.caption(problem)
+    st.caption(f"Data runs {view.range_label(months[0], months[-1])}. "
+               "A verdict needs at least 3 years.")
+    if st.button("Apply", type="primary", disabled=problem is not None,
+                 on_click=apply_custom):
+        st.rerun()
+
+
+def show_range_picker(months: list[date]) -> None:
+    """The time-range dropdown, with the months it covers underneath."""
+    st.selectbox("Time range", [*view.RANGE_PRESETS, view.CUSTOM], key=PRESET_KEY,
+                 label_visibility="collapsed", on_change=pick_preset)
+    if st.session_state.get(DIALOG_KEY):
+        custom_range(months)
+    span = view.range_label(st.session_state[START_KEY], st.session_state[END_KEY])
+    if st.session_state[PRESET_KEY] == view.CUSTOM:
+        st.button(span, key="edit_range", type="tertiary", icon=":material/edit:",
+                  on_click=open_dialog)
+    else:
+        st.caption(span)
 
 
 def show_suggestions(topic: str, start: date, end: date, folder: str,
@@ -478,8 +542,9 @@ def main() -> None:
     st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
     if os.environ.get(WARM_ENV) == "1":
         warm_chips(data_dir())
-    # The search box and a range button share one row; the button shows the range
-    # and opens From and To dropdowns (Oct 13 design change, replacing the slider).
+    # The search box and a time-range dropdown share one row (Nov 4: presets like
+    # Google Trends, plus Custom, replacing the From and To dropdowns of Oct 13).
+    st.session_state.setdefault(PRESET_KEY, view.DEFAULT_PRESET)
     st.session_state.setdefault(START_KEY, DEFAULT_START)
     st.session_state.setdefault(END_KEY, LAST_MONTH)
     months = month_range(FIRST_MONTH, LAST_MONTH)
@@ -491,11 +556,8 @@ def main() -> None:
         search_col, range_col = st.columns([3, 1])
     terms = search_col.text_input("Topic", placeholder=f"Search a technology, e.g. {EXAMPLE}",
                                   key=TERMS_KEY, label_visibility="collapsed", on_change=typed)
-    span = (f"{view.month_label(st.session_state[START_KEY])} – "
-            f"{view.month_label(st.session_state[END_KEY])}")
-    with range_col.popover(span, icon=":material/calendar_month:", width="stretch"):
-        st.selectbox("From", months, key=START_KEY, format_func=view.month_label)
-        st.selectbox("To", months, key=END_KEY, format_func=view.month_label)
+    with range_col:
+        show_range_picker(months)
     start, end = st.session_state[START_KEY], st.session_state[END_KEY]
     chips_col, about_col = st.columns([2, 1])
     with chips_col:
