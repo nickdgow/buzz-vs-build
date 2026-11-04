@@ -17,6 +17,7 @@ from pathlib import Path
 
 import anthropic
 import duckdb
+import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -159,6 +160,21 @@ def show_figure(fig: go.Figure) -> None:
     st.plotly_chart(fig, config=CHART_CONFIG)
 
 
+def label_line_ends(fig: go.Figure, chart: pd.DataFrame) -> None:
+    """Each line's last value, just right of the chart; the legend names the lines.
+
+    The labels sit in the margin, not on the timeline: long labels there made Plotly
+    stretch the dates (to 2050 on a phone). Labels that would touch are nudged apart.
+    """
+    ends = sorted(((points.iloc[-1]["index"], series) for series, points in chart.groupby("series")))
+    span = chart["index"].max() - chart["index"].min()
+    gap = 7 if len(ends) == 2 and ends[1][0] - ends[0][0] < span * 0.06 else 0
+    for (value, series), shift in zip(ends, (-gap, gap)):
+        fig.add_annotation(xref="paper", x=1, y=value, yshift=shift, text=f"{value:.0f}",
+                           xanchor="left", xshift=4, showarrow=False,
+                           font={"color": COLORS[series]})
+
+
 def show_chart(result: SearchResult) -> bool:
     """The buzz-vs-code card, each line labeled at its end.
 
@@ -169,20 +185,16 @@ def show_chart(result: SearchResult) -> bool:
         return False
     with st.container(border=True):
         st.markdown("**Buzz vs. code**")
-        st.caption(view.CHART_CAPTION)
+        st.caption(view.CHART_CAPTION)   # says the lines start at 100, so no axis title
         fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
-                      labels={"month": "", "index": "Share of activity (start = 100)",
-                              "series": ""})
+                      labels={"month": "", "index": "", "series": ""})
         fig.add_hline(y=100, line_dash="dash", line_width=1, line_color=NEUTRAL)
         fig.update_traces(line_width=2, hovertemplate="%{y:.0f}")
-        for series, points in chart.groupby("series"):
-            last = points.iloc[-1]
-            fig.add_annotation(x=last["month"], y=last["index"],
-                               text=f"{series} {last['index']:.0f}",
-                               xanchor="left", xshift=6, showarrow=False,
-                               font={"color": COLORS[series]})
-        fig.update_layout(hovermode="x unified", legend={"orientation": "h", "y": 1.1, "x": 0},
-                          margin={"r": 120})
+        fig.update_xaxes(range=[chart["month"].min(), chart["month"].max()])
+        label_line_ends(fig, chart)
+        fig.update_layout(hovermode="x unified",
+                          legend={"orientation": "h", "yanchor": "bottom", "y": 1.0, "x": 0},
+                          margin={"l": 8, "r": 36, "t": 36, "b": 24})
         show_figure(fig)
     return True
 

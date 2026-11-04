@@ -225,6 +225,21 @@ def test_charts_cannot_be_zoomed_dragged_or_toggled(sample_app):
         assert config["doubleClick"] is False
 
 
+def test_buzz_chart_fills_the_width_on_a_phone(sample_app):
+    # Long end labels used to stretch the timeline (to 2050 on a phone) so the text fit.
+    import json
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    layout = json.loads(at.get("plotly_chart")[0].proto.spec)["layout"]
+    assert layout["xaxis"]["range"][0].startswith("2020-01-01")
+    assert layout["xaxis"]["range"][1].startswith("2020-06-01")   # ends at the last month
+    labels = [a for a in layout["annotations"] if a.get("xref") == "paper" and a.get("x") == 1]
+    assert len(labels) == 2                                       # one per line, beside the chart
+    assert all(a["text"].isdigit() for a in labels)               # numbers only; legend names them
+    assert layout["margin"]["r"] <= 40
+
+
 from core import assist  # noqa: E402  (kept beside the tests that patch it)
 from core.assist import SuggestedTerm, Suggestion  # noqa: E402
 
