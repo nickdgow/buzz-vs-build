@@ -283,6 +283,11 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None,
         if not drawn:                    # the notes say why there's no chart
             show_notes(result)
         show_automated(result)
+        st.download_button("Download data (CSV)", view.csv_data(result),
+                           file_name=view.csv_file_name(st.session_state.get(TERMS_KEY, ""),
+                                                        result.start, result.end,
+                                                        result.include_automated),
+                           mime="text/csv", on_click="ignore", icon=":material/download:")
     with answer:
         show_verdict(v, result)
         if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):

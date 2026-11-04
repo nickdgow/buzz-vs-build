@@ -6,6 +6,8 @@ here, so every rule is testable without a browser.
 
 from __future__ import annotations
 
+import csv
+import io
 import math
 import re
 from dataclasses import dataclass
@@ -234,6 +236,38 @@ def ratio_bars(result: SearchResult, typical: dict[date, float]) -> pd.DataFrame
                      "typical": typical[month],
                      "side": TALK_AHEAD if vs_typical > 1 else BUILDING_AHEAD})
     return pd.DataFrame(data) if data else None
+
+
+CSV_COLUMNS = ("Month", "Hacker News stories", "GitHub pushes",
+               "Hacker News share of all stories (%)", "GitHub share of all pushes (%)",
+               "Hacker News index (start = 100)", "GitHub index (start = 100)",
+               "Talk vs. building (HN index / GitHub index)")
+
+
+def _cell(value: float | None, digits: int) -> str:
+    """A rounded number for the CSV, or an empty cell when there's no value."""
+    return "" if value is None else str(round(value, digits))
+
+
+def csv_data(result: SearchResult) -> str:
+    """The search's monthly numbers as CSV text, one row per month (Nov 4 download)."""
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(CSV_COLUMNS)
+    for r in result.months:
+        writer.writerow([r.month.strftime("%Y-%m"), r.hn_stories, r.gh_pushes,
+                         f"{r.hn_share * 100:.4g}", f"{r.gh_share * 100:.4g}",
+                         _cell(r.hn_index, 1), _cell(r.gh_index, 1),
+                         _cell(r.signal_to_code, 3)])
+    return out.getvalue()
+
+
+def csv_file_name(terms: str, start: date, end: date, include_automated: bool) -> str:
+    """A file name that says what was searched, e.g. buzz-vs-build_rust_2021-06_to_2026-05.csv."""
+    slug = re.sub(r"[^a-z0-9]+", "-", terms.lower()).strip("-")[:40].strip("-") or "search"
+    extra = "_with-automated" if include_automated else ""
+    return (f"buzz-vs-build_{slug}_{start.strftime('%Y-%m')}_to_"
+            f"{end.strftime('%Y-%m')}{extra}.csv")
 
 
 def volume_bars(result: SearchResult) -> pd.DataFrame | None:

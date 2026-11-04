@@ -260,6 +260,17 @@ def test_charts_cannot_be_zoomed_dragged_or_toggled(sample_app):
         assert config["doubleClick"] is False
 
 
+def test_results_offer_the_data_as_csv(sample_app):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    buttons = at.get("download_button")
+    assert len(buttons) == 1
+    assert buttons[0].proto.label == "Download data (CSV)"
+    # Clicking it doesn't rerun the page (and so doesn't log the search again).
+    assert buttons[0].proto.ignore_rerun is True
+
+
 def test_buzz_chart_fills_the_width_on_a_phone(sample_app):
     # Long end labels used to stretch the timeline (to 2050 on a phone) so the text fit.
     import json

@@ -417,3 +417,33 @@ def test_range_problem_catches_backwards_and_short_ranges():
     assert range_problem(date(2020, 1, 1), date(2020, 5, 1)) == "Pick a range of at least 6 months."
     assert range_problem(date(2020, 1, 1), date(2020, 6, 1)) is None
     assert range_label(date(2021, 6, 1), date(2026, 5, 1)) == "Jun 2021 – May 2026"
+
+
+def test_csv_has_one_labeled_row_per_month():
+    import csv
+    import io
+    from app.view import csv_data
+    result = replace(BASE, months=(replace(row(JAN), hn_share=0.000041, gh_share=0.0123,
+                                           signal_to_code=1.0),
+                                   replace(row(FEB, 150.0, 120.0), hn_stories=7,
+                                           signal_to_code=1.25),
+                                   row(date(2020, 3, 1), None, None)))
+    rows = list(csv.reader(io.StringIO(csv_data(result))))
+    assert rows[0] == ["Month", "Hacker News stories", "GitHub pushes",
+                       "Hacker News share of all stories (%)", "GitHub share of all pushes (%)",
+                       "Hacker News index (start = 100)", "GitHub index (start = 100)",
+                       "Talk vs. building (HN index / GitHub index)"]
+    assert rows[1] == ["2020-01", "1", "1", "0.0041", "1.23", "100.0", "100.0", "1.0"]
+    assert rows[2] == ["2020-02", "7", "1", "10", "10", "150.0", "120.0", "1.25"]
+    assert rows[3][5:] == ["", "", ""]                # no index: empty cells, not "None"
+
+
+def test_csv_file_name_says_what_was_searched():
+    from app.view import csv_file_name
+    assert csv_file_name("LLM, large language model", JAN, JUN, False) == (
+        "buzz-vs-build_llm-large-language-model_2020-01_to_2020-06.csv")
+    assert csv_file_name("ros, -minecraft", JAN, JUN, True) == (
+        "buzz-vs-build_ros-minecraft_2020-01_to_2020-06_with-automated.csv")
+    assert csv_file_name("c++ / Rust!!" + "x" * 80, JAN, JUN, False).startswith(
+        "buzz-vs-build_c-rust")
+    assert len(csv_file_name("x" * 200, JAN, JUN, False)) < 80
