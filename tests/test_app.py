@@ -484,3 +484,15 @@ def test_no_warm_up_unless_switched_on(sample_app, monkeypatch):
     monkeypatch.delenv("BUZZ_VS_BUILD_WARM_CHIPS", raising=False)
     sample_app.run()
     assert not warm_threads()
+
+
+def test_our_data_tab_explains_the_sources(sample_app):
+    # Nov 4: a tab at the top for strategists and investors who need to trust the numbers.
+    at = sample_app.run()
+    at.switch_page("our_data.py").run()
+    assert not at.exception
+    assert [t.value for t in at.title] == ["Our data"]
+    text = " ".join(md.value for md in at.markdown)
+    for phrase in ("GH Archive", "Algolia", "Jan 2015 – May 2026", "Why GitHub data ends in May 2026",
+                   "No IP addresses", "Download data (CSV)", "87 everyday tech"):
+        assert phrase in text, phrase

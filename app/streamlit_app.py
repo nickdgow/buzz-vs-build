@@ -545,12 +545,22 @@ def cached_counts(terms: tuple[str, ...], start: date, end: date, folder: str,
 
 
 def main() -> None:
-    """The whole page; Streamlit reruns this on every input change."""
+    """Both tabs; Streamlit reruns this on every input change."""
     st.set_page_config(page_title="Buzz vs. Build", layout="wide")
-    st.title("Buzz vs. Build")
-    st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
     if os.environ.get(WARM_ENV) == "1":
         warm_chips(data_dir())
+    page = st.navigation([st.Page(search_page, title="Search", icon=":material/search:",
+                                  default=True),
+                          st.Page("our_data.py", title="Our data", icon=":material/info:",
+                                  url_path="our-data")],
+                         position="top")
+    page.run()
+
+
+def search_page() -> None:
+    """The search tab; Streamlit reruns this on every input change."""
+    st.title("Buzz vs. Build")
+    st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
     # The search box and a time-range dropdown share one row (Nov 4: presets like
     # Google Trends, plus Custom, replacing the From and To dropdowns of Oct 13).
     st.session_state.setdefault(PRESET_KEY, view.DEFAULT_PRESET)

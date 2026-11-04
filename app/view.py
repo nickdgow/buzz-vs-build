@@ -188,6 +188,111 @@ Searches are logged without IP addresses or personal data, to improve the tool.
 """
 
 
+def our_data_text(market_terms: int) -> str:
+    """The Our data page, as Markdown (Nov 4; facts from docs/DATA_NOTES.md)."""
+    return f"""\
+Buzz vs. Build compares how much a technology is **talked about** with how much it
+is **built**, month by month. This page explains where those numbers come from,
+what they leave out, and how to use them in a decision.
+
+### At a glance
+
+| | Talk | Building |
+| --- | --- | --- |
+| **Source** | Hacker News, via the Algolia HN Search API | GH Archive (the public log of GitHub activity), via Google BigQuery |
+| **What's counted** | Stories whose titles match your search | Pushes (code uploads) to repos whose names match |
+| **Size** | About 4.8 million stories since 2006 | About 20 million repos with 2 or more human contributors |
+| **Months shown** | Jan 2015 – May 2026 | Jan 2015 – May 2026 |
+
+Data is monthly. It is not yet refreshed automatically; the GitHub side ends in
+May 2026 for the reason below.
+
+### Where the data comes from
+
+**Hacker News** is a news site run by Y Combinator where engineers, founders, and
+investors share and discuss tech stories. It is an early signal of what the tech
+industry is paying attention to. We use every story's title; comments aren't
+counted.
+
+**GitHub** hosts most of the world's public software projects. GH Archive records
+every public event on GitHub. We count **pushes**, each one a batch of code changes
+uploaded to a project, as the measure of building. Only public projects are
+included.
+
+### What we count, and what we leave out
+
+- **Matches are by name.** A story matches when its title contains your words; a repo
+  matches when its name (owner/project) does. Code, descriptions, and comments
+  aren't searched. Whole words only; commas mean OR; a leading minus leaves a word out.
+- **Bots are removed.** Accounts whose names end in "[bot]", GitHub's marker for
+  automated apps such as dependabot, are dropped.
+- **Solo projects are removed.** A repo counts only if 2 or more people pushed code
+  or opened pull requests in it in at least one month, so one-person experiments
+  don't swamp the signal.
+- **Automated repos are left out by default.** Some repos are updated by scripts,
+  not people: package indexes, mirrors, status feeds. A repo is treated as automated
+  when its typical month has more than 300 pushes per contributor. They are 0.02% of
+  repos but 16% of pushes. A switch under each chart puts them back in.
+- **Nothing before 2015.** Older GitHub records lack the project owner's name, which
+  would make matches jump in January 2015 for reasons that have nothing to do with
+  the topic.
+
+### How to read the numbers
+
+- **Share, not counts.** Hacker News and GitHub both grew a lot, so raw counts
+  mostly show that growth. We use the topic's **share** of all stories (or pushes)
+  that month.
+- **3-month average.** Each share is averaged with the two months before it, to
+  smooth out one-off spikes. So the index can dip in a month when that month's
+  share rose.
+- **Index (start = 100).** Both lines start at 100 in your first month. A line at 150
+  means that share is 50% higher than at the start.
+- **Talk vs. building.** The Hacker News index divided by the GitHub index. Above 1,
+  talk grew faster than building. It often sits above 1 for every topic, because
+  GitHub keeps filling with projects whose names mention no technology, so compare
+  it with the typical topic shown on the tile, not with 1.
+- **The verdict.** Your topic is ranked against up to {market_terms} everyday tech
+  topics over the same dates. It reads **talk ahead** or **building ahead** only when
+  your topic is more extreme than 9 in 10 of them, and only for ranges of 3 years
+  or more.
+
+### Using it in a decision
+
+**Good for:** spotting when attention and developer adoption pull apart, comparing
+two technologies on the same footing, and checking whether a trend you're hearing
+about shows up in what developers are building.
+
+**Use with care:**
+- Hacker News leans toward software and startups. Hardware, biotech, and industrial
+  topics are under-represented.
+- Much enterprise and industrial work happens in private code, which GitHub's public
+  data can't see.
+- Mature tools rarely appear in new project names, so established technologies can
+  look flat.
+- Projects named without your words are missed. Try several terms (✦ Suggest terms
+  helps).
+- The numbers show what moved together, not what caused what.
+
+**Citing it:** "Buzz vs. Build (buzzvsbuild.com), Hacker News and GH Archive data
+through May 2026." Every search has a **Download data (CSV)** button with the
+monthly numbers behind the chart.
+
+### Why GitHub data ends in May 2026
+
+In mid-2025, GH Archive's record of pull requests began collapsing (from about
+345,000 a day to about 7,000 by July 2026), and our 2-contributor rule partly
+depends on them. After May 2026, too many real projects drop out for the numbers to
+be trusted. Push records continue, and a fix that counts contributors from pushes
+alone is planned. (A separate one-time drop of about 28% in all GitHub events in
+June 2025 mostly cancels out, because every number here is a share.)
+
+### Privacy
+
+Searches are logged (the words, dates, and settings, with the time to the minute)
+to improve the tool. No IP addresses, accounts, or other personal data are kept.
+"""
+
+
 def chart_data(result: SearchResult) -> pd.DataFrame | None:
     """Buzz-vs-code rows (month, series, index); None if either index is missing.
 
