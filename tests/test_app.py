@@ -204,6 +204,27 @@ def test_volume_card_appears_beside_the_ratio_slot(sample_app):
     assert any(md.value == "**Buzz vs. code**" for md in at.markdown)
 
 
+def test_charts_cannot_be_zoomed_dragged_or_toggled(sample_app):
+    # A stray click or drag used to zoom a chart or hide a line, with no obvious way back.
+    import json
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    charts = at.get("plotly_chart")
+    assert len(charts) == 2
+    for chart in charts:
+        layout = json.loads(chart.proto.spec)["layout"]
+        config = json.loads(chart.proto.config)
+        assert layout["dragmode"] is False
+        assert layout["legend"]["itemclick"] is False
+        assert layout["legend"]["itemdoubleclick"] is False
+        axes = [value for key, value in layout.items() if key.startswith(("xaxis", "yaxis"))]
+        assert axes and all(axis["fixedrange"] is True for axis in axes)
+        assert config["displayModeBar"] is False
+        assert config["scrollZoom"] is False
+        assert config["doubleClick"] is False
+
+
 from core import assist  # noqa: E402  (kept beside the tests that patch it)
 from core.assist import SuggestedTerm, Suggestion  # noqa: E402
 

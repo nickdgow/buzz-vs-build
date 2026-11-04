@@ -147,6 +147,18 @@ def show_notes(result: SearchResult) -> None:
         st.warning(view.escape_markdown(note))
 
 
+# No toolbar, scroll zoom, or double-click reset: the charts are locked in place.
+CHART_CONFIG = {"displayModeBar": False, "scrollZoom": False, "doubleClick": False}
+
+
+def show_figure(fig: go.Figure) -> None:
+    """Show a chart locked in place: hovering shows numbers; clicks and drags change nothing."""
+    fig.update_layout(dragmode=False, legend={"itemclick": False, "itemdoubleclick": False})
+    fig.update_xaxes(fixedrange=True)
+    fig.update_yaxes(fixedrange=True)
+    st.plotly_chart(fig, config=CHART_CONFIG)
+
+
 def show_chart(result: SearchResult) -> bool:
     """The buzz-vs-code card, each line labeled at its end.
 
@@ -171,7 +183,7 @@ def show_chart(result: SearchResult) -> bool:
                                font={"color": COLORS[series]})
         fig.update_layout(hovermode="x unified", legend={"orientation": "h", "y": 1.1, "x": 0},
                           margin={"r": 120})
-        st.plotly_chart(fig)
+        show_figure(fig)
     return True
 
 
@@ -210,7 +222,7 @@ def show_ratio(result: SearchResult, typical: dict[date, float]) -> None:
                          title="× the typical topic")
         fig.update_layout(barmode="overlay", bargap=0.25,
                           legend={"orientation": "h", "y": 1.15, "x": 0})
-        st.plotly_chart(fig)
+        show_figure(fig)
 
 
 def show_volume(result: SearchResult) -> None:
@@ -228,7 +240,7 @@ def show_volume(result: SearchResult) -> None:
         fig.add_bar(x=data["quarter"], y=data["gh_pushes"], marker_color=COLORS[view.GH],
                     hovertemplate="%{x|%b %Y}: %{y:,} pushes<extra></extra>", row=2, col=1)
         fig.update_layout(showlegend=False, bargap=0.25)
-        st.plotly_chart(fig)
+        show_figure(fig)
 
 
 def show_automated(result: SearchResult) -> None:
