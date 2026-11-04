@@ -33,6 +33,17 @@ memory, not CPUs, so it wouldn't speed up searches that arrive together. If
 traffic grows, a plan with more CPUs is the fix. Lightsail can resize a server
 from a snapshot.
 
+**On the real server (Nov 3): a new search takes about 14 s**, not 2.6 s. The
+laptop test missed this because the laptop's fast disk and spare memory hid it.
+Measured with `vmstat`: no CPU throttling by AWS (steal 0), CPUs fully busy,
+and a quarter of the time waiting on disk, because 2.1 GB of data can't stay
+in 1.9 GB of memory. Per search: HN title match 3.5 s; GitHub name match 4.8 s;
+GitHub monthly pushes for the matches about 6–9 s (reads most of the 90M-row
+file each time). A quick "contains the word" pre-check before the pattern match
+cut the name match to about 2 s with identical results (not built yet).
+Decision: launch anyway, with the Try chips warmed at start-up and an honest
+"about 15 seconds" message, then speed up the search as the next task.
+
 ## First-time setup
 
 ### 1. Create the server (Lightsail console)
@@ -105,6 +116,10 @@ docker compose logs -f caddy     # watch for "certificate obtained successfully"
 ```
 
 Open `https://<domain>` on a phone. Done when it loads in under 3 seconds.
+That first visit also starts the Try-chip warm-up (about 45 s); after it, chip
+clicks are instant. The warm-up runs once per app start, so open the site
+after every deploy or restart; the log says `Warmed 3 Try chips`
+(`docker compose logs app | grep Warmed`).
 
 ## Updating
 
