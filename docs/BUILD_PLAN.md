@@ -136,10 +136,12 @@ Add one AI feature that clearly earns its place, then put the app online.
 
 **Deploy (~6 hours, original Phase 5 minus automation)**
 
-- [ ] Rent a ~2 vCPU / 4 GB server (about $5–10 a month); check current prices at signup. Oct 30: prices have roughly doubled; AWS Lightsail chosen at $12 (2 GB) or $24 (4 GB), sized by a local 2 GB memory test (a search peaks at ~370 MB). Hetzner, the cheap option, was sold out. Steps in `docs/DEPLOY.md`
-- [ ] Package with Docker; put Caddy in front for automatic HTTPS (files written Oct 30; local Docker test pending)
-- [ ] Copy the Parquet files up manually; store the API key as a server environment variable
-- [ ] Buy a custom domain (about $10–15 a year); it reads better than a hosting subdomain
+- [x] Rent a ~2 vCPU / 4 GB server (about $5–10 a month); check current prices at signup. Oct 30: prices have roughly doubled; AWS Lightsail chosen at $12 (2 GB) or $24 (4 GB), sized by a local 2 GB memory test (a search peaks at ~370 MB). Hetzner, the cheap option, was sold out. Steps in `docs/DEPLOY.md` (Nov 3: $12 plan, Ohio)
+- [x] Package with Docker; put Caddy in front for automatic HTTPS (Nov 3; local Docker test passed)
+- [x] Copy the Parquet files up manually; store the API key as a server environment variable (Nov 3)
+- [x] Buy a custom domain (about $10–15 a year); it reads better than a hosting subdomain (Nov 3: buzzvsbuild.com, Porkbun, $11.81/year)
+
+**Launched Nov 3 at https://buzzvsbuild.com**, two days after the Nov 1 target. The page loads in about 0.3 s. A new search takes about 14 s on the server (repeats and Try chips are instant); speeding it up is the next engineering task (`docs/DEPLOY.md`).
 
 **Search logging (~1 hour)**
 

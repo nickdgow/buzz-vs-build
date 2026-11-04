@@ -2,7 +2,8 @@
 
 How the public site runs, and the steps to set it up or update it. Chosen
 Oct 30, 2026: AWS Lightsail, Ubuntu, Docker, and Caddy for HTTPS. The server,
-`buzz-vs-build`, was created Nov 3 in Ohio (us-east-2a).
+`buzz-vs-build`, was created Nov 3 in Ohio (us-east-2a). **Live Nov 3 at
+https://buzzvsbuild.com** (domain from Porkbun, $11.81/year, auto-renew on).
 
 ## How it fits together
 
@@ -84,8 +85,8 @@ mkdir -p ~/buzz-vs-build/data
 ### 3. Copy the code and data (from the laptop)
 
 ```bash
-# Code: only files Git tracks, so .env and secrets can't come along
-git archive main | ssh -i $KEY $SERVER 'tar -x -C ~/buzz-vs-build'
+# Code: only files Git tracks (as last committed), so .env and secrets can't come along
+git archive HEAD | ssh -i $KEY $SERVER 'tar -x -C ~/buzz-vs-build'
 # Data: only the files the app reads (about 2.1 GB; not gh_repo_month.parquet)
 rsync -avP -e "ssh -i $KEY" data/{hn_stories,hn_totals,gh_repo_names,gh_name_month,gh_automated_month,gh_totals,reference_month}.parquet $SERVER:~/buzz-vs-build/data/
 ```
@@ -104,9 +105,16 @@ Then `chmod 600 .env` so only your user can read it.
 
 ### 5. Point the domain at the server
 
-At the domain registrar, add an **A record** for the domain (and `www` if
-wanted) pointing to the static IP. Check with `dig +short <domain>` until it
-returns the IP; this can take a few minutes to a few hours.
+At Porkbun: Domain Management → the domain → **DNS**.
+
+1. Delete the two parking records: **ALIAS** (domain → `uixie.porkbun.com`) and
+   **CNAME** (`*` → `uixie.porkbun.com`). Keep the MX and TXT records (free
+   email forwarding) and any `_acme-challenge` TXT leftovers (harmless).
+2. Add an **A** record: Host empty, Answer = the static IP.
+3. Add an **A** record: Host `www`, Answer = the static IP.
+
+Check with `dig +short <domain>` until it returns the IP. On Nov 3 this took
+under 5 minutes.
 
 ### 6. Start it
 
@@ -114,6 +122,10 @@ returns the IP; this can take a few minutes to a few hours.
 cd ~/buzz-vs-build && docker compose up -d --build
 docker compose logs -f caddy     # watch for "certificate obtained successfully"
 ```
+
+Caddy gets one certificate for the domain and one for `www` (about 5 seconds on
+Nov 3) and renews them by itself. `http://` and `www.` both forward to
+`https://<domain>`.
 
 Open `https://<domain>` on a phone. Done when it loads in under 3 seconds.
 That first visit also starts the Try-chip warm-up (about 45 s); after it, chip
