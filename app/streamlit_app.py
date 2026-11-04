@@ -21,6 +21,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
+from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
 from app import searchlog, view
 from core import assist
@@ -33,6 +34,8 @@ from pipeline.build_reference import REFERENCE_TERMS
 
 EXAMPLE = "robotics, ros"
 DEFAULT_START = date(2020, 1, 1)
+WARM_ENV = "BUZZ_VS_BUILD_WARM_CHIPS"   # "1": run the Try chips at start-up (the server)
+SEARCHING = "Searching… a new topic takes about 15 seconds; repeats are instant."
 DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
 # The toggle's value lives under its own key: Streamlit drops a widget's state
 # on any run that doesn't draw it (a warning instead of a result, say).
@@ -78,6 +81,31 @@ def cached_search(terms: str, start: date, end: date, include_automated: bool, f
     data rebuild never serves a stale result (search spec carry-over)."""
     with connection(folder).cursor() as cur:
         return search(terms, start, end, con=cur, include_automated=include_automated)
+
+
+@st.cache_resource(show_spinner=False)
+def warm_chips(folder: str) -> threading.Thread:
+    """Run each Try chip's default search once per app process, in the background.
+
+    A new search takes about 14 s on the 2-CPU server (docs/DEPLOY.md), so this
+    keeps the first visitor to click a chip from waiting. Turned on by WARM_ENV,
+    which only the Docker image sets. Never logs a search; any error is left for
+    the visitor's own search to report.
+    """
+    def run() -> None:
+        try:
+            builds = build_ids(connection(folder))
+            cached_reference(folder, builds, reference_stamp(Path(folder)))
+            for _, chip_terms in view.TRY_CHIPS:
+                cached_search(chip_terms, DEFAULT_START, LAST_MONTH, False, folder, builds)
+            LOG.info("Warmed %d Try chips", len(view.TRY_CHIPS))
+        except Exception:   # a warm-up must never break the page
+            LOG.exception("Warming the Try chips failed")
+
+    thread = threading.Thread(target=run, name="warm-chips", daemon=True)
+    add_script_run_ctx(thread, get_script_run_ctx())
+    thread.start()
+    return thread
 
 
 @st.cache_resource
@@ -423,6 +451,8 @@ def main() -> None:
     st.set_page_config(page_title="Buzz vs. Build", layout="wide")
     st.title("Buzz vs. Build")
     st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
+    if os.environ.get(WARM_ENV) == "1":
+        warm_chips(data_dir())
     # The search box and a range button share one row; the button shows the range
     # and opens From and To dropdowns (Oct 13 design change, replacing the slider).
     st.session_state.setdefault(START_KEY, DEFAULT_START)
@@ -476,7 +506,7 @@ def main() -> None:
     folder = data_dir()
     include_automated = st.session_state.get(INCLUDE_KEY, False)   # the toggle, from the last run
     try:
-        with st.spinner("Searching…"):
+        with st.spinner(SEARCHING):
             builds = build_ids(connection(folder))
             result = cached_search(terms, start, end, include_automated, folder, builds)
             reference = cached_reference(folder, builds, reference_stamp(Path(folder)))

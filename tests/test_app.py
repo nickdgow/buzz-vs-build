@@ -371,3 +371,32 @@ def test_assist_searches_are_logged_as_assist(assist_app):
     at.button(key="suggest").click().run()
     at.button(key="assist_search").click().run()
     assert logged()[-1]["source"] == "assist"
+
+
+def warm_threads() -> list:
+    """Running Try-chip warm-up threads (named in app/streamlit_app.py)."""
+    import threading
+    return [t for t in threading.enumerate() if t.name == "warm-chips"]
+
+
+def test_server_warms_the_try_chips_without_logging_them(sample_app, monkeypatch, caplog):
+    import logging
+    caplog.set_level(logging.INFO)
+    monkeypatch.setenv("BUZZ_VS_BUILD_WARM_CHIPS", "1")
+    at = sample_app.run()
+    for thread in warm_threads():
+        thread.join(timeout=30)
+    assert not at.exception
+    assert not warm_threads()
+    assert "Warmed 3 Try chips" in caplog.text
+    assert logged() == []                       # a warm-up isn't a visitor's search
+    at.button[1].click().run()                  # the Python chip, now from the cache
+    assert not at.exception
+    assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth",
+                                            "Talk vs. building"]
+
+
+def test_no_warm_up_unless_switched_on(sample_app, monkeypatch):
+    monkeypatch.delenv("BUZZ_VS_BUILD_WARM_CHIPS", raising=False)
+    sample_app.run()
+    assert not warm_threads()

@@ -3,6 +3,8 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# Run the Try chips' searches on the first page load, so later chip clicks are instant.
+ENV BUZZ_VS_BUILD_WARM_CHIPS=1
 WORKDIR /app
 
 COPY requirements-app.txt .
