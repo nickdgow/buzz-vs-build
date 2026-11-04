@@ -160,6 +160,21 @@ Package the story so a visitor gets the point in two minutes without clicking an
 
 **Done when:** you can walk someone from problem to live demo to trade-offs in 5 minutes.
 
+## UI pass and feature ideas (added Nov 4, after launch)
+
+Ideas from comp research (Google Trends, Exploding Topics, Glimpse, and others), ranked
+for the audience: corporate strategists and investors tracking technology adoption.
+
+- [x] Charts locked against stray clicks and drags; main chart fits phone width (Nov 3)
+- [x] **Our data tab** (rank 1): sources, exclusions, how to read and cite the numbers (Nov 4)
+- [x] **CSV download** (rank 3): each search's monthly numbers (Nov 4)
+- [x] **Time presets** (rank 4): Past 1/2/3/5/10 years, All, Custom dialog; default Past 5 years; the LLM chip uses 3 years (Nov 4)
+- [ ] **Categories with top movers** (rank 2, ~8–12 h): pick a category, see its topics ranked by growth and verdict, calculated ahead of time so they load instantly. Next.
+- [ ] **Summary card** (rank 5, ~4 h): an AI summary of what *our data* shows for the search, not a general description of the topic
+- [ ] **Sub-term breakdown** (rank 6, ~5 h): which terms drive a topic (replaces the "topic map" idea)
+- [ ] **Forecast** (rank 7): test first: forecast the last 12 months from earlier data and compare with "stays the same"; build only if it clearly wins (paid-tier candidate)
+- Not now: top searches (rank 8: no log history yet; revisit Feb 2027) and a geography chart (rank 9: neither source has location data)
+
 ## Technical fixes folded in
 
 Five issues in the original plan that would cost time or credibility if found late.
