@@ -379,16 +379,14 @@ def warm_threads() -> list:
     return [t for t in threading.enumerate() if t.name == "warm-chips"]
 
 
-def test_server_warms_the_try_chips_without_logging_them(sample_app, monkeypatch, caplog):
-    import logging
-    caplog.set_level(logging.INFO)
+def test_server_warms_the_try_chips_without_logging_them(sample_app, monkeypatch, capsys):
     monkeypatch.setenv("BUZZ_VS_BUILD_WARM_CHIPS", "1")
     at = sample_app.run()
     for thread in warm_threads():
         thread.join(timeout=30)
     assert not at.exception
     assert not warm_threads()
-    assert "Warmed 3 Try chips" in caplog.text
+    assert "Warmed 3 Try chips" in capsys.readouterr().out
     assert logged() == []                       # a warm-up isn't a visitor's search
     at.button[1].click().run()                  # the Python chip, now from the cache
     assert not at.exception

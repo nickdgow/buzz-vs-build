@@ -98,7 +98,8 @@ def warm_chips(folder: str) -> threading.Thread:
             cached_reference(folder, builds, reference_stamp(Path(folder)))
             for _, chip_terms in view.TRY_CHIPS:
                 cached_search(chip_terms, DEFAULT_START, LAST_MONTH, False, folder, builds)
-            LOG.info("Warmed %d Try chips", len(view.TRY_CHIPS))
+            # print, not LOG.info: the server's log shows only warnings and up.
+            print(f"Warmed {len(view.TRY_CHIPS)} Try chips", flush=True)
         except Exception:   # a warm-up must never break the page
             LOG.exception("Warming the Try chips failed")
 
