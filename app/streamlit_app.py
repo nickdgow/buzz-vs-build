@@ -99,8 +99,9 @@ def warm_chips(folder: str) -> threading.Thread:
         try:
             builds = build_ids(connection(folder))
             cached_reference(folder, builds, reference_stamp(Path(folder)))
-            for _, chip_terms in view.TRY_CHIPS:
-                cached_search(chip_terms, DEFAULT_START, LAST_MONTH, False, folder, builds)
+            for _, chip_terms, preset in view.TRY_CHIPS:
+                start, end = view.preset_range(preset, FIRST_MONTH, LAST_MONTH)
+                cached_search(chip_terms, start, end, False, folder, builds)
             # print, not LOG.info: the server's log shows only warnings and up.
             print(f"Warmed {len(view.TRY_CHIPS)} Try chips", flush=True)
         except Exception:   # a warm-up must never break the page
@@ -311,10 +312,13 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None,
     repos.markdown(view.repo_list(result.top_repos))
 
 
-def choose(terms: str) -> None:
-    """A Try chip's click: put its search in the box; the rerun then searches it."""
+def choose(terms: str, preset: str) -> None:
+    """A Try chip's click: put its search and time range in place; the rerun searches it."""
     st.session_state[TERMS_KEY] = terms
     st.session_state[SOURCE_KEY] = "chip"
+    st.session_state[PRESET_KEY] = preset
+    st.session_state[START_KEY], st.session_state[END_KEY] = view.preset_range(
+        preset, FIRST_MONTH, LAST_MONTH)
 
 
 def typed() -> None:
@@ -562,8 +566,9 @@ def main() -> None:
     chips_col, about_col = st.columns([2, 1])
     with chips_col:
         st.caption("Try:")
-        for column, (label, chip_terms) in zip(st.columns(len(view.TRY_CHIPS)), view.TRY_CHIPS):
-            column.button(label, on_click=choose, args=(chip_terms,))
+        for column, (label, chip_terms, preset) in zip(st.columns(len(view.TRY_CHIPS)),
+                                                       view.TRY_CHIPS):
+            column.button(label, on_click=choose, args=(chip_terms, preset))
     with about_col.expander("How this works"):
         st.markdown(view.about_text(len(REFERENCE_TERMS)))
     note = st.session_state.get(ASSIST_NOTE_KEY)

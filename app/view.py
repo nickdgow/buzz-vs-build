@@ -20,10 +20,13 @@ from core.verdict import Verdict
 DASH = "—"
 NO_MATCHES = "No matches."
 HN, GH = "Hacker News", "GitHub"
-# One-click searches for first-time visitors (chosen Oct 13): one verdict
-# (building ahead), one typical result, and one guardrail (no verdict yet).
-TRY_CHIPS = (("Blockchain", "blockchain"), ("Python", "python"),
-             ("LLM", "llm, large language model"))
+# One-click searches for first-time visitors, each with its time range (chosen
+# Oct 13; ranges Nov 4). Blockchain gives a verdict (building ahead), Python a
+# typical result. LLM uses 3 years: it barely existed before 2023, so over 5 years
+# it grew from almost nothing (+5,000,000% on GitHub) and showed only a guardrail.
+TRY_CHIPS = (("Blockchain", "blockchain", "Past 5 years"),
+             ("Python", "python", "Past 5 years"),
+             ("LLM", "llm, large language model", "Past 3 years"))
 # Time-range presets (Nov 4), counted back from the last month of data; None = all
 # of it. Under 3 years there's no verdict (core.verdict), so those say "chart only".
 RANGE_PRESETS = {"Past year (chart only)": 12, "Past 2 years (chart only)": 24,

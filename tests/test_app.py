@@ -150,6 +150,8 @@ def test_try_chips_fill_the_search_and_run_it(sample_app):
     at.button[2].click().run()
     assert not at.exception
     assert at.text_input[0].value == "llm, large language model"
+    assert at.selectbox(key="range_preset").value == "Past 3 years"     # the chip's own range
+    assert at.session_state["start"] == date(2023, 6, 1)
     assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth",
                                             "Talk vs. building"]
 

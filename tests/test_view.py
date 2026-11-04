@@ -254,10 +254,13 @@ def test_about_text_explains_why_tile_and_verdict_can_differ():
     assert "A talk-ahead or building-ahead verdict is shown only when" in text
 
 
-def test_try_chips_show_a_verdict_a_typical_result_and_a_guardrail():
-    # Chosen Oct 13: blockchain (building ahead), python (typical), LLM (no verdict yet).
-    assert TRY_CHIPS == (("Blockchain", "blockchain"), ("Python", "python"),
-                         ("LLM", "llm, large language model"))
+def test_try_chips_each_carry_a_time_range():
+    # Chosen Oct 13; ranges Nov 4 (LLM over 5 years grew from almost nothing).
+    assert TRY_CHIPS == (("Blockchain", "blockchain", "Past 5 years"),
+                         ("Python", "python", "Past 5 years"),
+                         ("LLM", "llm, large language model", "Past 3 years"))
+    from app.view import RANGE_PRESETS
+    assert all(preset in RANGE_PRESETS for _, _, preset in TRY_CHIPS)
 
 
 def quarterly(start: date, end: date, ratios=None) -> SearchResult:
