@@ -88,7 +88,7 @@ mkdir -p ~/buzz-vs-build/data
 # Code: only files Git tracks (as last committed), so .env and secrets can't come along
 git archive HEAD | ssh -i $KEY $SERVER 'tar -x -C ~/buzz-vs-build'
 # Data: only the files the app reads (about 2.1 GB; not gh_repo_month.parquet)
-rsync -avP -e "ssh -i $KEY" data/{hn_stories,hn_totals,gh_repo_names,gh_name_month,gh_automated_month,gh_totals,reference_month}.parquet $SERVER:~/buzz-vs-build/data/
+rsync -avP -e "ssh -i $KEY" data/{hn_stories,hn_totals,gh_repo_names,gh_name_month,gh_automated_month,gh_totals,reference_month,category_topics}.parquet $SERVER:~/buzz-vs-build/data/
 ```
 
 ### 4. Add the secrets file (on the server)
@@ -138,8 +138,12 @@ after every deploy or restart; the log says `Warmed 3 Try chips`
 - **Code:** repeat the `git archive` line in step 3, then
   `docker compose up -d --build` on the server.
 - **Data:** `rsync` the changed files; the app checks build IDs on every search,
-  so a half-copied set shows an error instead of wrong numbers. Then
-  `docker compose restart app` to clear the cache.
+  so a half-copied set shows an error instead of wrong numbers. After any data
+  rebuild, also rebuild `reference_month.parquet` (`python -m pipeline.build_reference`)
+  and `category_topics.parquet` (`python -m pipeline.build_categories`, about 10
+  minutes, local); a stale category file hides the landing view's cards and
+  category tables (the Try chips stand in). Then `docker compose restart app` to
+  clear the cache.
 - **Search log:** `rsync -e "ssh -i $KEY" $SERVER:~/buzz-vs-build/data/search_log.jsonl data/server_search_log.jsonl`
 
 ## Useful commands (on the server)

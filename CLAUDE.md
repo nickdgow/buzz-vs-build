@@ -73,6 +73,10 @@ docs/       BUILD_PLAN.md
 - `reference_month.parquet`: the verdict's market, monthly averages for 87
   everyday tech terms, built by `python -m pipeline.build_reference` after any
   data rebuild (it records the HN and GitHub build IDs; stale means no verdict).
+- `category_topics.parquet`: the Browse by category tables and the landing
+  view's story and gap cards: 82 topics' 12-month change, labels, and best
+  time range, built by `python -m pipeline.build_categories` after any data
+  rebuild (records the HN and GitHub build IDs; stale means the Try chips show).
 - `search_log.jsonl`: one line per new search (UTC minute, search text, source,
   dates, automated toggle, verdict shown); no IP addresses or personal data
   (`app/searchlog.py`). On the server it must live on a persistent disk.
@@ -114,4 +118,10 @@ assist (`core/assist.py`; chosen over Haiku on quality, Oct 14); later, a small 
   and a How this works panel; renamed to Buzz vs. Build. Next: the rest of the
   Week 3 app (Try chips, talk-vs-building chart, volume bars), then the
   3-person test.
+- **Week 4–5 (Oct 26 – Nov 8).** Launched Nov 3 at https://buzzvsbuild.com (AWS
+  Lightsail, Docker, Caddy; `docs/DEPLOY.md`). Nov 4: charts locked, time
+  presets, CSV download, Our data tab. Nov 5: Browse by category (9 categories,
+  12-month change vs the typical topic) and the editorial redesign. Next: the
+  launch kit (README, demo video, case study), the 3-person user test, and
+  speeding up new searches (about 14 s on the server).
 - Update this section at the end of each week.

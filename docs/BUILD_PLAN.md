@@ -169,7 +169,8 @@ for the audience: corporate strategists and investors tracking technology adopti
 - [x] **Our data tab** (rank 1): sources, exclusions, how to read and cite the numbers (Nov 4)
 - [x] **CSV download** (rank 3): each search's monthly numbers (Nov 4)
 - [x] **Time presets** (rank 4): Past 1/2/3/5/10 years, All, Custom dialog; default Past 5 years; the LLM chip uses 3 years (Nov 4)
-- [ ] **Categories with top movers** (rank 2, ~8–12 h): pick a category, see its topics ranked by growth and verdict, calculated ahead of time so they load instantly. Next.
+- [x] **Categories with top movers** (rank 2): nine categories, topics ranked by 12-month change against the typical topic, calculated ahead of time (Nov 5; `docs/specs/2026-11-04-categories-design.md`)
+- [x] **Editorial redesign** (Nov 5): tagline, story and gap cards, off-white light mode and a dark mode, Fraunces and Inter, logo top left, results restyled (`docs/specs/2026-11-04-editorial-redesign-design.md`)
 - [ ] **Summary card** (rank 5, ~4 h): an AI summary of what *our data* shows for the search, not a general description of the topic
 - [ ] **Sub-term breakdown** (rank 6, ~5 h): which terms drive a topic (replaces the "topic map" idea)
 - [ ] **Forecast** (rank 7): test first: forecast the last 12 months from earlier data and compare with "stays the same"; build only if it clearly wins (paid-tier candidate)

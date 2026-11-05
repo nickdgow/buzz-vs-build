@@ -321,6 +321,25 @@ included.
   your topic is more extreme than 9 in 10 of them, and only for ranges of 3 years
   or more.
 
+### Categories and 12-month change
+
+The **Browse by category** chips group about 80 topics into nine domains. Each
+table ranks its topics by **12-month change**: the topic's share (3-month
+average) for the latest months of data against the same months a year earlier,
+on each platform.
+
+- **Compared with the typical topic.** Over the past year the typical topic's
+  share fell on both sites, as AI took a bigger slice of each; each table's
+  caption shows by how much. A side reads **outpacing** when it beats 4 in 5
+  typical topics, and **lagging** when it trails 4 in 5. So a small rise can be
+  outpacing, and a small fall can be typical.
+- **Thin data:** fewer than 50 stories or 50 repos in the year, so no label.
+- **New this year:** no talk or no building a year earlier, so there's no change
+  to measure yet.
+- **The cards on the Search page** show the topics where talk and building pull
+  apart the most, among those with at least 100 stories and 100 repos in the year.
+- Clicking a topic opens its full chart over the longest range its data supports.
+
 ### Using it in a decision
 
 **Good for:** spotting when attention and developer adoption pull apart, comparing
