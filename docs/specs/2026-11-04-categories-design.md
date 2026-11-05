@@ -57,7 +57,7 @@ Local recon, no paid calls (scripts and output in the session scratchpad):
 | Labels | A side is **rising** above the typical topics' 80th percentile and **fading** below the 20th; otherwise **normal** (see Signal below) | Labels only clear outliers, like the verdict |
 | Evidence | A topic needs at least 50 HN stories and 50 active repos in the last 12 months for a label; otherwise "Thin data" | The verdict's evidence rule, scaled to 12 months |
 | Speed | Built ahead of time into one file; the page only reads it | Instant tables despite 14 s searches |
-| Topic click | Puts the topic's terms in the search box and searches with the current time range | Same as typing it; the range stays the visitor's choice |
+| Topic click | Puts the topic's terms in the search box and searches with a range that fits the topic (changed by the redesign, call 2) | New topics start from zero over long ranges; the visitor can still change the range |
 
 ## Categories (names approved Nov 4)
 
