@@ -1,7 +1,7 @@
 # Editorial redesign
 
 Nov 4, 2026 · Post-launch UI pass · Direction A ("Editorial") chosen in
-conversation from six mockups (A–C, D–F); this file is the record. Builds on
+conversation from six mockups (A–C, D–F); approved Nov 4; this file is the record. Builds on
 `2026-11-04-categories-design.md`, which it restyles and depends on.
 
 ## Why
@@ -76,8 +76,8 @@ reveal depth only as the visitor engages.
   └───────────────────┘ └───────────────────┘ └────────────────────┘
 ```
 
-- **Tagline:** large serif, two lines. Proposed copy "Hype is loud. Code is
-  honest." (Claude's proposal; final copy is the user's call, see open items).
+- **Tagline:** large serif, two lines: "Hype is loud. Code is honest." (chosen
+  Nov 4; easy to change later).
 - **Explainer line:** one sentence, with *talking about* in orange and
   *building* in blue.
 - **Search row:** the search box (large, white, rounded), ✦ Suggest terms when
@@ -148,6 +148,3 @@ Exact CSS selectors, spacing scale, the card sentence wording rules, the slim
 header's exact look, chart margins, and file layout (a small `app/style.py` for
 CSS and an `app/landing.py` for the landing view are suggested).
 
-## Open items for the user
-
-- Final tagline copy.
