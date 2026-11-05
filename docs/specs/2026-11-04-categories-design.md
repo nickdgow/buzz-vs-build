@@ -1,7 +1,7 @@
 # Browse by category design
 
-Nov 4, 2026 · Post-launch UI pass, feature rank 2 · Category names approved in
-conversation; this file is the record of the rest.
+Nov 4, 2026 · Post-launch UI pass, feature rank 2 · Approved in conversation
+Nov 4; this file is the record.
 
 ## Why
 
@@ -106,6 +106,8 @@ Typical topic: talk −17%, building −22%
   *Talk rising* (building normal or fading), *Building rising* (talk normal or
   fading), *Fading on both*, *Talk fading*, *Building fading*, *Typical*
   (both normal), or *Thin data*. Text labels, not color alone.
+- **Hover:** the row under the pointer gets an outline before it's clicked, so
+  it's clear each row is clickable (requested Nov 4).
 - **Click a topic:** its search runs (spinner as usual); the table hides and the
   normal result shows; the category chip stays selected so the table comes back
   with one click. The search log records these as source `category`.
