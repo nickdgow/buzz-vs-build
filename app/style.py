@@ -64,6 +64,11 @@ CSS = f"""<style>
 
 .st-key-bvb-range [data-testid="stCaptionContainer"] p {{ white-space: nowrap; }}
 
+/* Result cards: every bordered box is keyed bvbcard-* in app/streamlit_app.py. */
+[class*="st-key-bvbcard"] {{ background: var(--bvb-card); border-color: var(--bvb-line) !important;
+  border-radius: 14px; }}
+.st-key-back_home button {{ padding-left: 0; color: var(--bvb-muted); }}
+
 /* Landing hero */
 .bvb-hero {{ padding: 1.5rem 0 .25rem; }}
 .bvb-tagline {{ font-family: {SERIF} !important; font-weight: 650; color: var(--bvb-ink);

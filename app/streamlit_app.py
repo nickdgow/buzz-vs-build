@@ -158,7 +158,7 @@ def show_verdict(v: Verdict, result: SearchResult) -> None:
     """The verdict card: the verdict block or the muted line; nothing (logged) without a market."""
     block = view.verdict_block(v)
     if block is not None:
-        with st.container(border=True):
+        with st.container(border=True, key="bvbcard-verdict"):
             st.markdown(f"**{block.headline}**")
             st.markdown(block.detail)
             st.markdown(f"*{block.meaning}*")
@@ -166,7 +166,7 @@ def show_verdict(v: Verdict, result: SearchResult) -> None:
         return
     line = view.verdict_line(v, result)
     if line is not None:
-        with st.container(border=True):
+        with st.container(border=True, key="bvbcard-verdict-line"):
             st.caption(line)
     elif v.kind == "no_market":
         LOG.warning(NO_MARKET)
@@ -215,7 +215,7 @@ def show_chart(result: SearchResult) -> bool:
     chart = view.chart_data(result)
     if chart is None:
         return False
-    with st.container(border=True):
+    with st.container(border=True, key="bvbcard-chart"):
         st.markdown("**Buzz vs. code**")
         st.caption(view.CHART_CAPTION)   # says the lines start at 100, so no axis title
         fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
@@ -236,7 +236,7 @@ def show_ratio(result: SearchResult, typical: dict[date, float]) -> None:
     data = view.ratio_bars(result, typical)
     if data is None:
         return
-    with st.container(border=True):
+    with st.container(border=True, key="bvbcard-ratio"):
         st.markdown("**Talk vs. building, compared with the typical topic**")
         st.caption(view.RATIO_SUBTITLE)
         fig = go.Figure()
@@ -274,7 +274,7 @@ def show_volume(result: SearchResult) -> None:
     data = view.volume_bars(result)
     if data is None:
         return
-    with st.container(border=True):
+    with st.container(border=True, key="bvbcard-volume"):
         st.markdown("**How much matched**")
         st.caption(view.VOLUME_SUBTITLE)
         fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.18,
@@ -322,8 +322,8 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None,
         if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):
             st.caption(view.AI_TERMS_NOTE)
 
-    for column, tile in zip(st.columns(3), view.tiles(result, typical)):
-        with column.container(border=True):
+    for i, (column, tile) in enumerate(zip(st.columns(3), view.tiles(result, typical))):
+        with column.container(border=True, key=f"bvbcard-tile-{i}"):
             st.metric(tile.label, tile.value)
             st.caption(tile.caption)
 
@@ -366,6 +366,11 @@ def choose_topic(row: TopicRow, source: str) -> None:
     st.session_state[PRESET_KEY] = row.best_preset
     st.session_state[START_KEY], st.session_state[END_KEY] = view.preset_range(
         row.best_preset, FIRST_MONTH, LAST_MONTH)
+
+
+def go_home() -> None:
+    """The slim header's back click: clear the search so the landing view returns."""
+    st.session_state[TERMS_KEY] = ""
 
 
 def browse_category() -> None:
@@ -555,7 +560,7 @@ def show_suggestions(topic: str, start: date, end: date, folder: str,
     history = cached_history(tuple(include), folder, builds)
     checks = {t.term: view.term_check(t.since, *history[t.term], *counts[t.term], start)
               for t in suggestion.include}
-    with st.container(border=True):
+    with st.container(border=True, key="bvbcard-suggest"):
         st.markdown(f"**✦ Suggested for *{view.escape_markdown(topic)}*: "
                     "keep the ones that fit**")
         for term in suggestion.include:
@@ -651,9 +656,8 @@ def search_page() -> None:
         if story:
             with side:
                 landing.show_story(story, choose_topic)
-    else:
-        st.title("Buzz vs. Build")
-        st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
+    else:                           # the slim header: back to the landing view, then search
+        st.button("← Back", key="back_home", on_click=go_home, type="tertiary")
         terms = show_search_row(months)
     start, end = st.session_state[START_KEY], st.session_state[END_KEY]
     if browse is not None:          # the chips stay with a result too: one click to a table

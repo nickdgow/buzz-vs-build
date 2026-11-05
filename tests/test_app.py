@@ -647,3 +647,25 @@ def test_choosing_a_chip_clears_the_search(table_app):
     at.button_group(key="category").set_value("Data & databases").run()
     assert at.text_input[0].value == ""
     assert "Change in share" in html_text(at)
+
+
+def test_search_hides_the_hero(sample_app):
+    # Nov 5 redesign: a search steps the landing view aside; the result takes the page.
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    assert "Hype is loud." not in html_text(at)
+    assert not at.title                                     # no big page title above results
+
+
+def test_back_link_clears_the_search(sample_app):
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    at.button(key="back_home").click().run()
+    assert not at.exception
+    assert at.text_input[0].value == ""
+    assert "Hype is loud." in html_text(at)
+
+
+def test_no_back_link_on_the_landing_view(sample_app):
+    at = sample_app.run()
+    assert "back_home" not in [b.key for b in at.button]
