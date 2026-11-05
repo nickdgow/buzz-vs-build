@@ -31,3 +31,17 @@ def test_light_mode_uses_the_approved_colors():
 @pytest.mark.parametrize("background", ["page", "card"])
 def test_text_is_readable(mode, text, background):
     assert contrast(mode[text], mode[background]) >= 4.5
+
+
+def test_typed_text_uses_our_ink_color():
+    # Final review: with Streamlit's menu theme differing from the device, typed text could
+    # be near-white on our white box. Pin it to our ink in both the box and the dropdown.
+    from app.style import CSS
+    assert "-webkit-text-fill-color: var(--bvb-ink)" in CSS
+
+
+def test_long_topic_names_wrap_on_phones():
+    # Final review: "Humanoid robots" showed as "Humanoid r…" at 390 px.
+    from app.style import CSS
+    phone = CSS[CSS.index("@media (max-width: 480px)"):]
+    assert ".bvb-row-topic" in phone and "white-space: normal" in phone

@@ -48,6 +48,12 @@ CSS = f"""<style>
   border-color: var(--bvb-line); }}
 .stApp [data-testid="stTextInputRootElement"] {{
   background: var(--bvb-card); border-color: var(--bvb-line); border-radius: 12px; }}
+/* Typed text in our colors: if a visitor's Streamlit menu theme differs from their device,
+   Streamlit's text color would sit on our box color (near-white on white). */
+.stApp [data-testid="stTextInputRootElement"] input, .stApp [data-testid="stSelectbox"] input {{
+  color: var(--bvb-ink); -webkit-text-fill-color: var(--bvb-ink); }}
+.stApp [data-testid="stTextInputRootElement"] input::placeholder {{
+  color: var(--bvb-muted); -webkit-text-fill-color: var(--bvb-muted); }}
 /* Streamlit 1.65's dropdown is a react-aria ComboBox; its box is the role=group div. */
 .stApp [data-testid="stSelectbox"] [role="group"] {{
   background: var(--bvb-card); border: 1px solid var(--bvb-line); border-radius: 12px; }}
@@ -124,6 +130,7 @@ CSS = f"""<style>
   .bvb-row {{ grid-template-columns: minmax(0, 1.3fr) .8fr .8fr 1.3fr; gap: .5rem;
     padding: .55rem .6rem; font-size: .88rem; }}
   .bvb-row-stories {{ display: none; }}
+  .bvb-row-topic {{ white-space: normal; overflow-wrap: anywhere; }}
 }}
 
 /* Clickable cards: the card's st.button is stretched invisibly over it (container key

@@ -144,3 +144,9 @@ def test_featured_with_no_labeled_rows_is_empty():
 def test_rows_are_frozen():
     with pytest.raises(Exception):
         replace(row("x"), label="y").label = "z"
+
+
+def test_featured_survives_a_side_that_fell_to_zero():
+    rows = (ranked("gone", "A", -1.0, 0.5), ranked("vibe", "B", -0.42, 2.24))
+    story, _ = featured(Browse(rows, CUTS, CUTS))
+    assert story.label == "gone"                         # the biggest gap, and no crash

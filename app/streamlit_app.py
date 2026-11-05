@@ -668,16 +668,15 @@ def search_page() -> None:
                                         browse.build.median, choose_topic)
         elif landing_view and gaps:
             landing.show_gap_cards(gaps, choose_topic)
-    if landing_view or browse is None:
-        chips_col, about_col = st.columns([2, 1])
-        if browse is None:                      # no category file: the Try chips stand in
-            with chips_col:
-                st.caption("Try:")
-                for column, (label, chip_terms, preset) in zip(st.columns(len(view.TRY_CHIPS)),
-                                                               view.TRY_CHIPS):
-                    column.button(label, on_click=choose, args=(chip_terms, preset))
-        with about_col.expander("How this works"):
-            st.markdown(view.about_text(len(REFERENCE_TERMS)))
+    chips_col, about_col = st.columns([2, 1])  # "How this works" stays with a result too
+    if browse is None:                          # no category file: the Try chips stand in
+        with chips_col:
+            st.caption("Try:")
+            for column, (label, chip_terms, preset) in zip(st.columns(len(view.TRY_CHIPS)),
+                                                           view.TRY_CHIPS):
+                column.button(label, on_click=choose, args=(chip_terms, preset))
+    with about_col.expander("How this works"):
+        st.markdown(view.about_text(len(REFERENCE_TERMS)))
     note = st.session_state.get(ASSIST_NOTE_KEY)
     panel_topic = st.session_state.get(ASSIST_KEY)
     if panel_topic and panel_topic != view.topic_key(terms):

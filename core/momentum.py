@@ -77,7 +77,8 @@ def gap_size(talk: float, build: float) -> float:
 
     Ranks the story and gap cards (Nov 5 review: percentiles hid how big a gap was).
     """
-    return abs(math.log1p(talk) - math.log1p(build))
+    # A share that fell to zero is momentum -1.0, where log1p is undefined: floor it just above.
+    return abs(math.log1p(max(talk, -0.999)) - math.log1p(max(build, -0.999)))
 
 
 def strength(talk_pct: float, build_pct: float) -> float:

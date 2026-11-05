@@ -670,3 +670,10 @@ def test_back_link_clears_the_search(sample_app):
 def test_no_back_link_on_the_landing_view(sample_app):
     at = sample_app.run()
     assert "back_home" not in [b.key for b in at.button]
+
+
+def test_how_this_works_stays_with_a_result(browse_app):
+    # Final review: the redesign keeps "How this works" folded, not gone, after a search.
+    at = browse_app.run()
+    at.text_input[0].input("ros").run()
+    assert [e.label for e in at.expander] == ["How this works"]

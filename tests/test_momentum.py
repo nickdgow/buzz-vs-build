@@ -45,3 +45,9 @@ def test_percentile_gap_size_and_strength():
     assert gap_size(-0.42, 2.24) == pytest.approx(1.7203, abs=1e-3)
     assert gap_size(-0.42, 2.24) > gap_size(0.29, -0.47)
     assert strength(0.2, 1.0) == pytest.approx(0.5)
+
+
+def test_gap_size_survives_a_share_that_fell_to_zero():
+    # Final review: momentum is -1.0 when a side's latest share is 0; log1p(-1) raised.
+    assert gap_size(-1.0, 0.5) > gap_size(-0.9, 0.5)
+    assert gap_size(-1.0, -1.0) == 0.0
