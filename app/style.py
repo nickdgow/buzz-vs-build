@@ -59,6 +59,48 @@ CSS = f"""<style>
 .bvb-build {{ color: var(--bvb-build-text); }}
 .bvb-muted {{ color: var(--bvb-muted); }}
 .bvb-card {{ background: var(--bvb-card); border: 1px solid var(--bvb-line); border-radius: 14px; }}
+.bvb-label {{ font: 600 11px/1.3 {SANS}; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--bvb-muted); }}
+
+.st-key-bvb-range [data-testid="stCaptionContainer"] p {{ white-space: nowrap; }}
+
+/* Landing hero */
+.bvb-hero {{ padding: 1.5rem 0 .25rem; }}
+.bvb-tagline {{ font-family: {SERIF} !important; font-weight: 650; color: var(--bvb-ink);
+  font-size: clamp(2.6rem, 5.4vw, 4.4rem); line-height: 1.02; letter-spacing: -0.025em;
+  margin: 0 0 1rem; padding: 0; }}
+.bvb-lede {{ font: 400 1.15rem/1.55 {SANS}; color: var(--bvb-muted); margin: 0 0 .5rem;
+  max-width: 34rem; }}
+
+/* Story card */
+.bvb-story {{ padding: 1.25rem 1.4rem 1.1rem; margin-top: 1.5rem; }}
+.bvb-story-title {{ font-family: {SERIF} !important; font-size: 1.7rem; line-height: 1.15;
+  color: var(--bvb-ink); margin: .3rem 0 .4rem; padding: 0; }}
+.bvb-spark {{ display: block; width: 100%; height: 120px; margin: .25rem 0 .5rem; }}
+.bvb-nums {{ display: flex; gap: 1.6rem; font: 400 .9rem {SANS}; color: var(--bvb-muted); }}
+.bvb-nums b {{ display: block; font: 650 1.8rem/1.1 {SERIF}; letter-spacing: -0.02em; }}
+.bvb-story-line {{ font: 400 .95rem/1.45 {SANS}; color: var(--bvb-ink); margin: .7rem 0 .3rem; }}
+.bvb-more {{ color: var(--bvb-muted); white-space: nowrap; }}
+.bvb-note {{ font: 400 .78rem {SANS}; color: var(--bvb-muted); }}
+
+/* Gap cards */
+.bvb-gap {{ padding: .9rem 1.1rem; font: 400 .92rem/1.5 {SANS}; color: var(--bvb-muted); }}
+.bvb-gap strong {{ display: block; font: 650 1.1rem/1.3 {SANS}; color: var(--bvb-ink);
+  margin: .15rem 0 .1rem; }}
+
+/* Clickable cards: the card's st.button is stretched invisibly over it (container key
+   bvbtap-*), so the whole card is the click target and the button keeps its label for
+   screen readers and keyboard focus. */
+[class*="st-key-bvbtap-"] {{ position: relative; gap: 0; }}
+[class*="st-key-bvbtap-"] [data-testid="stElementContainer"]:has([data-testid="stButton"]) {{
+  position: absolute; inset: 0; z-index: 3; margin: 0; }}
+[class*="st-key-bvbtap-"] [data-testid="stButton"],
+[class*="st-key-bvbtap-"] [data-testid="stButton"] button {{
+  width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
+[class*="st-key-bvbtap-"] .bvb-card {{ transition: border-color .15s, box-shadow .15s; }}
+[class*="st-key-bvbtap-"]:hover .bvb-card,
+[class*="st-key-bvbtap-"]:has(button:focus-visible) .bvb-card {{
+  border-color: var(--bvb-ink); box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }}
 </style>"""
 
 

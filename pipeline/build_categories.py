@@ -16,9 +16,9 @@ from pathlib import Path
 import duckdb
 
 from app.view import preset_range
-from core.browse import CATEGORY_FILE
+from core.browse import CATEGORY_FILE, TopicRow
 from core.metrics import add_months
-from core.momentum import cuts, momentum, percentile, side_state, signal
+from core.momentum import Cuts, cuts, momentum, percentile, side_state, signal
 from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, open_data, search, topic_counts
 from core.verdict import evidence_reasons
 from pipeline.build_gh_names import sql_path
@@ -78,13 +78,22 @@ def build_categories(con: duckdb.DuckDBPyConnection, path: Path, categories=CATE
             repos = topic_counts(con, terms, year_start, end)[1]
             thin = min(stories, repos) < MIN_EVIDENCE
             label_text = signal(side_state(talk, talk_cuts), side_state(build, build_cuts), thin)
-            rows.append((len(rows), category, label, terms, talk, build,
-                         0.5 if talk is None else percentile(talk, typical_talk),
-                         0.5 if build is None else percentile(build, typical_build),
-                         stories, repos, label_text, best_preset(con, terms, end),
-                         [m.hn_avg for m in result.months], [m.gh_avg for m in result.months]))
+            rows.append(TopicRow(
+                category=category, label=label, terms=terms, talk=talk, build=build,
+                talk_pct=0.5 if talk is None else percentile(talk, typical_talk),
+                build_pct=0.5 if build is None else percentile(build, typical_build),
+                stories_12m=stories, repos_12m=repos, signal=label_text,
+                best_preset=best_preset(con, terms, end),
+                talk_series=tuple(m.hn_avg for m in result.months),
+                build_series=tuple(m.gh_avg for m in result.months)))
             print(f"  {category} · {label}: {label_text}", flush=True)
+    write_category_file(con, path, rows, talk_cuts, build_cuts)
+    return len(rows)
 
+
+def write_category_file(con: duckdb.DuckDBPyConnection, path: Path, rows: list[TopicRow],
+                        talk: Cuts, build: Cuts) -> None:
+    """Write rows to `path` in order, stamped with con's build IDs and the cut-offs."""
     builds = dict(con.execute("SELECT file_group, any_value(build_id) FROM build_ids "
                               "GROUP BY file_group").fetchall())
     out = duckdb.connect()
@@ -92,14 +101,16 @@ def build_categories(con: duckdb.DuckDBPyConnection, path: Path, categories=CATE
                 "talk DOUBLE, build DOUBLE, talk_pct DOUBLE, build_pct DOUBLE, "
                 "stories_12m BIGINT, repos_12m BIGINT, signal VARCHAR, best_preset VARCHAR, "
                 "talk_series DOUBLE[], build_series DOUBLE[])")
-    out.executemany("INSERT INTO c VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+    out.executemany("INSERT INTO c VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [(i, r.category, r.label, r.terms, r.talk, r.build, r.talk_pct, r.build_pct,
+                      r.stories_12m, r.repos_12m, r.signal, r.best_preset, list(r.talk_series),
+                      list(r.build_series)) for i, r in enumerate(rows)])
     # Every value below comes from our own files and arithmetic, never from users.
     meta = {"hn_build_id": builds["hn_stories"], "gh_build_id": builds["gh_repo_names"],
-            **{f"talk_{k}": repr(getattr(talk_cuts, k)) for k in ("low", "median", "high")},
-            **{f"build_{k}": repr(getattr(build_cuts, k)) for k in ("low", "median", "high")}}
+            **{f"talk_{k}": repr(getattr(talk, k)) for k in ("low", "median", "high")},
+            **{f"build_{k}": repr(getattr(build, k)) for k in ("low", "median", "high")}}
     kv = "KV_METADATA {" + ", ".join(f"{k}: '{v}'" for k, v in meta.items()) + "}"
     out.execute(f"COPY c TO {sql_path(path)} (FORMAT parquet, {kv})")
-    return len(rows)
 
 
 def main() -> None:

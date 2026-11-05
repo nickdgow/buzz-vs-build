@@ -447,3 +447,44 @@ def test_csv_file_name_says_what_was_searched():
     assert csv_file_name("c++ / Rust!!" + "x" * 80, JAN, JUN, False).startswith(
         "buzz-vs-build_c-rust")
     assert len(csv_file_name("x" * 200, JAN, JUN, False)) < 80
+
+
+def test_format_momentum():
+    from app.view import format_momentum
+    assert [format_momentum(v) for v in (0.5, -0.42, 12.0, None, 0.0)] == [
+        "+50%", "−42%", "> +999%", "New", "+0%"]
+
+
+def test_sparkline_svg_has_two_lines_scaled_to_their_own_peaks():
+    from app.view import sparkline_svg
+    svg = sparkline_svg((0.0, 0.5, 1.0), (0.0, 0.0, 0.0), 300, 100)
+    assert svg.startswith("<svg") and svg.count("<polyline") == 2
+    assert 'stroke="#EB6834"' in svg and 'stroke="#2A78D6"' in svg   # an <img> can't read CSS vars
+    assert 'points="0,96 150,50 300,4"' in svg            # talk reaches the top at its peak
+    assert 'points="0,96 150,96 300,96"' in svg           # a flat zero line stays at the bottom
+
+
+def test_story_sentences():
+    from app.view import story_sentence
+    assert story_sentence(-0.42, 2.24) == "The talk cooled while developers kept building."
+    assert story_sentence(0.29, -0.47) == "The buzz grew while building slowed."
+    assert story_sentence(4.9, 19.9) == "Building is growing even faster than the talk."
+    assert story_sentence(7.4, 1.2) == "The talk is running ahead of the building."
+    assert story_sentence(-0.3, -0.4) == "Both talk and building are cooling."
+
+
+def test_window_label():
+    from app.view import window_label
+    assert window_label(date(2026, 5, 1)) == "Mar–May 2026 vs a year earlier"
+    assert window_label(date(2026, 1, 1)) == "Nov 2025–Jan 2026 vs a year earlier"
+
+
+def test_sparkline_goes_in_an_img_tag():
+    # st.html strips inline <svg> (found Nov 5), so the chart is an image.
+    import base64
+    from app.view import sparkline_img
+    tag = sparkline_img((0.0, 1.0), (1.0, 0.0), 300, 100, "Vibe coding")
+    assert tag.startswith('<img class="bvb-spark" src="data:image/svg+xml;base64,')
+    encoded = tag.split("base64,")[1].split('"')[0]
+    assert base64.b64decode(encoded).decode().startswith("<svg")
+    assert 'alt="Vibe coding: talk and building over two years"' in tag

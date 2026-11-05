@@ -24,7 +24,8 @@ from plotly.subplots import make_subplots
 import streamlit as st
 from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
-from app import searchlog, style, view
+from app import landing, searchlog, style, view
+from core.browse import Browse, TopicRow, browse_stamp, featured, load_browse
 from core import assist
 from core.metrics import month_range
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
@@ -64,7 +65,9 @@ def data_dir() -> str:
     return os.environ.get("BUZZ_VS_BUILD_DATA_DIR", str(DATA_DIR))
 
 
-@st.cache_resource
+# No spinners on the caches the warm-up thread uses: a spinner sent from that thread
+# after a run ends breaks the run (seen as a flaky test, Nov 5).
+@st.cache_resource(show_spinner=False)
 def connection(folder: str) -> duckdb.DuckDBPyConnection:
     """One DuckDB connection per data folder, opened once per app process."""
     return open_data(Path(folder))
@@ -99,11 +102,17 @@ def warm_chips(folder: str) -> threading.Thread:
         try:
             builds = build_ids(connection(folder))
             cached_reference(folder, builds, reference_stamp(Path(folder)))
-            for _, chip_terms, preset in view.TRY_CHIPS:
+            searches = [(chip_terms, preset) for _, chip_terms, preset in view.TRY_CHIPS]
+            browse = cached_browse(folder, builds, browse_stamp(Path(folder)))
+            story, gaps = featured(browse) if browse else (None, [])
+            shown = [row for row in (story, *gaps) if row is not None]
+            searches += [(row.terms, row.best_preset) for row in shown]
+            for terms, preset in searches:
                 start, end = view.preset_range(preset, FIRST_MONTH, LAST_MONTH)
-                cached_search(chip_terms, start, end, False, folder, builds)
+                cached_search(terms, start, end, False, folder, builds)
             # print, not LOG.info: the server's log shows only warnings and up.
-            print(f"Warmed {len(view.TRY_CHIPS)} Try chips", flush=True)
+            print(f"Warmed {len(view.TRY_CHIPS)} Try chips and {len(shown)} featured topics",
+                  flush=True)
         except Exception:   # a warm-up must never break the page
             LOG.exception("Warming the Try chips failed")
 
@@ -113,7 +122,24 @@ def warm_chips(folder: str) -> threading.Thread:
     return thread
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
+def cached_browse(folder: str, builds: tuple[tuple[str, str], ...],
+                  stamp: int | None) -> Browse | None:
+    """The category file, loaded once per data build and file version (both only key the cache)."""
+    with connection(folder).cursor() as cur:
+        return load_browse(cur, Path(folder))
+
+
+def page_browse(folder: str) -> Browse | None:
+    """The category file for this data build, or None if it's missing, stale, or unreadable."""
+    try:
+        builds = build_ids(connection(folder))
+    except (duckdb.Error, RuntimeError):
+        return None
+    return cached_browse(folder, builds, browse_stamp(Path(folder)))
+
+
+@st.cache_resource(show_spinner=False)
 def cached_reference(folder: str, builds: tuple[tuple[str, str], ...],
                      stamp: int | None) -> Reference | None:
     """The market, loaded once per data build and market file. `builds` and `stamp` (the
@@ -328,6 +354,19 @@ def choose(terms: str, preset: str) -> None:
         preset, FIRST_MONTH, LAST_MONTH)
 
 
+def choose_topic(row: TopicRow, source: str) -> None:
+    """A story card, gap card, or category row click: search the topic over its best range.
+
+    The range is the topic's own (redesign call 2), so a new topic never opens on
+    years before it existed; the dropdown shows it and the visitor can change it.
+    """
+    st.session_state[TERMS_KEY] = row.terms
+    st.session_state[SOURCE_KEY] = source
+    st.session_state[PRESET_KEY] = row.best_preset
+    st.session_state[START_KEY], st.session_state[END_KEY] = view.preset_range(
+        row.best_preset, FIRST_MONTH, LAST_MONTH)
+
+
 def typed() -> None:
     """The search box changed by hand: the search is the visitor's own."""
     st.session_state[SOURCE_KEY] = "typed"
@@ -474,6 +513,12 @@ def custom_range(months: list[date]) -> None:
 
 def show_range_picker(months: list[date]) -> None:
     """The time-range dropdown, with the months it covers underneath."""
+    with st.container(key="bvb-range"):
+        _range_picker(months)
+
+
+def _range_picker(months: list[date]) -> None:
+    """show_range_picker's body, inside its keyed container (styled in app/style.py)."""
     st.selectbox("Time range", [*view.RANGE_PRESETS, view.CUSTOM], key=PRESET_KEY,
                  label_visibility="collapsed", on_change=pick_preset)
     if st.session_state.get(DIALOG_KEY):
@@ -561,35 +606,61 @@ def main() -> None:
     page.run()
 
 
-def search_page() -> None:
-    """The search tab; Streamlit reruns this on every input change."""
-    st.title("Buzz vs. Build")
-    st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
-    # The search box and a time-range dropdown share one row (Nov 4: presets like
-    # Google Trends, plus Custom, replacing the From and To dropdowns of Oct 13).
-    st.session_state.setdefault(PRESET_KEY, view.DEFAULT_PRESET)
-    st.session_state.setdefault(START_KEY, DEFAULT_START)
-    st.session_state.setdefault(END_KEY, LAST_MONTH)
-    months = month_range(FIRST_MONTH, LAST_MONTH)
+def show_search_row(months: list[date]) -> str:
+    """The search box, ✦ Suggest terms (when available), and the time-range dropdown."""
     if assist.available():
         search_col, suggest_col, range_col = st.columns([5, 2, 3])
         suggest_col.button("✦ Suggest terms", key="suggest", on_click=ask_for_suggestions,
                            width="stretch")
     else:
-        search_col, range_col = st.columns([3, 1])
+        search_col, range_col = st.columns([5, 3])
     terms = search_col.text_input("Topic", placeholder=f"Search a technology, e.g. {EXAMPLE}",
                                   key=TERMS_KEY, label_visibility="collapsed", on_change=typed)
     with range_col:
         show_range_picker(months)
+    return terms
+
+
+def search_page() -> None:
+    """The search tab; Streamlit reruns this on every input change.
+
+    With an empty search box it's the editorial landing view (tagline, story card,
+    gap cards); a search steps the hero aside for the result (redesign, Nov 5).
+    """
+    # The time-range dropdown sits beside the search box (Nov 4: presets like
+    # Google Trends, plus Custom, replacing the From and To dropdowns of Oct 13).
+    st.session_state.setdefault(PRESET_KEY, view.DEFAULT_PRESET)
+    st.session_state.setdefault(START_KEY, DEFAULT_START)
+    st.session_state.setdefault(END_KEY, LAST_MONTH)
+    months = month_range(FIRST_MONTH, LAST_MONTH)
+    landing_view = not st.session_state.get(TERMS_KEY, "").strip()
+    browse = page_browse(data_dir())
+    story, gaps = featured(browse) if browse else (None, [])
+    if landing_view:
+        hero, side = st.columns([5, 4], gap="large")
+        with hero:
+            landing.show_tagline()
+            terms = show_search_row(months)
+        if story:
+            with side:
+                landing.show_story(story, choose_topic)
+    else:
+        st.title("Buzz vs. Build")
+        st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
+        terms = show_search_row(months)
     start, end = st.session_state[START_KEY], st.session_state[END_KEY]
-    chips_col, about_col = st.columns([2, 1])
-    with chips_col:
-        st.caption("Try:")
-        for column, (label, chip_terms, preset) in zip(st.columns(len(view.TRY_CHIPS)),
-                                                       view.TRY_CHIPS):
-            column.button(label, on_click=choose, args=(chip_terms, preset))
-    with about_col.expander("How this works"):
-        st.markdown(view.about_text(len(REFERENCE_TERMS)))
+    if landing_view and gaps:
+        landing.show_gap_cards(gaps, choose_topic)
+    if landing_view or browse is None:
+        chips_col, about_col = st.columns([2, 1])
+        if browse is None:                      # no category file: the Try chips stand in
+            with chips_col:
+                st.caption("Try:")
+                for column, (label, chip_terms, preset) in zip(st.columns(len(view.TRY_CHIPS)),
+                                                               view.TRY_CHIPS):
+                    column.button(label, on_click=choose, args=(chip_terms, preset))
+        with about_col.expander("How this works"):
+            st.markdown(view.about_text(len(REFERENCE_TERMS)))
     note = st.session_state.get(ASSIST_NOTE_KEY)
     panel_topic = st.session_state.get(ASSIST_KEY)
     if panel_topic and panel_topic != view.topic_key(terms):
@@ -610,8 +681,9 @@ def search_page() -> None:
     # Messages before a result sit in a two-thirds column, like the rest of the page.
     message = st.columns([2, 1])[0]
     if not terms.strip():
-        message.info(f"Type a topic, or try one above. Commas mean OR; a leading minus "
-                     "leaves a word out, as in `ros, -minecraft`.")
+        if browse is None:
+            message.info(f"Type a topic, or try one above. Commas mean OR; a leading minus "
+                         "leaves a word out, as in `ros, -minecraft`.")
         return
 
     folder = data_dir()

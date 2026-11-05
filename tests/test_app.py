@@ -520,3 +520,72 @@ def test_charts_use_inter_and_transparent_backgrounds(sample_app):
         layout = json.loads(chart.proto.spec)["layout"]
         assert layout["paper_bgcolor"] == "rgba(0,0,0,0)" and layout["plot_bgcolor"] == "rgba(0,0,0,0)"
         assert layout["font"]["family"].startswith("Inter")
+
+
+def write_categories(folder, rows):
+    """A hand-made category file in the sample folder, stamped with its build IDs."""
+    from core.browse import TopicRow
+    from core.momentum import Cuts
+    from core.search import open_data
+    from pipeline.build_categories import write_category_file
+    full = [TopicRow(category=c, label=label, terms=terms, talk=talk, build=build, talk_pct=0.5,
+                     build_pct=0.5, stories_12m=200, repos_12m=200, signal=signal,
+                     best_preset=preset, talk_series=(0.1,) * 24, build_series=(0.2,) * 24)
+            for c, label, terms, talk, build, signal, preset in rows]
+    cuts = Cuts(-0.43, -0.17, 0.19)
+    write_category_file(open_data(folder), folder / "category_topics.parquet", full, cuts, cuts)
+
+
+FEATURED = [("Agentic AI", "ROS", "ros", -0.42, 2.24, "Building outpacing", "Past 2 years (chart only)"),
+            ("AI Models", "SLAM", "slam", 4.9, 19.9, "Outpacing on both", "Past 3 years"),
+            ("Cyber Security", "Nav", "navigation", 0.29, -0.47, "Talk outpacing", "Past 5 years"),
+            ("Robotics & hardware", "Lidar", "lidar", 0.2, 1.2, "Building outpacing", "Past 10 years")]
+
+
+@pytest.fixture
+def browse_app(sample_app):
+    """The sample page with a category file: the editorial landing view."""
+    import os
+    write_categories(Path(os.environ["BUZZ_VS_BUILD_DATA_DIR"]), FEATURED)
+    return sample_app
+
+
+def html_text(at) -> str:
+    """Everything rendered through st.html, as one string."""
+    return " ".join(h.proto.body for h in at.get("html"))
+
+
+def test_landing_shows_tagline_story_and_gaps(browse_app):
+    at = browse_app.run()
+    assert not at.exception
+    page = html_text(at)
+    assert "Hype is loud." in page and "Code is honest." in page
+    assert "This year's sharpest split" in page and "ROS" in page and "−42%" in page
+    assert "data:image/svg+xml;base64," in page                     # the story's chart
+    assert all(label in page for label in ("SLAM", "Nav", "Lidar"))
+    assert "Blockchain" not in [b.label for b in at.button]          # gap cards replace Try chips
+
+
+def test_story_click_runs_its_search_with_its_best_preset(browse_app):
+    at = browse_app.run()
+    set_range(at, JAN, JUN)                                          # a Custom range first
+    at.button(key="story_open").click().run()
+    assert not at.exception
+    assert at.text_input[0].value == "ros"
+    assert at.selectbox(key="range_preset").value == "Past 2 years (chart only)"
+    assert at.session_state["start"] == date(2024, 6, 1)
+    assert logged()[-1]["source"] == "featured"
+    assert "Hype is loud." not in html_text(at)                     # the landing view stepped aside
+
+
+def test_gap_card_click_logs_featured(browse_app):
+    at = browse_app.run()
+    at.button(key="gap_open_0").click().run()
+    assert at.text_input[0].value == "slam" and logged()[-1]["source"] == "featured"
+
+
+def test_no_category_file_falls_back_to_try_chips(sample_app):
+    at = sample_app.run()
+    assert "Hype is loud." in html_text(at)
+    assert "This year's sharpest split" not in html_text(at)
+    assert [b.label for b in at.button] == ["Blockchain", "Python", "LLM"]

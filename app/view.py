@@ -6,7 +6,9 @@ here, so every rule is testable without a browser.
 
 from __future__ import annotations
 
+import base64
 import csv
+import html
 import io
 import math
 import re
@@ -72,6 +74,69 @@ def format_ratio(ratio: float | None) -> str:
 def month_label(month: date) -> str:
     """A month as 'Jan 2020'."""
     return month.strftime("%b %Y")
+
+
+def format_momentum(value: float | None) -> str:
+    """A 12-month change as '+50%' or '−42%' (true minus); '> +999%' when huge; 'New' when None."""
+    if value is None:
+        return "New"
+    if value > 9.99:
+        return "> +999%"
+    return f"{value:+.0%}".replace("-", "−")
+
+
+SPARK_TALK, SPARK_BUILD = "#EB6834", "#2A78D6"
+
+
+def _points(values: tuple[float, ...], width: int, height: int) -> str:
+    """SVG polyline points for values scaled to their own peak, 4 px from top and bottom."""
+    peak = max(values) or 1.0
+    step = width / (len(values) - 1)
+    return " ".join(f"{round(i * step, 1):g},{round(height - 4 - v / peak * (height - 8), 1):g}"
+                    for i, v in enumerate(values))
+
+
+def sparkline_svg(talk: tuple[float, ...], build: tuple[float, ...], width: int,
+                  height: int) -> str:
+    """Two lines (talk orange, building blue), each scaled to its own peak, as SVG markup.
+
+    Fixed colors: inside an <img> the SVG can't read the page's CSS variables. Both
+    read well on the light and dark backgrounds.
+    """
+    lines = "".join(
+        f'<polyline fill="none" stroke="{color}" stroke-width="2.5" '
+        f'stroke-linejoin="round" stroke-linecap="round" points="{_points(values, width, height)}"/>'
+        for color, values in ((SPARK_TALK, talk), (SPARK_BUILD, build)))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+            f'width="{width}" height="{height}" preserveAspectRatio="none">{lines}</svg>')
+
+
+def sparkline_img(talk: tuple[float, ...], build: tuple[float, ...], width: int, height: int,
+                  label: str) -> str:
+    """The sparkline as an <img> (st.html strips inline <svg>); label is our own topic name."""
+    encoded = base64.b64encode(sparkline_svg(talk, build, width, height).encode()).decode()
+    return (f'<img class="bvb-spark" src="data:image/svg+xml;base64,{encoded}" '
+            f'alt="{html.escape(label)}: talk and building over two years">')
+
+
+def story_sentence(talk: float, build: float) -> str:
+    """One plain sentence for a featured topic's 12-month talk and building changes."""
+    if talk < 0 < build:
+        return "The talk cooled while developers kept building."
+    if build < 0 < talk:
+        return "The buzz grew while building slowed."
+    if talk < 0 and build < 0:
+        return "Both talk and building are cooling."
+    if build > talk:
+        return "Building is growing even faster than the talk."
+    return "The talk is running ahead of the building."
+
+
+def window_label(end: date) -> str:
+    """The momentum window, e.g. 'Mar–May 2026 vs a year earlier'."""
+    start = add_months(end, -2)
+    first = start.strftime("%b") if start.year == end.year else month_label(start)
+    return f"{first}–{month_label(end)} vs a year earlier"
 
 
 def preset_range(preset: str, first: date, last: date) -> tuple[date, date]:
