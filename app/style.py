@@ -88,15 +88,51 @@ CSS = f"""<style>
 .bvb-gap strong {{ display: block; font: 650 1.1rem/1.3 {SANS}; color: var(--bvb-ink);
   margin: .15rem 0 .1rem; }}
 
+/* Category chips and table */
+.stApp [data-testid="stButtonGroup"] button {{ border-radius: 999px; background: var(--bvb-card);
+  border-color: var(--bvb-line); color: var(--bvb-ink); }}
+.stApp [data-testid="stButtonGroup"] button:hover {{ border-color: var(--bvb-ink); color: var(--bvb-ink); }}
+.stApp [data-testid="stButtonGroup"] button[aria-checked="true"] {{ background: var(--bvb-ink);
+  border-color: var(--bvb-ink); color: var(--bvb-page); }}
+.stApp [data-testid="stButtonGroup"] button[aria-checked="true"] * {{ color: var(--bvb-page); }}
+.stApp a, .stApp a:visited {{ color: var(--bvb-build-text); text-decoration-thickness: 1px;
+  text-underline-offset: 2px; }}
+.bvb-table-head {{ margin-top: .5rem; }}
+.bvb-table-title {{ font-family: {SERIF} !important; font-size: 1.6rem; color: var(--bvb-ink);
+  margin: 0 0 .2rem; padding: 0; }}
+.st-key-bvb-table, .st-key-bvb-table [data-testid="stVerticalBlock"] {{ gap: 2px !important; }}
+.bvb-row {{ display: grid; grid-template-columns: minmax(0, 1.6fr) .8fr .8fr 1.5fr .7fr;
+  gap: .75rem; align-items: center; padding: .6rem .8rem; border-radius: 10px;
+  font: 400 .95rem/1.3 {SANS}; color: var(--bvb-ink); background: var(--bvb-card);
+  border: 1px solid var(--bvb-line); }}
+.bvb-row-head {{ background: transparent; border-color: transparent; padding-bottom: .2rem;
+  font: 600 11px/1.3 {SANS}; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--bvb-muted); }}
+.bvb-row-topic {{ font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+.bvb-row .bvb-signal {{ font-size: .85rem; color: var(--bvb-muted); }}
+.bvb-row-stories {{ text-align: right; color: var(--bvb-muted); }}
+.bvb-row-thin, .bvb-row-thin .bvb-talk, .bvb-row-thin .bvb-build {{ color: var(--bvb-muted); }}
+[class*="st-key-bvbtap-row"]:hover .bvb-row,
+[class*="st-key-bvbtap-row"]:has(button:focus-visible) .bvb-row {{
+  outline: 2px solid color-mix(in srgb, var(--bvb-ink) 30%, transparent); outline-offset: -1px; }}
+@media (max-width: 480px) {{
+  .bvb-row {{ grid-template-columns: minmax(0, 1.3fr) .8fr .8fr 1.3fr; gap: .5rem;
+    padding: .55rem .6rem; font-size: .88rem; }}
+  .bvb-row-stories {{ display: none; }}
+}}
+
 /* Clickable cards: the card's st.button is stretched invisibly over it (container key
    bvbtap-*), so the whole card is the click target and the button keeps its label for
    screen readers and keyboard focus. */
 [class*="st-key-bvbtap-"] {{ position: relative; gap: 0; }}
 [class*="st-key-bvbtap-"] [data-testid="stElementContainer"]:has([data-testid="stButton"]) {{
-  position: absolute; inset: 0; z-index: 3; margin: 0; }}
-[class*="st-key-bvbtap-"] [data-testid="stButton"],
-[class*="st-key-bvbtap-"] [data-testid="stButton"] button {{
-  width: 100%; height: 100%; opacity: 0; cursor: pointer; }}
+  position: absolute; inset: 0; z-index: 3; margin: 0; width: 100% !important;
+  height: 100% !important; max-width: none !important; }}
+/* Every layer between the container and the button stretches (Streamlit 1.65 wraps the
+   button in a fit-to-label div; without this only the first ~150px were clickable). */
+[class*="st-key-bvbtap-"] [data-testid="stElementContainer"]:has([data-testid="stButton"]) :is(div, button) {{
+  width: 100% !important; height: 100% !important; max-width: none !important; }}
+[class*="st-key-bvbtap-"] [data-testid="stButton"] button {{ opacity: 0; cursor: pointer; }}
 [class*="st-key-bvbtap-"] .bvb-card {{ transition: border-color .15s, box-shadow .15s; }}
 [class*="st-key-bvbtap-"]:hover .bvb-card,
 [class*="st-key-bvbtap-"]:has(button:focus-visible) .bvb-card {{

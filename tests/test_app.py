@@ -528,10 +528,11 @@ def write_categories(folder, rows):
     from core.momentum import Cuts
     from core.search import open_data
     from pipeline.build_categories import write_category_file
-    full = [TopicRow(category=c, label=label, terms=terms, talk=talk, build=build, talk_pct=0.5,
-                     build_pct=0.5, stories_12m=200, repos_12m=200, signal=signal,
-                     best_preset=preset, talk_series=(0.1,) * 24, build_series=(0.2,) * 24)
-            for c, label, terms, talk, build, signal, preset in rows]
+    full = [TopicRow(category=c, label=label, terms=terms, talk=talk, build=build,
+                     talk_pct=pcts[0] if pcts else 0.5, build_pct=pcts[1] if pcts else 0.5,
+                     stories_12m=200, repos_12m=200, signal=signal, best_preset=preset,
+                     talk_series=(0.1,) * 24, build_series=(0.2,) * 24)
+            for c, label, terms, talk, build, signal, preset, *pcts in rows]
     cuts = Cuts(-0.43, -0.17, 0.19)
     write_category_file(open_data(folder), folder / "category_topics.parquet", full, cuts, cuts)
 
@@ -589,3 +590,60 @@ def test_no_category_file_falls_back_to_try_chips(sample_app):
     assert "Hype is loud." in html_text(at)
     assert "This year's sharpest split" not in html_text(at)
     assert [b.label for b in at.button] == ["Blockchain", "Python", "LLM"]
+
+
+TABLE = [("Data & databases", "Mild", "ros", 0.1, 0.0, "Typical", "Past 5 years", 0.6, 0.5),
+         ("Data & databases", "Thin", "slam", 0.9, 0.9, "Thin data", "Past year (chart only)", 1.0, 1.0),
+         ("Data & databases", "Strong", "navigation", -0.4, 2.0, "Building outpacing", "Past 3 years",
+          0.2, 1.0)]
+
+
+@pytest.fixture
+def table_app(sample_app):
+    """The sample page with a category file holding a three-row Data & databases table."""
+    import os
+    write_categories(Path(os.environ["BUZZ_VS_BUILD_DATA_DIR"]), FEATURED + TABLE)
+    return sample_app
+
+
+def test_choosing_a_category_shows_its_table_in_strength_order(table_app):
+    at = table_app.run()
+    assert at.button_group(key="category").value is None
+    at.button_group(key="category").set_value("Data & databases").run()
+    assert not at.exception
+    page = html_text(at)
+    assert page.index("Strong") < page.index("Mild") < page.index(">Thin<")
+    assert "bvb-row-thin" in page                                  # Thin data rows are muted
+    assert "SLAM" not in page.split("Change in share")[1]          # gap cards gave way
+
+
+def test_table_caption_names_the_window_and_typical(table_app):
+    at = table_app.run()
+    at.button_group(key="category").set_value("Data & databases").run()
+    assert ("Change in share over 12 months (Mar–May 2026 vs a year earlier). "
+            "Typical topic: talk −17%, building −17%.") in html_text(at)
+    assert 'href="/our-data"' in html_text(at)
+
+
+def test_row_click_searches_and_logs_category(table_app):
+    at = table_app.run()
+    at.button_group(key="category").set_value("Data & databases").run()
+    at.button(key="row_open_0").click().run()                      # Strong, the top row
+    assert at.text_input[0].value == "navigation"
+    assert at.selectbox(key="range_preset").value == "Past 3 years"
+    assert logged()[-1]["source"] == "category"
+
+
+def test_typing_a_search_hides_the_table(table_app):
+    at = table_app.run()
+    at.button_group(key="category").set_value("Data & databases").run()
+    at.text_input[0].input("ros").run()
+    assert "Change in share" not in html_text(at)
+
+
+def test_choosing_a_chip_clears_the_search(table_app):
+    at = table_app.run()
+    at.text_input[0].input("ros").run()
+    at.button_group(key="category").set_value("Data & databases").run()
+    assert at.text_input[0].value == ""
+    assert "Change in share" in html_text(at)

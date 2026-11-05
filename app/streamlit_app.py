@@ -25,7 +25,7 @@ import streamlit as st
 from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
 from app import landing, searchlog, style, view
-from core.browse import Browse, TopicRow, browse_stamp, featured, load_browse
+from core.browse import Browse, TopicRow, browse_stamp, featured, load_browse, table
 from core import assist
 from core.metrics import month_range
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
@@ -46,6 +46,7 @@ TOGGLE_KEY = "include_automated_toggle"
 TERMS_KEY = "terms"
 START_KEY, END_KEY = "start", "end"   # the range searched, set by a preset or Custom
 PRESET_KEY = "range_preset"           # the time-range dropdown
+CATEGORY_KEY = "category"            # the Browse by category chips
 DIALOG_KEY = "range_dialog"           # True: open the Custom dates dialog on this run
 ASSIST_KEY, ASSIST_NOTE_KEY = "assist_topic", "assist_note"   # the suggestion panel
 STAMPS_KEY = "assist_stamps"          # this visitor's uncached suggestion times
@@ -367,6 +368,12 @@ def choose_topic(row: TopicRow, source: str) -> None:
         row.best_preset, FIRST_MONTH, LAST_MONTH)
 
 
+def browse_category() -> None:
+    """A category chip chosen: clear the search box so its table shows in the landing view."""
+    if st.session_state.get(CATEGORY_KEY):
+        st.session_state[TERMS_KEY] = ""
+
+
 def typed() -> None:
     """The search box changed by hand: the search is the visitor's own."""
     st.session_state[SOURCE_KEY] = "typed"
@@ -649,8 +656,14 @@ def search_page() -> None:
         st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
         terms = show_search_row(months)
     start, end = st.session_state[START_KEY], st.session_state[END_KEY]
-    if landing_view and gaps:
-        landing.show_gap_cards(gaps, choose_topic)
+    if browse is not None:          # the chips stay with a result too: one click to a table
+        names = list(dict.fromkeys(row.category for row in browse.rows))
+        category = landing.show_category_chips(names, CATEGORY_KEY, browse_category)
+        if landing_view and category:
+            landing.show_category_table(category, table(browse, category), browse.talk.median,
+                                        browse.build.median, choose_topic)
+        elif landing_view and gaps:
+            landing.show_gap_cards(gaps, choose_topic)
     if landing_view or browse is None:
         chips_col, about_col = st.columns([2, 1])
         if browse is None:                      # no category file: the Try chips stand in

@@ -62,3 +62,42 @@ def show_gap_cards(rows: list[TopicRow], on_open: OnOpen) -> None:
                     f"<div>{_numbers(row)}</div></div>")
             st.button(f"Open {row.label}", key=f"gap_open_{i}", on_click=on_open,
                       args=(row, "featured"))
+
+
+def show_category_chips(names: list[str], key: str, on_change: Callable[[], None]) -> str | None:
+    """The 'Browse by category' chips; returns the chosen category, or None."""
+    return st.pills("Browse by category", names, key=key, on_change=on_change)
+
+
+def _row_html(row: TopicRow | None) -> str:
+    """One table line: Topic · Talk · Building · Signal · Stories (or the header when None)."""
+    if row is None:
+        cells = ("Topic", "Talk", "Building", "Signal", "Stories")
+        return ('<div class="bvb-row bvb-row-head">'
+                + "".join(f"<span>{c}</span>" for c in cells[:4])
+                + f'<span class="bvb-row-stories">{cells[4]}</span></div>')
+    muted = " bvb-row-thin" if row.signal == "Thin data" else ""
+    return (f'<div class="bvb-row{muted}"><span class="bvb-row-topic">{escape(row.label)}</span>'
+            f'<span class="bvb-talk">{view.format_momentum(row.talk)}</span>'
+            f'<span class="bvb-build">{view.format_momentum(row.build)}</span>'
+            f'<span class="bvb-signal">{escape(row.signal)}</span>'
+            f'<span class="bvb-row-stories">{row.stories_12m:,}</span></div>')
+
+
+def show_category_table(category: str, rows: list[TopicRow], talk_median: float,
+                        build_median: float, on_open: OnOpen) -> None:
+    """A category's topics, strongest movers first; each row opens its full search."""
+    st.html(f'<div class="bvb-table-head"><h3 class="bvb-table-title">{escape(category)}</h3>'
+            f'<p class="bvb-note">Change in share over 12 months '
+            f"({view.window_label(LAST_MONTH)}). Typical topic: talk "
+            f"{view.format_momentum(talk_median)}, building "
+            f"{view.format_momentum(build_median)}.</p></div>")
+    with st.container(key="bvb-table"):
+        st.html(_row_html(None))
+        for i, row in enumerate(rows):
+            with st.container(key=f"bvbtap-row-{i}"):
+                st.html(_row_html(row))
+                st.button(f"Open {row.label}", key=f"row_open_{i}", on_click=on_open,
+                          args=(row, "category"))
+    st.html('<p class="bvb-note">Click a topic to see its full chart and verdict. '
+            '<a href="/our-data" target="_self">About these numbers →</a></p>')
