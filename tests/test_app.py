@@ -496,3 +496,27 @@ def test_our_data_tab_explains_the_sources(sample_app):
     for phrase in ("GH Archive", "Algolia", "Jan 2015 – May 2026", "Why GitHub data ends in May 2026",
                    "No IP addresses", "Download data (CSV)", "87 everyday tech"):
         assert phrase in text, phrase
+
+
+def test_page_carries_the_style_and_logo(sample_app, monkeypatch):
+    # Nov 5 redesign: off-white light mode, its own dark mode, self-hosted fonts, logo top left.
+    import streamlit as st
+    logos = []
+    monkeypatch.setattr(st, "logo", lambda image, **kw: logos.append((image, kw)))
+    at = sample_app.run()
+    assert not at.exception
+    css = " ".join(h.proto.body for h in at.get("html"))
+    assert "--bvb-page: #FAF9F6" in css and "prefers-color-scheme: dark" in css
+    assert "/app/static/fonts/Inter-Variable.ttf" in css and "Fraunces" in css
+    assert logos and logos[0][0] == "app/static/logo.svg"
+
+
+def test_charts_use_inter_and_transparent_backgrounds(sample_app):
+    import json
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    for chart in at.get("plotly_chart"):
+        layout = json.loads(chart.proto.spec)["layout"]
+        assert layout["paper_bgcolor"] == "rgba(0,0,0,0)" and layout["plot_bgcolor"] == "rgba(0,0,0,0)"
+        assert layout["font"]["family"].startswith("Inter")

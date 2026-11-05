@@ -24,7 +24,7 @@ from plotly.subplots import make_subplots
 import streamlit as st
 from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
-from app import searchlog, view
+from app import searchlog, style, view
 from core import assist
 from core.metrics import month_range
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
@@ -157,7 +157,9 @@ CHART_CONFIG = {"displayModeBar": False, "scrollZoom": False, "doubleClick": Fal
 
 def show_figure(fig: go.Figure) -> None:
     """Show a chart locked in place: hovering shows numbers; clicks and drags change nothing."""
-    fig.update_layout(dragmode=False, legend={"itemclick": False, "itemdoubleclick": False})
+    fig.update_layout(dragmode=False, legend={"itemclick": False, "itemdoubleclick": False},
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      font={"family": style.PLOT_FONT})
     fig.update_xaxes(fixedrange=True)
     fig.update_yaxes(fixedrange=True)
     st.plotly_chart(fig, config=CHART_CONFIG)
@@ -547,6 +549,8 @@ def cached_counts(terms: tuple[str, ...], start: date, end: date, folder: str,
 def main() -> None:
     """Both tabs; Streamlit reruns this on every input change."""
     st.set_page_config(page_title="Buzz vs. Build", layout="wide")
+    style.inject()
+    st.logo("app/static/logo.svg", size="large")
     if os.environ.get(WARM_ENV) == "1":
         warm_chips(data_dir())
     page = st.navigation([st.Page(search_page, title="Search", icon=":material/search:",
