@@ -294,3 +294,34 @@ in. 1.5 years flips more. The minimum is now 3 years. About 1 in 4 judged topics
 flips at any length, nearly all between "typical" and "ahead" near the 9-in-10
 line. A later fix could mark ranks of 85–90% as "close to the line".
 
+
+## Category momentum, Nov 2026
+
+`python -m pipeline.build_categories` writes `data/category_topics.parquet`: 82
+topics in 9 categories (`pipeline/categories.py`), each with its 12-month
+momentum (3-month average share ending May 2026 vs ending May 2025), evidence
+counts, signal, and the longest time-range preset its data supports.
+
+- **Typical baseline (the 87 reference topics, same months):** talk 20th
+  percentile −43%, median −17%, 80th +19%; building −33%, −22%, −1%. The typical
+  topic's share fell because AI took a bigger slice of both sites. So a side
+  "outpaces" above the 80th percentile and "lags" below the 20th, and the labels
+  say *outpacing* and *lagging*, not rising and falling: Malware's building +1%
+  is in the top 20% this year (user decision, Nov 5).
+- **Signal counts:** Building outpacing 22, Typical 18, Outpacing on both 17,
+  Talk outpacing 10, Building lagging 6, Talk lagging 5, Thin data 4 (under 50
+  stories or 50 repos in the year). No one label dominates.
+- **Story and gap cards** rank by the size of the gap, |ln(1 + talk) − ln(1 +
+  building)|, among labeled topics with at least 100 stories and 100 repos.
+  Percentile ranking picked Fine-tuning (+29% / −47%) over vibe coding (−42% /
+  +224%) because it caps every top-20% topic at the same value (user decision,
+  Nov 5). Current picks: vibe coding; then Bun, Claude, ClickHouse.
+- **Match checks on ambiguous names:** Cursor, Gemini, Swift, Rust, and Solana
+  match on-topic. "Llama" now leaves out llama.cpp and LlamaIndex (llama.cpp
+  forks were most of its repos; llama.cpp is its own topic). Bare "Spark"
+  matched Nvidia DGX Spark, OpenAI Codex Spark, Meta Muse Spark, and Bitcoin
+  Spark projects; Apache Spark alone had 30 stories a year, so Databricks
+  replaced it (user decision, Nov 5).
+- **Data quality noted:** Red Hat's test system creates about 300,000
+  short-lived repos (`redhat-appstudio-*`, `rhtap-*`) that pass the
+  two-contributor rule; they slightly inflate GitHub totals. Not fixed yet.
