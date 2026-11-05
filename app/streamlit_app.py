@@ -621,7 +621,8 @@ def main() -> None:
 def show_search_row(months: list[date]) -> str:
     """The search box, ✦ Suggest terms (when available), and the time-range dropdown."""
     if assist.available():
-        search_col, suggest_col, range_col = st.columns([5, 2, 3])
+        # Suggest gets room for its full label in the narrow landing hero (Nov 5).
+        search_col, suggest_col, range_col = st.columns([4, 2.8, 3])
         suggest_col.button("✦ Suggest terms", key="suggest", on_click=ask_for_suggestions,
                            width="stretch")
     else:
