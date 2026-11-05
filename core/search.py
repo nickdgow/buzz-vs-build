@@ -301,6 +301,27 @@ def term_counts(con: duckdb.DuckDBPyConnection, terms: list[str], start: date,
     return {term: (int(stories[i]), int(repos[i])) for i, term in enumerate(terms)}
 
 
+def topic_counts(con: duckdb.DuckDBPyConnection, text: str, start: date,
+                 end: date) -> tuple[int, int]:
+    """Matched HN stories and distinct non-automated repos with pushes for a whole query.
+
+    Includes minus excludes, start..end; for the category table's evidence rule.
+    """
+    query = parse_query(text)
+    hn_condition, hn_params = match_condition(HN_TEXT, query)
+    stories = con.execute(
+        f"SELECT count(*) FROM hn_stories WHERE month BETWEEN $start AND $end AND {hn_condition}",
+        {**hn_params, "start": start, "end": end}).fetchone()[0]
+    gh_condition, gh_params = match_condition(GH_TEXT, query)
+    repos = con.execute(f"""
+        WITH named AS MATERIALIZED (
+            SELECT name_id FROM gh_repo_names WHERE NOT automated AND {gh_condition})
+        SELECT count(DISTINCT g.repo_id) FROM gh_name_month g JOIN named n USING (name_id)
+        WHERE g.month BETWEEN $start AND $end AND g.pushes > 0
+    """, {**gh_params, "start": start, "end": end}).fetchone()[0]
+    return int(stories), int(repos)
+
+
 
 def term_history(con: duckdb.DuckDBPyConnection,
                  terms: list[str]) -> dict[str, tuple[date | None, date | None]]:

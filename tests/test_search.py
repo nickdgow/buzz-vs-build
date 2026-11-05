@@ -10,7 +10,7 @@ import pytest
 from core.query import parse_query
 from core.search import (check_range, gh_matches, gh_monthly_matches, hn_matches,
                          hn_monthly_matches, open_data, search, term_counts,
-                         term_history)
+                         term_history, topic_counts)
 from pipeline.build_gh_names import build_names
 from pipeline.hn_combine import CLEAN_TITLE
 
@@ -552,6 +552,18 @@ def test_term_counts_stories_and_repos_in_range_per_term(make_data):
                      (999, "acme/ros-bot", MAR, 4000)])                      # automated
     assert term_counts(con, ["ros", "slam", "zzz"], MAR, AUG) == {
         "ros": (2, 1), "slam": (1, 1), "zzz": (0, 0)}
+
+
+def test_topic_counts_matches_the_whole_query(make_data):
+    con = make_data(
+        stories=[("ros news", MAR), ("slam and ros", APR), ("ros tools", APR), ("ros", JAN)],
+        repo_months=[(1, "acme/ros-tools", MAR, 5), (2, "acme/ros-nav", APR, 5),
+                     (2, "acme/ros-nav", MAY, 5),                            # one repo, two months
+                     (3, "acme/ros-old", JAN, 5),                            # out of range
+                     (999, "acme/ros-bot", MAR, 4000)])                      # automated
+    assert topic_counts(con, "ros", MAR, AUG) == (3, 2)
+    assert topic_counts(con, "ros, -tools", MAR, AUG) == (2, 1)
+    assert topic_counts(con, "zzz", MAR, AUG) == (0, 0)
 
 
 def test_term_counts_with_no_terms_is_empty(make_data):
