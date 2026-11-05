@@ -113,14 +113,28 @@ def test_table_sorts_by_strength_then_new_then_thin():
         "strong", "mild", "new", "thin"]
 
 
-def test_featured_prefers_different_categories():
-    rows = (row("a1", "A", 0.0, 1.0), row("a2", "A", 0.1, 0.95), row("b1", "B", 0.2, 0.9),
-            row("c1", "C", 0.9, 0.3), row("new", "D", 0.0, 1.0, signal="New this year"),
-            row("thin", "E", 0.0, 1.0, signal="Thin data"),
-            row("a3", "A", 0.0, 1.0, stories=50))
+def ranked(label, category, talk, build, stories=200, repos=200, signal="Typical"):
+    """A row for the featured-card tests: momentum on both sides and its evidence."""
+    return replace(row(label, category, signal=signal, stories=stories), talk=talk, build=build,
+                   repos_12m=repos)
+
+
+def test_featured_ranks_by_gap_size_and_prefers_different_categories():
+    # Nov 5 review: the size of the split, with at least 100 stories and 100 repos.
+    rows = (ranked("vibe", "A", -0.42, 2.24), ranked("cursor", "A", -0.28, 1.65),
+            ranked("bun", "B", 7.44, 1.21), ranked("claude", "C", 4.91, 19.96),
+            ranked("fine", "D", 0.29, -0.47), ranked("tiny", "E", -0.47, 1.41, repos=69),
+            ranked("new", "F", None, 1.0, signal="New this year"),
+            ranked("thin", "G", -0.9, 9.0, stories=30, signal="Thin data"))
     story, gaps = featured(Browse(rows, CUTS, CUTS))
-    assert story.label == "a1"                       # widest split; beats a3 on stories
-    assert [g.label for g in gaps] == ["b1", "c1", "a3"]
+    assert story.label == "vibe"
+    assert [g.label for g in gaps] == ["bun", "claude", "fine"]
+
+
+def test_featured_fills_from_any_category_when_few_are_left():
+    rows = (ranked("a1", "A", -0.5, 2.0), ranked("a2", "A", -0.4, 1.5), ranked("a3", "A", 0.0, 1.0))
+    story, gaps = featured(Browse(rows, CUTS, CUTS))
+    assert (story.label, [g.label for g in gaps]) == ("a1", ["a2", "a3"])
 
 
 def test_featured_with_no_labeled_rows_is_empty():

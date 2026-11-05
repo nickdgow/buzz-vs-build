@@ -7,6 +7,7 @@ of data and the same month a year earlier. Every label compares it with how the
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from statistics import median, quantiles
 
@@ -48,29 +49,35 @@ def percentile(value: float, typical: list[float]) -> float:
 
 
 def signal(talk_state: str, build_state: str, thin: bool) -> str:
-    """The row's label from the two sides' states; New and Thin data come first."""
+    """The row's label from the two sides' states; New and Thin data come first.
+
+    Relative words (outpacing, lagging): the typical topic itself moved this year.
+    """
     if "new" in (talk_state, build_state):
         return "New this year"
     if thin:
         return "Thin data"
     if talk_state == build_state == "rising":
-        return "Rising on both"
+        return "Outpacing on both"
     if talk_state == build_state == "fading":
-        return "Fading on both"
+        return "Lagging on both"
     if talk_state == "rising":
-        return "Talk rising"
+        return "Talk outpacing"
     if build_state == "rising":
-        return "Building rising"
+        return "Building outpacing"
     if talk_state == "fading":
-        return "Talk fading"
+        return "Talk lagging"
     if build_state == "fading":
-        return "Building fading"
+        return "Building lagging"
     return "Typical"
 
 
-def split(talk_pct: float, build_pct: float) -> float:
-    """How far talk and building pull apart, in percentile terms; ranks story and gap cards."""
-    return abs(talk_pct - build_pct)
+def gap_size(talk: float, build: float) -> float:
+    """How far talk and building pull apart in size: |ln(1 + talk) - ln(1 + build)|.
+
+    Ranks the story and gap cards (Nov 5 review: percentiles hid how big a gap was).
+    """
+    return abs(math.log1p(talk) - math.log1p(build))
 
 
 def strength(talk_pct: float, build_pct: float) -> float:

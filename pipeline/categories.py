@@ -1,8 +1,12 @@
 """The browse-by-category list: nine categories of (label, search terms) topics.
 
 Chosen Nov 4, 2026 from local recon (docs/specs/2026-11-04-categories-design.md);
-names approved by the user. Terms use the search box syntax (commas mean OR, a
-leading minus leaves a word out). Edit freely, then rebuild:
+names approved by the user. Nov 5 match check: Llama leaves out llama.cpp
+and LlamaIndex (counted elsewhere); Databricks replaces Spark (the bare word
+matched Nvidia DGX Spark, OpenAI Codex Spark, and more; Apache Spark alone was
+too thin). Terms use the search
+box syntax (commas mean OR, a leading minus leaves a word out). Edit freely,
+then rebuild:
 python -m pipeline.build_categories
 """
 
@@ -15,7 +19,8 @@ CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("LangChain", "langchain"), ("n8n", "n8n"))),
     ("AI Models", (
         ("ChatGPT", "chatgpt"), ("OpenAI", "openai"), ("Claude", "claude"), ("Gemini", "gemini"),
-        ("DeepSeek", "deepseek"), ("Mistral", "mistral"), ("Llama", "llama"),
+        ("DeepSeek", "deepseek"), ("Mistral", "mistral"),
+        ("Llama", "llama, -llama.cpp, -llamacpp, -llama index, -llamaindex"),
         ("Multimodal", "multimodal"), ("Whisper", "whisper"))),
     ("AI infrastructure", (
         ("GPUs", "gpu, gpus"), ("Nvidia", "nvidia"), ("CUDA", "cuda"), ("Inference", "inference"),
@@ -30,7 +35,8 @@ CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     ("Data & databases", (
         ("Postgres", "postgres, postgresql"), ("SQLite", "sqlite"), ("DuckDB", "duckdb"),
         ("ClickHouse", "clickhouse"), ("Snowflake", "snowflake"), ("Kafka", "kafka"),
-        ("Spark", "spark"), ("Redis", "redis"), ("MongoDB", "mongodb"), ("Iceberg", "iceberg"))),
+        ("Databricks", "databricks"),
+        ("Redis", "redis"), ("MongoDB", "mongodb"), ("Iceberg", "iceberg"))),
     ("Cyber Security", (
         ("Supply chain", "supply chain"),
         ("Vulnerabilities", "vulnerability, vulnerabilities"), ("Malware", "malware"),

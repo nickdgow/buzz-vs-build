@@ -12,10 +12,11 @@ from pathlib import Path
 
 import duckdb
 
-from core.momentum import Cuts, split, strength
+from core.momentum import Cuts, gap_size, strength
 
 CATEGORY_FILE = "category_topics.parquet"
 UNLABELED = ("New this year", "Thin data")
+MIN_FEATURED = 100      # stories and repos in the last 12 months for a story or gap card
 
 
 @dataclass(frozen=True)
@@ -88,12 +89,14 @@ def table(browse: Browse, category: str) -> list[TopicRow]:
 
 
 def featured(browse: Browse) -> tuple[TopicRow | None, list[TopicRow]]:
-    """The story card's topic (widest talk-vs-building split) and up to 3 gap cards.
+    """The story card's topic (biggest talk-vs-building gap in size) and up to 3 gap cards.
 
-    Gap cards prefer categories not yet shown, then fill from any category.
+    Only labeled topics with at least MIN_FEATURED stories and repos qualify. Gap
+    cards prefer categories not yet shown, then fill from any category.
     """
-    labeled = sorted((r for r in browse.rows if r.signal not in UNLABELED),
-                     key=lambda r: (-split(r.talk_pct, r.build_pct), -r.stories_12m))
+    labeled = sorted((r for r in browse.rows if r.signal not in UNLABELED
+                      and min(r.stories_12m, r.repos_12m) >= MIN_FEATURED),
+                     key=lambda r: (-gap_size(r.talk, r.build), -r.stories_12m))
     if not labeled:
         return None, []
     story, rest = labeled[0], labeled[1:]

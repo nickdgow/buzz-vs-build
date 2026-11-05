@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from core.momentum import Cuts, cuts, momentum, percentile, side_state, signal, split, strength
+from core.momentum import (Cuts, cuts, gap_size, momentum, percentile, side_state, signal,
+                           strength)
 
 
 def test_momentum_is_change_in_share_and_none_when_new():
@@ -24,20 +25,23 @@ def test_side_state_against_the_cuts():
 
 
 def test_signal_labels():
+    # Nov 5 review: relative words, since the typical topic itself fell this year.
     assert signal("new", "rising", False) == "New this year"
     assert signal("rising", "rising", True) == "Thin data"
-    assert signal("rising", "rising", False) == "Rising on both"
-    assert signal("rising", "fading", False) == "Talk rising"
-    assert signal("fading", "rising", False) == "Building rising"
-    assert signal("normal", "rising", False) == "Building rising"
-    assert signal("fading", "fading", False) == "Fading on both"
-    assert signal("fading", "normal", False) == "Talk fading"
-    assert signal("normal", "fading", False) == "Building fading"
+    assert signal("rising", "rising", False) == "Outpacing on both"
+    assert signal("rising", "fading", False) == "Talk outpacing"
+    assert signal("fading", "rising", False) == "Building outpacing"
+    assert signal("normal", "rising", False) == "Building outpacing"
+    assert signal("fading", "fading", False) == "Lagging on both"
+    assert signal("fading", "normal", False) == "Talk lagging"
+    assert signal("normal", "fading", False) == "Building lagging"
     assert signal("normal", "normal", False) == "Typical"
 
 
-def test_percentile_split_and_strength():
+def test_percentile_gap_size_and_strength():
     typical = [-0.5, -0.2, 0.0, 0.3]
     assert percentile(0.1, typical) == 0.75
-    assert split(0.2, 1.0) == pytest.approx(0.8)
+    # Size of the split: vibe coding (talk -42%, building +224%) beats fine-tuning (+29%, -47%).
+    assert gap_size(-0.42, 2.24) == pytest.approx(1.7203, abs=1e-3)
+    assert gap_size(-0.42, 2.24) > gap_size(0.29, -0.47)
     assert strength(0.2, 1.0) == pytest.approx(0.5)
