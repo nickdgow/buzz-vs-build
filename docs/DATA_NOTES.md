@@ -325,3 +325,38 @@ counts, signal, and the longest time-range preset its data supports.
 - **Data quality noted:** Red Hat's test system creates about 300,000
   short-lived repos (`redhat-appstudio-*`, `rhtap-*`) that pass the
   two-contributor rule; they slightly inflate GitHub totals. Not fixed yet.
+  (Fixed Nov 6: see the next section.)
+
+## Data cleansing, Nov 2026
+
+`pipeline/excluded_owners.py` lists owners whose repos are junk for our
+purposes; `python -m pipeline.build_gh_names` drops their repos from the search
+files and records their pushes per month in the `excluded` column of
+`gh_automated_month.parquet`, which the GitHub totals always subtract (even with
+Include automated on). Rebuilt Nov 6 (build `5d404a21`), then the reference file.
+
+- **Who is excluded:** 20 hand-checked owners (Red Hat and Stacklok test
+  systems, and bot accounts whose logins don't end in "[bot]", such as
+  `renovate-bot`), plus a farm rule: an owner with at least 5,000 repos whose
+  median repo has pushes in one month or less. The rule also caught
+  `learn-co-students` (107,078 Flatiron bootcamp lab repos), `gitenberg`
+  (20,813 Project Gutenberg book repos), `acciojob` (8,179 student repos), and
+  two Atomist test accounts. Nautobot and Turbot stay.
+- **Size:** 794,970 repos (4.0% of repo IDs) and 10.8M pushes (0.70% of all
+  pushes, Jan 2013 – May 2026) removed. About 20 single repos went with them
+  because they once lived under an excluded owner (for example
+  `github/dependabot-action`, formerly `dependabot/updater-action`).
+- **Before → after, repos with pushes in Jun 2023 – May 2026:**
+
+  | Search | Before | After | Change |
+  | --- | ---: | ---: | ---: |
+  | `golang` | 21,845 | 2,112 | −90% |
+  | `nodejs, node.js` | 38,822 | 8,269 | −79% |
+  | `spring boot, springboot` | 13,538 | 5,529 | −59% |
+
+- **Python, Jun 2021 – May 2026:** GitHub share growth −53.3% before, −24.0%
+  after (HN −20.4%, unchanged). Junk repos had been inflating the GitHub
+  totals in recent years, which made almost every topic's share look like it
+  was falling.
+- The old category file is stale after this rebuild; the app ignores it (build
+  IDs) and shows the Try chips until `python -m pipeline.build_categories` runs.
