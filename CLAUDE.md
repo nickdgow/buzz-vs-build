@@ -132,6 +132,9 @@ assist (`core/assist.py`; chosen over Haiku on quality, Oct 14); later, a small 
 - **Nov 6: taxonomy v2 built locally** (`docs/specs/2026-11-06-taxonomy-v2-design.md`,
   `docs/plans/2026-11-06-taxonomy-v2.md`): junk-repo cleansing (795k repos), 13
   domains and 168 topics (48 rated on building only, "Quiet"), and a
-  building-only result view. Next: the user's review of the re-measure (Task 4),
-  then deploy (data before code). The `deploy` branch is not pushed to GitHub yet.
+  building-only result view. Re-measure approved and deployed Nov 6
+  (`dependabot` kept in; farm rule kept). Next: the launch kit, the 3-person
+  user test, and speeding up new searches. The `deploy` branch is not pushed to
+  GitHub yet; `data/pre-cleansing/` holds the old files until the live site
+  checks out.
 - Update this section at the end of each week.
