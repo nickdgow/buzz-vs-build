@@ -107,3 +107,179 @@ predictions that the re-measure on cleaned data confirms or corrects.
 4. Palantir out (its HN talk is mostly politics); TensorFlow, ONNX, Mistral,
    LangGraph, Vulkan and others cut for length (still searchable).
 5. Building-only bar stays at 200 repos (AMD Xilinx, 152, misses; "FPGAs" covers it).
+
+## Appendix: exact labels and search terms
+
+Measured Nov 5–6 (before cleansing). Terms use the search box syntax. Task 3 of
+`docs/plans/2026-11-06-taxonomy-v2.md` copies this table into `pipeline/categories.py`.
+
+| Domain | Label | Terms |
+| --- | --- | --- |
+| Chips & Accelerators | RISC-V | `risc-v, riscv` |
+| Chips & Accelerators | Arm 64-bit | `aarch64, arm64` |
+| Chips & Accelerators | x86 | `x86, x86-64, x86_64` |
+| Chips & Accelerators | FPGAs | `fpga, fpgas` |
+| Chips & Accelerators | Verilog | `verilog` |
+| Chips & Accelerators | CUDA | `cuda` |
+| Chips & Accelerators | ROCm | `rocm` |
+| Chips & Accelerators | Triton | `triton` |
+| Chips & Accelerators | KiCad | `kicad` |
+| Chips & Accelerators | ESP32 | `esp32, esp-idf, espidf` |
+| Chips & Accelerators | Arduino | `arduino` |
+| Chips & Accelerators | Raspberry Pi | `raspberry pi` |
+| Chips & Accelerators | STM32 | `stm32` |
+| Chips & Accelerators | Zephyr | `zephyr, zephyrproject` |
+| Chips & Accelerators | FreeRTOS | `freertos` |
+| Chips & Accelerators | MicroPython | `micropython, circuitpython` |
+| Industrial & IoT | Modbus | `modbus` |
+| Industrial & IoT | PLCs | `plc, plcs` |
+| Industrial & IoT | Digital twins | `digital twin, digital twins` |
+| Industrial & IoT | MQTT | `mqtt` |
+| Industrial & IoT | Zigbee | `zigbee` |
+| Industrial & IoT | Bluetooth LE | `ble, bluetooth low energy` |
+| Industrial & IoT | Home Assistant | `home assistant, homeassistant` |
+| Industrial & IoT | 3D printing | `3d printing, 3d printer` |
+| Robotics & Physical Operations | Robotics | `robotics, robot, robots` |
+| Robotics & Physical Operations | Humanoid robots | `humanoid` |
+| Robotics & Physical Operations | ROS 2 | `ros2, ros 2` |
+| Robotics & Physical Operations | LeRobot | `lerobot` |
+| Robotics & Physical Operations | Gazebo | `gazebo` |
+| Robotics & Physical Operations | NVIDIA Isaac | `isaac sim, isaac lab, isaacsim, isaaclab` |
+| Robotics & Physical Operations | MuJoCo | `mujoco` |
+| Robotics & Physical Operations | Drones | `drone, drones` |
+| Robotics & Physical Operations | PX4 | `px4` |
+| Robotics & Physical Operations | ArduPilot | `ardupilot` |
+| Robotics & Physical Operations | Self-driving | `self driving, autonomous driving` |
+| Robotics & Physical Operations | Lidar | `lidar` |
+| Robotics & Physical Operations | SLAM | `slam` |
+| Robotics & Physical Operations | Autoware | `autoware` |
+| Cloud & Infrastructure | Kubernetes | `kubernetes, k8s` |
+| Cloud & Infrastructure | Docker | `docker` |
+| Cloud & Infrastructure | Serverless | `serverless, aws lambda, cloudflare workers` |
+| Cloud & Infrastructure | MicroVMs | `firecracker, kvm, qemu` |
+| Cloud & Infrastructure | AWS | `aws` |
+| Cloud & Infrastructure | Azure | `azure` |
+| Cloud & Infrastructure | Google Cloud | `gcp, google cloud` |
+| Cloud & Infrastructure | Cloudflare | `cloudflare` |
+| Cloud & Infrastructure | eBPF | `ebpf` |
+| Cloud & Infrastructure | WireGuard | `wireguard` |
+| Cloud & Infrastructure | Tailscale | `tailscale` |
+| Cloud & Infrastructure | QUIC/HTTP/3 | `quic, http3` |
+| Cloud & Infrastructure | Service mesh | `service mesh, istio, linkerd` |
+| Cloud & Infrastructure | Object storage (S3) | `s3, object storage, minio` |
+| Cloud & Infrastructure | Ceph | `ceph` |
+| Cloud & Infrastructure | ZFS | `zfs` |
+| Databases | Postgres | `postgres, postgresql` |
+| Databases | MySQL | `mysql, mariadb` |
+| Databases | SQLite | `sqlite` |
+| Databases | MongoDB | `mongodb` |
+| Databases | Redis | `redis, valkey` |
+| Databases | Vector databases | `vector database, vector db, pgvector, qdrant, milvus, chromadb, weaviate` |
+| Databases | Graph databases | `neo4j, graph database` |
+| Databases | Distributed SQL | `cockroachdb, tidb, yugabytedb` |
+| Databases | Supabase | `supabase` |
+| Data & Analytics | Snowflake | `snowflake` |
+| Data & Analytics | Databricks | `databricks` |
+| Data & Analytics | BigQuery | `bigquery` |
+| Data & Analytics | ClickHouse | `clickhouse` |
+| Data & Analytics | DuckDB | `duckdb` |
+| Data & Analytics | Apache Iceberg | `iceberg` |
+| Data & Analytics | Airflow | `airflow` |
+| Data & Analytics | dbt | `dbt` |
+| Data & Analytics | Apache Flink | `flink` |
+| Data & Analytics | Data modeling | `data modeling, data model, dimensional modeling, star schema` |
+| Data & Analytics | SQL | `sql` |
+| Data & Analytics | Power BI | `power bi, powerbi` |
+| Data & Analytics | Apache Superset | `superset` |
+| Data & Analytics | Knowledge graphs | `knowledge graph, knowledge graphs` |
+| Data & Analytics | Ontologies | `ontology, ontologies` |
+| Data & Analytics | RDF & SPARQL | `rdf, sparql` |
+| Data & Analytics | pandas | `pandas` |
+| Data & Analytics | Jupyter | `jupyter` |
+| APIs & Integration | REST/OpenAPI | `openapi, swagger, rest api, restful` |
+| APIs & Integration | GraphQL | `graphql` |
+| APIs & Integration | gRPC | `grpc, protobuf` |
+| APIs & Integration | WebSockets | `websocket, websockets` |
+| APIs & Integration | Webhooks | `webhook, webhooks` |
+| APIs & Integration | Kafka | `kafka` |
+| APIs & Integration | RabbitMQ | `rabbitmq` |
+| APIs & Integration | NATS | `nats.io, nats` |
+| APIs & Integration | MCP | `mcp, model context protocol` |
+| APIs & Integration | A2A | `a2a, agent2agent` |
+| APIs & Integration | n8n | `n8n` |
+| AI & Machine Learning | OpenAI GPT | `openai, chatgpt, gpt` |
+| AI & Machine Learning | Claude | `claude, anthropic` |
+| AI & Machine Learning | Gemini | `gemini` |
+| AI & Machine Learning | Llama | `llama, -llama.cpp, -llamacpp, -llama index, -llamaindex` |
+| AI & Machine Learning | DeepSeek | `deepseek` |
+| AI & Machine Learning | PyTorch | `pytorch` |
+| AI & Machine Learning | JAX | `jax` |
+| AI & Machine Learning | Hugging Face | `hugging face, huggingface` |
+| AI & Machine Learning | vLLM | `vllm` |
+| AI & Machine Learning | Ollama | `ollama` |
+| AI & Machine Learning | llama.cpp | `llama.cpp, llamacpp` |
+| AI & Machine Learning | AI agents | `ai agent, ai agents, agentic` |
+| AI & Machine Learning | LangChain | `langchain` |
+| AI & Machine Learning | RAG | `rag, retrieval augmented generation` |
+| AI & Machine Learning | Fine-tuning | `fine tuning, finetuning` |
+| AI & Machine Learning | Reinforcement learning | `reinforcement learning, rlhf` |
+| Languages & Runtimes | Python | `python` |
+| Languages & Runtimes | TypeScript | `typescript` |
+| Languages & Runtimes | Rust | `rust` |
+| Languages & Runtimes | Go | `golang` |
+| Languages & Runtimes | Zig | `zig` |
+| Languages & Runtimes | Java | `java` |
+| Languages & Runtimes | C++ | `c++, cpp` |
+| Languages & Runtimes | Kotlin | `kotlin` |
+| Languages & Runtimes | Swift | `swift` |
+| Languages & Runtimes | Elixir | `elixir` |
+| Languages & Runtimes | Node.js | `node.js, nodejs` |
+| Languages & Runtimes | Deno | `deno` |
+| Languages & Runtimes | WebAssembly | `webassembly, wasm` |
+| App Frameworks | React | `react, reactjs` |
+| App Frameworks | Vue | `vue, vuejs` |
+| App Frameworks | Svelte | `svelte, sveltekit` |
+| App Frameworks | Next.js | `next.js, nextjs` |
+| App Frameworks | Angular | `angular` |
+| App Frameworks | htmx | `htmx` |
+| App Frameworks | Django | `django` |
+| App Frameworks | FastAPI | `fastapi` |
+| App Frameworks | Rails | `rails` |
+| App Frameworks | Laravel | `laravel` |
+| App Frameworks | Spring Boot | `spring boot, springboot` |
+| App Frameworks | Flutter | `flutter` |
+| App Frameworks | React Native | `react native` |
+| App Frameworks | SwiftUI | `swiftui` |
+| App Frameworks | Tauri | `tauri` |
+| App Frameworks | Electron | `electron` |
+| Developer Tools & DevOps | GitHub Copilot | `copilot` |
+| Developer Tools & DevOps | Cursor | `cursor` |
+| Developer Tools & DevOps | Claude Code | `claude code` |
+| Developer Tools & DevOps | Vibe coding | `vibe coding` |
+| Developer Tools & DevOps | GitHub Actions | `github actions` |
+| Developer Tools & DevOps | Jenkins | `jenkins` |
+| Developer Tools & DevOps | Argo CD | `argocd, argo cd` |
+| Developer Tools & DevOps | Terraform | `terraform` |
+| Developer Tools & DevOps | Pulumi | `pulumi` |
+| Developer Tools & DevOps | Ansible | `ansible` |
+| Developer Tools & DevOps | Nix | `nix, nixos` |
+| Developer Tools & DevOps | OpenTelemetry | `opentelemetry` |
+| Developer Tools & DevOps | Prometheus | `prometheus` |
+| Developer Tools & DevOps | Grafana | `grafana` |
+| Developer Tools & DevOps | Datadog | `datadog` |
+| Security & Identity | OAuth | `oauth, oauth2` |
+| Security & Identity | OpenID Connect | `oidc, openid connect` |
+| Security & Identity | SAML/SSO | `saml, sso` |
+| Security & Identity | Passkeys | `passkey, passkeys` |
+| Security & Identity | Zero trust | `zero trust` |
+| Security & Identity | Post-quantum cryptography | `post quantum, pqc` |
+| Security & Identity | End-to-end encryption | `e2ee, end to end encryption` |
+| Security & Identity | Fuzzing | `fuzzing, fuzzer` |
+| Security & Identity | Static analysis | `semgrep, codeql, sast` |
+| Blockchain & Digital Assets | Bitcoin | `bitcoin` |
+| Blockchain & Digital Assets | Ethereum | `ethereum` |
+| Blockchain & Digital Assets | Solana | `solana` |
+| Blockchain & Digital Assets | Solidity | `solidity` |
+| Blockchain & Digital Assets | Zero-knowledge | `zero knowledge, zk, zkp` |
+| Blockchain & Digital Assets | Stablecoins | `stablecoin, stablecoins` |
+| Blockchain & Digital Assets | DeFi | `defi` |

@@ -124,4 +124,10 @@ assist (`core/assist.py`; chosen over Haiku on quality, Oct 14); later, a small 
   12-month change vs the typical topic) and the editorial redesign. Next: the
   launch kit (README, demo video, case study), the 3-person user test, and
   speeding up new searches (about 14 s on the server).
+- **In progress (Nov 6): taxonomy v2.** Approved design
+  `docs/specs/2026-11-06-taxonomy-v2-design.md` (13 domains, 168 topics with exact
+  terms, junk-repo cleansing, building-only view for topics with quiet HN talk).
+  Next: execute `docs/plans/2026-11-06-taxonomy-v2.md` from Task 1, natively
+  (superpowers:executing-plans; the user chose inline execution). Task 4 is a
+  review stop for the user. The `deploy` branch is not pushed to GitHub yet.
 - Update this section at the end of each week.
