@@ -17,6 +17,7 @@ from core.browse import TopicRow
 from core.search import LAST_MONTH
 
 TAGLINE = ("Hype is loud.", "Code is honest.")
+QUIET = "Quiet"      # a building-only topic's Talk cell
 OnOpen = Callable[[TopicRow, str], None]
 
 
@@ -78,7 +79,7 @@ def _row_html(row: TopicRow | None) -> str:
                 + f'<span class="bvb-row-stories">{cells[4]}</span></div>')
     muted = " bvb-row-thin" if row.signal == "Thin data" else ""
     return (f'<div class="bvb-row{muted}"><span class="bvb-row-topic">{escape(row.label)}</span>'
-            f'<span class="bvb-talk">{view.format_momentum(row.talk)}</span>'
+            f'<span class="bvb-talk">{QUIET if row.quiet else view.format_momentum(row.talk)}</span>'
             f'<span class="bvb-build">{view.format_momentum(row.build)}</span>'
             f'<span class="bvb-signal">{escape(row.signal)}</span>'
             f'<span class="bvb-row-stories">{row.stories_12m:,}</span></div>')

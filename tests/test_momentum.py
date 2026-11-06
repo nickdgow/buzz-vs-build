@@ -51,3 +51,12 @@ def test_gap_size_survives_a_share_that_fell_to_zero():
     # Final review: momentum is -1.0 when a side's latest share is 0; log1p(-1) raised.
     assert gap_size(-1.0, 0.5) > gap_size(-0.9, 0.5)
     assert gap_size(-1.0, -1.0) == 0.0
+
+
+def test_quiet_signal_uses_building_only():
+    # Taxonomy v2: topics with too little HN talk are rated on building alone.
+    assert signal("rising", "rising", False, quiet=True) == "Building outpacing"
+    assert signal("rising", "fading", False, quiet=True) == "Building lagging"
+    assert signal("fading", "normal", False, quiet=True) == "Typical"
+    assert signal("new", "rising", False, quiet=True) == "Building outpacing"   # no talk a year ago is normal here
+    assert signal("normal", "new", False, quiet=True) == "New this year"

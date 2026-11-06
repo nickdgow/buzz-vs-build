@@ -36,6 +36,7 @@ class TopicRow:
     best_preset: str
     talk_series: tuple[float, ...]
     build_series: tuple[float, ...]
+    quiet: bool = False        # too little HN talk: rated on GitHub building alone
 
 
 @dataclass(frozen=True)
@@ -62,13 +63,14 @@ def load_browse(con: duckdb.DuckDBPyConnection, data_dir: Path) -> Browse | None
             return None
         rows = con.execute(
             "SELECT category, label, terms, talk, build, talk_pct, build_pct, stories_12m, "
-            "repos_12m, signal, best_preset, talk_series, build_series "
+            "repos_12m, signal, best_preset, talk_series, build_series, quiet "
             "FROM read_parquet(?) ORDER BY ord", [str(path)]).fetchall()
         talk, build = (Cuts(float(meta[f"{side}_low"]), float(meta[f"{side}_median"]),
                             float(meta[f"{side}_high"])) for side in ("talk", "build"))
     except (duckdb.Error, KeyError, ValueError):
         return None
-    return Browse(tuple(TopicRow(*r[:11], tuple(r[11]), tuple(r[12])) for r in rows), talk, build)
+    return Browse(tuple(TopicRow(*r[:11], tuple(r[11]), tuple(r[12]), bool(r[13])) for r in rows),
+                  talk, build)
 
 
 def browse_stamp(data_dir: Path) -> int | None:
@@ -91,10 +93,11 @@ def table(browse: Browse, category: str) -> list[TopicRow]:
 def featured(browse: Browse) -> tuple[TopicRow | None, list[TopicRow]]:
     """The story card's topic (biggest talk-vs-building gap in size) and up to 3 gap cards.
 
-    Only labeled topics with at least MIN_FEATURED stories and repos qualify. Gap
-    cards prefer categories not yet shown, then fill from any category.
+    Only labeled topics with at least MIN_FEATURED stories and repos qualify, and
+    never a quiet topic (it has no talk to split from). Gap cards prefer
+    categories not yet shown, then fill from any category.
     """
-    labeled = sorted((r for r in browse.rows if r.signal not in UNLABELED
+    labeled = sorted((r for r in browse.rows if r.signal not in UNLABELED and not r.quiet
                       and min(r.stories_12m, r.repos_12m) >= MIN_FEATURED),
                      key=lambda r: (-gap_size(r.talk, r.build), -r.stories_12m))
     if not labeled:

@@ -48,11 +48,15 @@ def percentile(value: float, typical: list[float]) -> float:
     return sum(v < value for v in typical) / len(typical)
 
 
-def signal(talk_state: str, build_state: str, thin: bool) -> str:
+def signal(talk_state: str, build_state: str, thin: bool, quiet: bool = False) -> str:
     """The row's label from the two sides' states; New and Thin data come first.
 
     Relative words (outpacing, lagging): the typical topic itself moved this year.
+    A quiet topic (too little HN talk to compare) is labeled on building alone,
+    so its talk state, including no talk a year ago, is ignored.
     """
+    if quiet:
+        talk_state = "normal"
     if "new" in (talk_state, build_state):
         return "New this year"
     if thin:

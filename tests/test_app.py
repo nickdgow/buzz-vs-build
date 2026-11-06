@@ -677,3 +677,16 @@ def test_how_this_works_stays_with_a_result(browse_app):
     at = browse_app.run()
     at.text_input[0].input("ros").run()
     assert [e.label for e in at.expander] == ["How this works"]
+
+
+def test_quiet_row_reads_Quiet():
+    # Taxonomy v2: a building-only topic's Talk cell says Quiet, not a percentage.
+    from core.browse import TopicRow
+    from app.landing import _row_html
+    quiet = TopicRow(category="Chips & Accelerators", label="Zephyr", terms="zephyr", talk=-0.6,
+                     build=0.3, talk_pct=0.1, build_pct=0.9, stories_12m=15, repos_12m=856,
+                     signal="Building outpacing", best_preset="Past 5 years",
+                     talk_series=(0.0,) * 24, build_series=(0.1,) * 24, quiet=True)
+    html = _row_html(quiet)
+    assert '<span class="bvb-talk">Quiet</span>' in html
+    assert "−60%" not in html and "+30%" in html
