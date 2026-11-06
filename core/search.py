@@ -420,12 +420,14 @@ def monthly_totals(con: duckdb.DuckDBPyConnection, start: date, end: date,
                    include_automated: bool = False) -> tuple[dict[date, int], dict[date, int]]:
     """All HN stories and GitHub pushes per month, start to end inclusive.
 
-    GitHub totals leave out automated repos' pushes unless include_automated.
+    GitHub totals always leave out excluded repos' pushes (test systems and
+    bots), and automated repos' pushes unless include_automated.
     """
     hn = con.execute("SELECT month, stories FROM hn_totals WHERE month BETWEEN ? AND ?",
                      [start, end]).fetchall()
     gh = con.execute("""
-        SELECT t.month, t.pushes - CASE WHEN $include THEN 0 ELSE coalesce(a.pushes, 0) END
+        SELECT t.month, t.pushes - coalesce(a.excluded, 0)
+                        - CASE WHEN $include THEN 0 ELSE coalesce(a.pushes, 0) END
         FROM gh_totals t LEFT JOIN gh_automated_month a ON a.month = t.month
         WHERE t.month BETWEEN $start AND $end
     """, {"include": include_automated, "start": start, "end": end}).fetchall()

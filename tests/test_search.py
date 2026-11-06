@@ -580,3 +580,21 @@ def test_term_history_gives_the_first_sustained_month_per_side(make_data):
 
 def test_term_history_with_no_terms_is_empty(make_data):
     assert term_history(make_data(), []) == {}
+
+
+def test_monthly_totals_subtract_excluded_even_with_automated_included(make_data):
+    from core.search import monthly_totals
+    con = make_data(repo_months=[(1, "renovate-bot/deps", JAN, 30), (2, "acme/ros", JAN, 5)],
+                    gh_totals=[(JAN, 1000)])
+    _, without = monthly_totals(con, JAN, JAN)
+    _, with_automated = monthly_totals(con, JAN, JAN, include_automated=True)
+    assert without == {JAN: 970}
+    assert with_automated == {JAN: 970}
+
+
+def test_include_automated_never_brings_excluded_repos_back(make_data):
+    con = make_data(repo_months=[(1, "renovate-bot/ros-deps", JAN, 30), (2, "acme/ros", JAN, 5)],
+                    gh_totals=[(JAN, 1000)])
+    for include in (False, True):
+        gh = gh_matches(con, parse_query("ros"), JAN, JAN, JAN, include_automated=include)
+        assert gh.monthly == {JAN: 5}, include
