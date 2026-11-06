@@ -488,3 +488,41 @@ def test_sparkline_goes_in_an_img_tag():
     encoded = tag.split("base64,")[1].split('"')[0]
     assert base64.b64decode(encoded).decode().startswith("<svg")
     assert 'alt="Vibe coding: talk and building over two years"' in tag
+
+
+def test_building_only_when_talk_is_thin_but_building_is_not():
+    from app.view import building_only
+    assert not building_only(BASE)                                          # enough of both
+    quiet = replace(BASE, hn_start_stories=5)
+    assert building_only(quiet)
+    assert not building_only(replace(quiet, gh_end_repos=5))                # building thin too
+    assert not building_only(replace(quiet, months=(row(JAN, 100.0, None), row(FEB, 150.0, None))))
+    no_talk = replace(quiet, months=(row(JAN, None, 100.0), row(FEB, None, 120.0)))
+    assert building_only(no_talk)                                           # zero talk at start
+
+
+def test_building_only_note_counts_stories_in_the_range():
+    from app.view import building_only_note
+    assert building_only_note(replace(BASE, hn_start_stories=5)) == (
+        "Too little Hacker News talk to compare (2 stories in this range), so this topic is "
+        "rated on GitHub building.")
+
+
+def test_building_only_tiles():
+    from app.view import building_only_tiles
+    gh, repos, stories = building_only_tiles(replace(BASE, hn_start_stories=5))
+    assert (gh.label, gh.value) == ("GitHub growth", "+20%")
+    assert (repos.label, repos.value) == ("Active repos", "40 → 50")
+    assert (stories.label, stories.value) == ("Hacker News stories", "Too quiet")
+    assert "2 stories in this range" in stories.caption
+
+
+def test_building_only_verdict_text():
+    from app.view import building_only_verdict
+    quiet = replace(BASE, hn_start_stories=5)
+    assert building_only_verdict(quiet, -0.1) == (
+        "Building only: too little Hacker News talk for a talk-vs-building verdict. "
+        "Building +20% over these dates; the typical topic −10%.")
+    assert building_only_verdict(quiet, None) == (
+        "Building only: too little Hacker News talk for a talk-vs-building verdict. "
+        "Building +20% over these dates.")

@@ -30,8 +30,8 @@ from core import assist
 from core.metrics import month_range
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
                          term_counts, term_history)
-from core.verdict import (Reference, Verdict, load_reference, reference_stamp, typical_ratio,
-                          typical_series, verdict)
+from core.verdict import (Reference, Verdict, load_reference, reference_stamp,
+                          typical_building_growth, typical_ratio, typical_series, verdict)
 from pipeline.build_reference import REFERENCE_TERMS
 
 EXAMPLE = "robotics, ros"
@@ -154,8 +154,16 @@ def remember_toggle() -> None:
     st.session_state[INCLUDE_KEY] = st.session_state[TOGGLE_KEY]
 
 
-def show_verdict(v: Verdict, result: SearchResult) -> None:
-    """The verdict card: the verdict block or the muted line; nothing (logged) without a market."""
+def show_verdict(v: Verdict, result: SearchResult, building_growth: float | None = None,
+                 building: bool = False) -> None:
+    """The verdict card: the verdict block or the muted line; nothing (logged) without a market.
+
+    The building-only view gets its own line: building growth against the typical topic's.
+    """
+    if building:
+        with st.container(border=True, key="bvbcard-verdict-line"):
+            st.caption(view.building_only_verdict(result, building_growth))
+        return
     block = view.verdict_block(v)
     if block is not None:
         with st.container(border=True, key="bvbcard-verdict"):
@@ -207,17 +215,22 @@ def label_line_ends(fig: go.Figure, chart: pd.DataFrame) -> None:
                            font={"color": COLORS[series]})
 
 
-def show_chart(result: SearchResult) -> bool:
+def show_chart(result: SearchResult, building: bool = False) -> bool:
     """The buzz-vs-code card, each line labeled at its end.
 
-    Returns False (nothing drawn) without both indexes.
+    In the building-only view (building=True) it draws the GitHub line alone,
+    under a line saying why. Returns False (nothing drawn) without the indexes.
     """
-    chart = view.chart_data(result)
+    chart = view.building_chart_data(result) if building else view.chart_data(result)
     if chart is None:
         return False
     with st.container(border=True, key="bvbcard-chart"):
         st.markdown("**Buzz vs. code**")
-        st.caption(view.CHART_CAPTION)   # says the lines start at 100, so no axis title
+        if building:
+            st.caption(view.building_only_note(result))
+            st.caption(view.BUILDING_CHART_CAPTION)
+        else:
+            st.caption(view.CHART_CAPTION)   # says the lines start at 100, so no axis title
         fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
                       labels={"month": "", "index": "", "series": ""})
         fig.add_hline(y=100, line_dash="dash", line_width=1, line_color=NEUTRAL)
@@ -299,16 +312,20 @@ def show_automated(result: SearchResult) -> None:
 
 
 def show_result(result: SearchResult, v: Verdict, typical: float | None,
-                typical_by_quarter: dict[date, float]) -> None:
+                typical_by_quarter: dict[date, float],
+                building_growth: float | None = None) -> None:
     """The answer first (the chart, with the verdict to its right), then the KPI cards,
     context, and lists.
 
     Every row is split into halves or thirds so no element spans the whole page;
-    Streamlit stacks the columns on narrow screens.
+    Streamlit stacks the columns on narrow screens. Topics with too little HN talk
+    get the building-only view: the GitHub line, building tiles, building growth
+    against the typical topic's, and no talk-vs-building ratio chart.
     """
+    building = view.building_only(result)
     chart, answer = st.columns([2, 1])
     with chart:
-        drawn = show_chart(result)
+        drawn = show_chart(result, building)
         if not drawn:                    # the notes say why there's no chart
             show_notes(result)
         show_automated(result)
@@ -318,18 +335,20 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None,
                                                         result.include_automated),
                            mime="text/csv", on_click="ignore", icon=":material/download:")
     with answer:
-        show_verdict(v, result)
+        show_verdict(v, result, building_growth, building)
         if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):
             st.caption(view.AI_TERMS_NOTE)
 
-    for i, (column, tile) in enumerate(zip(st.columns(3), view.tiles(result, typical))):
+    shown_tiles = view.building_only_tiles(result) if building else view.tiles(result, typical)
+    for i, (column, tile) in enumerate(zip(st.columns(3), shown_tiles)):
         with column.container(border=True, key=f"bvbcard-tile-{i}"):
             st.metric(tile.label, tile.value)
             st.caption(tile.caption)
 
     ratio, volume = st.columns(2)
     with ratio:
-        show_ratio(result, typical_by_quarter)
+        if not building:
+            show_ratio(result, typical_by_quarter)
     with volume:
         show_volume(result)
 
@@ -723,7 +742,8 @@ def search_page() -> None:
     v = verdict(result, reference)
     log_search(terms, start, end, include_automated, v.kind)
     show_result(result, v, typical_ratio(result, reference),
-                typical_series(result, reference, view.quarter_ends(result)))
+                typical_series(result, reference, view.quarter_ends(result)),
+                typical_building_growth(result, reference))
 
 
 main()

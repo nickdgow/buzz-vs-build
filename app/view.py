@@ -19,7 +19,7 @@ import pandas as pd
 
 from core.metrics import add_months
 from core.search import MIN_MONTHS, MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch
-from core.verdict import Verdict
+from core.verdict import Verdict, evidence_reasons
 
 DASH = "—"
 NO_MATCHES = "No matches."
@@ -390,6 +390,18 @@ def chart_data(result: SearchResult) -> pd.DataFrame | None:
     return pd.DataFrame(rows)
 
 
+BUILDING_CHART_CAPTION = ("The line starts at 100. A line at 150 means that share is 50% "
+                          "higher than at the start.")
+
+
+def building_chart_data(result: SearchResult) -> pd.DataFrame | None:
+    """The building-only chart's rows (month, series, index): GitHub alone; None without it."""
+    if not result.months or result.months[0].gh_index is None:
+        return None
+    return pd.DataFrame([{"month": r.month, "series": GH, "index": r.gh_index}
+                         for r in result.months])
+
+
 TALK_AHEAD, BUILDING_AHEAD = "Talk ahead of typical", "Building ahead of typical"
 RATIO_SUBTITLE = ("Above the line, talk is ahead of the typical tech topic over the same "
                   "dates; below it, building is ahead. Measured by quarter from your start "
@@ -577,6 +589,55 @@ def verdict_line(v: Verdict, result: SearchResult) -> str | None:
     if v.reasons == ("thin_hn",) and v.gh_growth is not None:
         sentences.append(f"GitHub building changed {format_growth(v.gh_growth)}.")
     return "No verdict. " + " ".join(sentences)
+
+
+# The building-only view (taxonomy v2): plenty of GitHub building, too little HN talk.
+QUIET_TILE = "Too quiet"
+BUILDING_ONLY_NOTE = ("Too little Hacker News talk to compare ({n} stories in this range), "
+                      "so this topic is rated on GitHub building.")
+BUILDING_ONLY_VERDICT = ("Building only: too little Hacker News talk for a talk-vs-building "
+                         "verdict. Building {growth} over these dates")
+
+
+def building_only(result: SearchResult) -> bool:
+    """True when talk is too thin for a verdict but building isn't, and GitHub has an index.
+
+    The HN index may be missing (no talk at all at the start): that topic is still
+    rated on building rather than shown with no chart.
+    """
+    reasons = evidence_reasons(result)
+    has_building = bool(result.months) and result.months[0].gh_index is not None
+    return "thin_hn" in reasons and "thin_repos" not in reasons and has_building
+
+
+def range_stories(result: SearchResult) -> int:
+    """Matched HN stories from start to end."""
+    return sum(m.hn_stories for m in result.months)
+
+
+def building_only_note(result: SearchResult) -> str:
+    """The line above the building-only chart, with the range's story count."""
+    return BUILDING_ONLY_NOTE.format(n=f"{range_stories(result):,}")
+
+
+def building_only_tiles(result: SearchResult) -> tuple[Tile, Tile, Tile]:
+    """GitHub growth, active repos (start → end windows), and HN stories marked too quiet."""
+    gh = tiles(result)[1]
+    repos = Tile("Active repos", f"{result.gh_start_repos:,} → {result.gh_end_repos:,}",
+                 "Repos with pushes in the 3 months at the start and at the end")
+    n = range_stories(result)
+    stories = Tile("Hacker News stories", QUIET_TILE,
+                   f"{n:,} {'story' if n == 1 else 'stories'} in this range: "
+                   "too few to compare with building")
+    return gh, repos, stories
+
+
+def building_only_verdict(result: SearchResult, typical_growth: float | None) -> str:
+    """The building-only verdict card: building growth against the typical topic's."""
+    text = BUILDING_ONLY_VERDICT.format(growth=format_growth(result.gh_growth))
+    if typical_growth is None:
+        return text + "."
+    return f"{text}; the typical topic {format_growth(typical_growth)}."
 
 
 ASSIST_EMPTY = "Type a topic first, then ask for suggestions."

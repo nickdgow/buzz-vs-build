@@ -136,6 +136,28 @@ def typical_ratio(result: SearchResult, reference: Reference | None) -> float | 
     return median(ratios) if len(ratios) >= MIN_MARKET_TERMS else None
 
 
+def typical_building_growth(result: SearchResult, reference: Reference | None) -> float | None:
+    """The typical topic's GitHub growth over the result's own start and end.
+
+    The median, over reference terms except the topic's own, of the 3-month
+    average share at end ÷ at start − 1, with all pushes when the toggle is on.
+    Terms with no building at the start are skipped. None without a reference or
+    with fewer than MIN_MARKET_TERMS usable terms. Used by the building-only view.
+    """
+    if reference is None:
+        return None
+    growths = []
+    for series in _other_terms(result, reference).values():
+        first, last = series.get(result.start), series.get(result.end)
+        if first is None or last is None:
+            continue
+        then, now = ((first.gh_avg_all, last.gh_avg_all) if result.include_automated
+                     else (first.gh_avg, last.gh_avg))
+        if then > 0:
+            growths.append(now / then - 1)
+    return median(growths) if len(growths) >= MIN_MARKET_TERMS else None
+
+
 def typical_series(result: SearchResult, reference: Reference | None,
                    months: list[date]) -> dict[date, float]:
     """The typical topic's talk-vs-building ratio from the result's start to each month.

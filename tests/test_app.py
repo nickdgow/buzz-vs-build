@@ -690,3 +690,79 @@ def test_quiet_row_reads_Quiet():
     html = _row_html(quiet)
     assert '<span class="bvb-talk">Quiet</span>' in html
     assert "−60%" not in html and "+30%" in html
+
+
+@pytest.fixture
+def quiet_app(tmp_path, write_parquet, monkeypatch):
+    """The page over a quiet topic, a busy one, and a 20-term reference file.
+
+    zephyr: 1 story a month and 35 repos whose pushes grow (building only).
+    busy: 40 stories a month and 35 steady repos (the normal view). ref0..ref19:
+    40 stories a month and one repo each, flat to Jan 2020, then 10 × k more
+    pushes, so the typical topic's building grows by the median of 0%..190%, 95%.
+    """
+    from core.search import open_data
+    from pipeline.build_reference import build_reference
+    stories = [(n, title, "pg", datetime(m.year, m.month, 2), "", 10, 0, m)
+               for n, (title, m) in enumerate(
+                   [("zephyr news", m) for m in MONTHS]
+                   + [(f"{word} news", m) for word in ["busy"] + [f"ref{k}" for k in range(20)]
+                      for m in MONTHS for _ in range(40)])]
+    write_parquet(tmp_path / "hn_stories.parquet", STORY_SCHEMA, stories,
+                  select=f"*, {CLEAN_TITLE} AS title_lc", build_id="hn-test")
+    write_parquet(tmp_path / "hn_totals.parquet", HN_TOTALS_SCHEMA,
+                  [(m, 1000) for m in MONTHS], build_id="hn-test")
+    repos = []
+    for i, m in enumerate(MONTHS):
+        repos += [(j, f"acme/zephyr-{j}", m, 4 + i, 0, 2) for j in range(35)]
+        repos += [(100 + j, f"acme/busy-{j}", m, 5, 0, 2) for j in range(35)]
+        repos += [(200 + k, f"acme/ref{k}", m, 100 + (10 * k if i >= 5 else 0), 0, 2)
+                  for k in range(20)]
+    write_parquet(tmp_path / "gh_repo_month.parquet", REPO_MONTH_SCHEMA, repos)
+    write_parquet(tmp_path / "gh_totals.parquet", GH_TOTALS_SCHEMA,
+                  [(m, 100000, 0, 0) for m in MONTHS])
+    build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
+                tmp_path / "gh_name_month.parquet")
+    build_reference(open_data(tmp_path), tuple(f"ref{k}" for k in range(20)),
+                    tmp_path / "reference_month.parquet", JAN, JUN)
+    monkeypatch.setenv("BUZZ_VS_BUILD_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    return AppTest.from_file(APP, default_timeout=30)
+
+
+RATIO_TITLE = "**Talk vs. building, compared with the typical topic**"
+
+
+def charts(at) -> list[dict]:
+    """Every Plotly chart's spec."""
+    import json
+    return [json.loads(chart.proto.spec) for chart in at.get("plotly_chart")]
+
+
+def test_quiet_search_shows_building_only_view(quiet_app):
+    at = quiet_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("zephyr").run()
+    assert not at.exception
+    buzz = charts(at)[0]
+    assert [trace["name"] for trace in buzz["data"]] == ["GitHub"]
+    captions = [c.value for c in at.caption]
+    assert ("Too little Hacker News talk to compare (6 stories in this range), so this topic is "
+            "rated on GitHub building.") in captions
+    assert ("Building only: too little Hacker News talk for a talk-vs-building verdict. "
+            "Building +100% over these dates; the typical topic +95%.") in captions
+    assert [m.label for m in at.metric] == ["GitHub growth", "Active repos", "Hacker News stories"]
+    assert [m.value for m in at.metric][1:] == ["35 → 35", "Too quiet"]
+    assert RATIO_TITLE not in [md.value for md in at.markdown]
+
+
+def test_normal_search_unchanged(quiet_app):
+    at = quiet_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("busy").run()
+    assert not at.exception
+    assert len(charts(at)[0]["data"]) == 2
+    assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth",
+                                            "Talk vs. building"]
+    assert not any("rated on GitHub building" in c.value for c in at.caption)
+    assert RATIO_TITLE in [md.value for md in at.markdown]

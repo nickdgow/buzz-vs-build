@@ -10,7 +10,8 @@ import pytest
 from core.metrics import month_range
 from core.query import parse_query
 from core.search import MonthRow, RepoMatch, SearchResult
-from core.verdict import (RefMonth, Reference, evidence_reasons, typical_ratio, typical_series,
+from core.verdict import (RefMonth, Reference, evidence_reasons, typical_building_growth,
+                          typical_ratio, typical_series,
                           verdict)
 
 START, END = date(2020, 1, 1), date(2023, 1, 1)   # 37 months: 13 starts with 24 months to END
@@ -199,3 +200,32 @@ def test_typical_series_leaves_out_own_term_and_follows_toggle():
 def test_typical_series_skips_months_without_20_terms():
     assert typical_series(topic(19), None, [END]) == {}
     assert typical_series(topic(19), reference(ks=range(1, 20)), [MID, END]) == {}
+
+
+def growing_term(growth: float, start_gh: float = 1.0, all_end: float | None = None) -> dict:
+    """A term whose building share grows by `growth` from START to END (gh_avg_all: all_end)."""
+    end_gh = start_gh * (1 + growth)
+    return {m: RefMonth(hn_stories=100, hn_avg=1.0, gh_avg=end_gh if m == END else start_gh,
+                        gh_avg_all=(all_end if all_end is not None else end_gh) if m == END
+                        else start_gh)
+            for m in month_range(START, END)}
+
+
+def test_typical_building_growth_is_the_median():
+    # Taxonomy v2: the building-only card compares building growth with the typical topic's.
+    terms = {f"term{k}": growing_term(k / 100) for k in range(1, 22)}   # median of 1..21% is 11%
+    terms["silent"] = growing_term(5.0, start_gh=0.0)                  # zero start: skipped
+    terms["topic"] = growing_term(10.0)                                # the topic's own term
+    assert typical_building_growth(topic(1), Reference(terms)) == pytest.approx(0.11)
+
+
+def test_typical_building_growth_follows_the_toggle():
+    terms = {f"term{k}": growing_term(k / 100, all_end=3.0) for k in range(1, 22)}
+    assert typical_building_growth(topic(1, include_automated=True), Reference(terms)) == \
+        pytest.approx(2.0)
+
+
+def test_typical_building_growth_needs_a_reference_and_20_terms():
+    assert typical_building_growth(topic(1), None) is None
+    terms = {f"term{k}": growing_term(k / 100) for k in range(1, 20)}   # 19 terms
+    assert typical_building_growth(topic(1), Reference(terms)) is None
