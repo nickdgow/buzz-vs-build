@@ -171,8 +171,10 @@ def test_farm_rule_excludes_an_owner_with_5000_one_month_repos(tmp_path):
 
 def test_excluded_owner_list_has_the_hand_checked_accounts():
     from pipeline.excluded_owners import EXCLUDED_OWNERS, FARM_MAX_MONTHS, FARM_MIN_REPOS
-    assert len(EXCLUDED_OWNERS) == 20
-    assert {"redhat-appstudio-qe", "renovate-bot", "dependabot", "angular-robot"} <= set(EXCLUDED_OWNERS)
-    assert not {"nautobot", "turbot"} & set(EXCLUDED_OWNERS)
+    assert len(EXCLUDED_OWNERS) == 19
+    assert {"redhat-appstudio-qe", "renovate-bot", "angular-robot"} <= set(EXCLUDED_OWNERS)
+    # Real products stay: dependabot is GitHub's team building Dependabot (its bot,
+    # dependabot[bot], is already dropped by the index's "[bot]" filter). Nov 6.
+    assert not {"nautobot", "turbot", "dependabot"} & set(EXCLUDED_OWNERS)
     assert all(owner == owner.lower() for owner in EXCLUDED_OWNERS)
     assert (FARM_MIN_REPOS, FARM_MAX_MONTHS) == (5000, 1)

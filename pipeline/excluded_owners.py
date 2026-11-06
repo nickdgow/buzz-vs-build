@@ -12,7 +12,10 @@ Two sources:
   FARM_MIN_REPOS repos whose median repo has pushes in at most
   FARM_MAX_MONTHS months.
 
-Real products with "bot" in the name (nautobot, turbot) are not on the list.
+Real products with "bot" in the name (nautobot, turbot) are not on the list, and
+neither is `dependabot`: that account is GitHub's team building Dependabot
+(dependabot-core: 33 contributors, 110 months). The bot itself pushes as
+dependabot[bot], which the index's "[bot]" filter already drops (Nov 6).
 """
 
 from __future__ import annotations
@@ -35,7 +38,6 @@ EXCLUDED_OWNERS: tuple[str, ...] = (
     "openshift-bot",
     "ti-chi-bot",
     "scala-steward-bot",
-    "dependabot",
     "bambootest-bot",
     "weblate-status-bot",
     "unittestbot",
