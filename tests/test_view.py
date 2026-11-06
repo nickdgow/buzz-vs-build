@@ -526,3 +526,12 @@ def test_building_only_verdict_text():
     assert building_only_verdict(quiet, None) == (
         "Building only: too little Hacker News talk for a talk-vs-building verdict. "
         "Building +20% over these dates.")
+
+
+def test_our_data_explains_cleansing_and_quiet_topics():
+    from app.view import our_data_text
+    text = our_data_text(87)
+    for phrase in ("Data cleansing", "rated on GitHub building", "168 topics", "13 domains",
+                   "Quiet", "200 repos"):
+        assert phrase in text, phrase
+    assert "nine domains" not in text

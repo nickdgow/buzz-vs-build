@@ -266,7 +266,7 @@ what they leave out, and how to use them in a decision.
 | --- | --- | --- |
 | **Source** | Hacker News, via the Algolia HN Search API | GH Archive (the public log of GitHub activity), via Google BigQuery |
 | **What's counted** | Stories whose titles match your search | Pushes (code uploads) to repos whose names match |
-| **Size** | About 4.8 million stories since 2006 | About 20 million repos with 2 or more human contributors |
+| **Size** | About 4.8 million stories since 2006 | About 19 million repos with 2 or more human contributors |
 | **Months shown** | Jan 2015 – May 2026 | Jan 2015 – May 2026 |
 
 Data is monthly. It is not yet refreshed automatically; the GitHub side ends in
@@ -291,6 +291,11 @@ included.
   aren't searched. Whole words only; commas mean OR; a leading minus leaves a word out.
 - **Bots are removed.** Accounts whose names end in "[bot]", GitHub's marker for
   automated apps such as dependabot, are dropped.
+- **Data cleansing: test systems and bot accounts are removed.** Some accounts
+  create throwaway repos by the hundred thousand (automated test systems, coding
+  bootcamp labs, book mirrors), and some bots have names that don't end in
+  "[bot]". About 800,000 such repos (4% of all, 0.7% of pushes) are dropped from
+  matches and from the GitHub totals, even when automated repos are switched on.
 - **Solo projects are removed.** A repo counts only if 2 or more people pushed code
   or opened pull requests in it in at least one month, so one-person experiments
   don't swamp the signal.
@@ -323,21 +328,29 @@ included.
 
 ### Categories and 12-month change
 
-The **Browse by category** chips group about 80 topics into nine domains. Each
-table ranks its topics by **12-month change**: the topic's share (3-month
-average) for the latest months of data against the same months a year earlier,
-on each platform.
+The **Browse by category** chips group 168 topics into 13 domains, each a
+technology developers build with. Each table ranks its topics by **12-month
+change**: the topic's share (3-month average) for the latest months of data
+against the same months a year earlier, on each platform.
 
 - **Compared with the typical topic.** Over the past year the typical topic's
   share fell on both sites, as AI took a bigger slice of each; each table's
   caption shows by how much. A side reads **outpacing** when it beats 4 in 5
   typical topics, and **lagging** when it trails 4 in 5. So a small rise can be
   outpacing, and a small fall can be typical.
-- **Thin data:** fewer than 50 stories or 50 repos in the year, so no label.
+- **Quiet:** Hacker News barely covers some technologies, hardware and
+  industrial tools especially, that are busy on GitHub. A topic with fewer than
+  50 stories but at least 200 repos in the year is rated on GitHub building
+  alone: its Talk cell reads Quiet, and its search shows the GitHub line with
+  building growth compared with the typical topic's. Typed searches with too
+  little talk get the same view.
+- **Thin data:** fewer than 50 repos, fewer than 50 stories and 200 repos, or
+  one repo with more than half the matched pushes, so no label.
 - **New this year:** no talk or no building a year earlier, so there's no change
   to measure yet.
 - **The cards on the Search page** show the topics where talk and building pull
-  apart the most, among those with at least 100 stories and 100 repos in the year.
+  apart the most, among those with at least 100 stories and 100 repos in the year
+  (never a quiet topic).
 - Clicking a topic opens its full chart over the longest range its data supports.
 
 ### Using it in a decision

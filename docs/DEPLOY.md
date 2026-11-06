@@ -137,13 +137,20 @@ after every deploy or restart; the log says `Warmed 3 Try chips`
 
 - **Code:** repeat the `git archive` line in step 3, then
   `docker compose up -d --build` on the server.
-- **Data:** `rsync` the changed files; the app checks build IDs on every search,
-  so a half-copied set shows an error instead of wrong numbers. After any data
-  rebuild, also rebuild `reference_month.parquet` (`python -m pipeline.build_reference`)
-  and `category_topics.parquet` (`python -m pipeline.build_categories`, about 10
-  minutes, local); a stale category file hides the landing view's cards and
-  category tables (the Try chips stand in). Then `docker compose restart app` to
-  clear the cache.
+- **Data:** rebuild locally in this order, each step after the one before:
+  1. `python -m pipeline.build_gh_names` (GitHub search files, with junk owners
+     excluded; about 30 seconds),
+  2. `python -m pipeline.build_reference` (about 2 minutes),
+  3. `python -m pipeline.build_categories` (about 20 minutes).
+
+  Then `rsync` the changed files; the app checks build IDs on every search, so a
+  half-copied set shows an error instead of wrong numbers, and a stale category
+  file hides the landing view's cards and category tables (the Try chips stand
+  in). Then `docker compose restart app` to clear the cache.
+- **Code and data together:** when new code reads a new data column (Nov 6:
+  the `excluded` column in `gh_automated_month.parquet`), copy the data first,
+  then the code, then rebuild the app. Old code reads new files; new code can't
+  read old ones.
 - **Search log:** `rsync -e "ssh -i $KEY" $SERVER:~/buzz-vs-build/data/search_log.jsonl data/server_search_log.jsonl`
 
 ## Useful commands (on the server)
