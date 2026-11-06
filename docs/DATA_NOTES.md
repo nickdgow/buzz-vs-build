@@ -333,19 +333,29 @@ counts, signal, and the longest time-range preset its data supports.
 purposes; `python -m pipeline.build_gh_names` drops their repos from the search
 files and records their pushes per month in the `excluded` column of
 `gh_automated_month.parquet`, which the GitHub totals always subtract (even with
-Include automated on). Rebuilt Nov 6 (build `5d404a21`), then the reference file.
+Include automated on). Final rebuild Nov 6 (build `5e6bcdd1`), then the reference
+and category files.
 
-- **Who is excluded:** 20 hand-checked owners (Red Hat and Stacklok test
+- **Who is excluded:** 19 hand-checked owners (Red Hat and Stacklok test
   systems, and bot accounts whose logins don't end in "[bot]", such as
   `renovate-bot`), plus a farm rule: an owner with at least 5,000 repos whose
   median repo has pushes in one month or less. The rule also caught
   `learn-co-students` (107,078 Flatiron bootcamp lab repos), `gitenberg`
   (20,813 Project Gutenberg book repos), `acciojob` (8,179 student repos), and
-  two Atomist test accounts. Nautobot and Turbot stay.
-- **Size:** 794,970 repos (4.0% of repo IDs) and 10.8M pushes (0.70% of all
-  pushes, Jan 2013 – May 2026) removed. About 20 single repos went with them
+  two Atomist test accounts (user decision, Nov 6: keep the rule). Nautobot,
+  Turbot, and `dependabot` stay: `dependabot` is GitHub's team building
+  Dependabot (dependabot-core: 33 contributors, 110 months), and the bot itself
+  pushes as `dependabot[bot]`, which the index already drops (user decision,
+  Nov 6; it was on the first list).
+- **Size:** 794,951 repos (4.0% of repo IDs) and 10.7M pushes (0.70% of all
+  pushes, Jan 2013 – May 2026) removed. A few single repos went with them
   because they once lived under an excluded owner (for example
-  `github/dependabot-action`, formerly `dependabot/updater-action`).
+  `konflux-ci/ci-helper-app`, formerly `redhat-appstudio-qe/ci-helper-app`).
+- **Why the farm rule matters:** the farms barely touch recent numbers (under
+  0.2% of matched repos for React, Python, and Node.js since mid-2023), but the
+  bootcamp account peaked in 2019–2021 and then stopped, so it distorted long
+  ranges: in 2016–2019 it and the other farms were 38% of "rails" repos, 28% of
+  "ruby", and 73% of "sinatra".
 - **Before → after, repos with pushes in Jun 2023 – May 2026:**
 
   | Search | Before | After | Change |
@@ -360,3 +370,30 @@ Include automated on). Rebuilt Nov 6 (build `5d404a21`), then the reference file
   was falling.
 - The old category file is stale after this rebuild; the app ignores it (build
   IDs) and shows the Try chips until `python -m pipeline.build_categories` runs.
+
+## Taxonomy v2 re-measure, Nov 6, 2026
+
+`python -m pipeline.build_categories` on the cleaned data: 168 topics in 13
+domains (`pipeline/categories.py`, the spec's appendix). Approved by the user
+Nov 6.
+
+- **Every topic passes the data rules;** none is Thin data. 48 are quiet
+  (building only), exactly the spec's (B) predictions.
+- **Closest to the lines:** Data modeling (50 stories, the minimum); NATS, PLCs,
+  MuJoCo, FreeRTOS (202–207 repos against the 200 bar for quiet topics). Watch
+  them at the next refresh.
+- **Typical topic (12-month change):** talk −17%, building −22%; outpacing above
+  +19% talk or −1% building. Barely changed by the cleansing (building median
+  −21.6% before, −21.7% after): junk was 0.7% of pushes.
+- **Signals:** Typical 54, Building outpacing 49, Talk outpacing 22, Building
+  lagging 19, Outpacing on both 16, Talk lagging 8.
+- **Cards:** story Vibe coding (talk −42%, building +224%); gaps DeepSeek,
+  ClickHouse, Zero-knowledge.
+- **Building-only rule (final review, Nov 6):** a result is building-only when
+  its talk is too thin for a verdict *and* it has under 50 stories in the range's
+  last 12 months, with enough repos and no repo above half the pushes. The first
+  version used only the 3-month verdict test (under 30 stories at the start or
+  end), which caught Django (188 stories a year), GraphQL, Kotlin, and Vue.
+- **Quiet chips' ranges:** 22 open on Past 5 years, 15 on Past 10, 7 on All, 2
+  on Past 3 (MuJoCo, Autoware), and 2 on Past year (LeRobot and NVIDIA Isaac are
+  new).
