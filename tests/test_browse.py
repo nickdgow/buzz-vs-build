@@ -217,5 +217,6 @@ def test_build_marks_quiet_and_thin_by_the_rules(tmp_path, write_parquet):
     assert (rows["ROS"].quiet, rows["ROS"].signal != "Thin data") == (False, True)
     assert rows["Zephyr"].quiet and rows["Zephyr"].signal != "Thin data"
     assert rows["Zephyr"].repos_12m == 210 and rows["Zephyr"].stories_12m == 12
+    assert rows["Zephyr"].best_preset == rows["ROS"].best_preset == "Past 2 years (chart only)"
     assert (rows["Mono"].quiet, rows["Mono"].signal) == (False, "Thin data")
     assert (rows["Few"].quiet, rows["Few"].signal) == (False, "Thin data")

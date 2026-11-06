@@ -15,7 +15,7 @@ from pathlib import Path
 
 import duckdb
 
-from app.view import preset_range
+from app.view import building_only, preset_range
 from core.browse import CATEGORY_FILE, TopicRow
 from core.metrics import add_months
 from core.momentum import Cuts, cuts, momentum, percentile, side_state, signal
@@ -55,8 +55,13 @@ def data_rules(stories: int, repos: int, top_repo_share: float | None) -> tuple[
     return thin, not thin and stories < MIN_EVIDENCE
 
 
-def best_preset(con: duckdb.DuckDBPyConnection, terms: str, end: date) -> str:
-    """The longest preset whose start has both indexes and enough matches, else Past year."""
+def best_preset(con: duckdb.DuckDBPyConnection, terms: str, end: date,
+                quiet: bool = False) -> str:
+    """The longest preset whose start has both indexes and enough matches, else Past year.
+
+    A quiet topic needs only what its building-only view needs: enough repos
+    and a GitHub index.
+    """
     seen = set()
     for preset in PRESET_ORDER:
         span = preset_range(preset, FIRST_MONTH, end)
@@ -67,7 +72,7 @@ def best_preset(con: duckdb.DuckDBPyConnection, terms: str, end: date) -> str:
             result = search(terms, *span, con)
         except ValueError:
             continue
-        if not THIN_REASONS & set(evidence_reasons(result)):
+        if not THIN_REASONS & set(evidence_reasons(result)) or (quiet and building_only(result)):
             return preset
     return PRESET_ORDER[-1]
 
@@ -99,7 +104,7 @@ def build_categories(con: duckdb.DuckDBPyConnection, path: Path, categories=CATE
                 talk_pct=0.5 if talk is None else percentile(talk, typical_talk),
                 build_pct=0.5 if build is None else percentile(build, typical_build),
                 stories_12m=stories, repos_12m=repos, signal=label_text,
-                best_preset=best_preset(con, terms, end),
+                best_preset=best_preset(con, terms, end, quiet),
                 talk_series=tuple(m.hn_avg for m in result.months),
                 build_series=tuple(m.gh_avg for m in result.months), quiet=quiet))
             print(f"  {category} · {label}: {label_text}", flush=True)

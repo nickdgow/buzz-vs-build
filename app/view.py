@@ -612,15 +612,29 @@ BUILDING_ONLY_VERDICT = ("Building only: too little Hacker News talk for a talk-
                          "verdict. Building {growth} over these dates")
 
 
-def building_only(result: SearchResult) -> bool:
-    """True when talk is too thin for a verdict but building isn't, and GitHub has an index.
+QUIET_STORIES = 50     # stories a year below which talk is "quiet" (the chips' rule too)
 
-    The HN index may be missing (no talk at all at the start): that topic is still
-    rated on building rather than shown with no chart.
+
+def yearly_stories(result: SearchResult) -> float:
+    """Matched HN stories in the range's last 12 months (scaled up for shorter ranges)."""
+    recent = result.months[-12:]
+    return sum(m.hn_stories for m in recent) * 12 / len(recent) if recent else 0.0
+
+
+def building_only(result: SearchResult) -> bool:
+    """True when talk is too quiet to compare but building is solid, and GitHub has an index.
+
+    Quiet means too thin for a verdict and under QUIET_STORIES stories in the
+    range's last 12 months: the same rule as the category chips, so a topic
+    with steady but modest talk (Django) keeps both lines. Solid building
+    means enough repos and no repo with more than half the pushes. The HN index
+    may be missing (no talk at all at the start): that topic is still rated on
+    building rather than shown with no chart.
     """
     reasons = evidence_reasons(result)
     has_building = bool(result.months) and result.months[0].gh_index is not None
-    return "thin_hn" in reasons and "thin_repos" not in reasons and has_building
+    return ("thin_hn" in reasons and yearly_stories(result) < QUIET_STORIES
+            and not {"thin_repos", "concentrated"} & set(reasons) and has_building)
 
 
 def range_stories(result: SearchResult) -> int:

@@ -535,3 +535,23 @@ def test_our_data_explains_cleansing_and_quiet_topics():
                    "Quiet", "200 repos"):
         assert phrase in text, phrase
     assert "nine domains" not in text
+
+
+def year_of(stories_per_month: int) -> tuple[MonthRow, ...]:
+    """Twelve months, each with the same number of matched stories."""
+    return tuple(replace(row(m), hn_stories=stories_per_month) for m in month_range(JAN, date(2020, 12, 1)))
+
+
+def test_building_only_needs_under_50_stories_in_the_last_year():
+    # Final review: thin_hn alone (under 30 stories in a 3-month window) caught Django.
+    from app.view import building_only
+    thin_window = replace(BASE, hn_start_stories=5)
+    assert not building_only(replace(thin_window, months=year_of(5)))   # 60 a year: not quiet
+    assert building_only(replace(thin_window, months=year_of(4)))       # 48 a year: quiet
+
+
+def test_building_only_not_when_one_repo_dominates():
+    from app.view import building_only
+    quiet = replace(BASE, hn_start_stories=5)
+    assert not building_only(replace(quiet, top_repo_share=0.6))
+    assert building_only(replace(quiet, top_repo_share=0.4))
