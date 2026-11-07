@@ -149,6 +149,31 @@ CSS = f"""<style>
 [class*="st-key-bvbtap-"]:hover .bvb-card,
 [class*="st-key-bvbtap-"]:has(button:focus-visible) .bvb-card {{
   border-color: var(--bvb-ink); box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }}
+/* Result page redesign (Nov 6): on wide screens every card in a keyed row is as tall as the
+   tallest one (heights follow content, never fixed). Streamlit stacks columns under 640px. */
+@media (min-width: 641px) {{
+  :is(.st-key-bvb-toprow, .st-key-bvb-tiles, .st-key-bvb-newcharts) [data-testid="stHorizontalBlock"] {{
+    align-items: stretch; }}
+  :is(.st-key-bvb-toprow, .st-key-bvb-tiles, .st-key-bvb-newcharts) [data-testid="stColumn"]
+    > [data-testid="stVerticalBlock"] {{ height: 100%; }}
+  /* Streamlit 1.65 wraps each card in a stLayoutWrapper that doesn't grow; let it. */
+  :is(.st-key-bvb-tiles, .st-key-bvb-newcharts) [data-testid="stColumn"] [data-testid="stLayoutWrapper"]:has([class*="st-key-bvbcard"]),
+  :is(.st-key-bvb-tiles, .st-key-bvb-newcharts) [data-testid="stColumn"] [class*="st-key-bvbcard"],
+  .st-key-bvb-toprow [data-testid="stColumn"] [data-testid="stLayoutWrapper"]:has([class*="st-key-bvbcard-overview"]),
+  .st-key-bvb-toprow [data-testid="stColumn"] [class*="st-key-bvbcard-overview"] {{ flex: 1 1 auto; }}
+}}
+/* Phones: the topic overview (the top row's second column) comes before the chart. */
+@media (max-width: 640px) {{
+  .st-key-bvb-toprow [data-testid="stColumn"]:nth-child(2) {{ order: -1; }}
+}}
+/* Who's building it: each name on its own line above its bar; names never truncate. */
+.bvb-who-row {{ margin: 9px 0; font-size: .82rem; }}
+.bvb-who-name {{ overflow-wrap: anywhere; }}
+.bvb-who-name a {{ color: var(--bvb-build-text); text-decoration: none; }}
+.bvb-who-track {{ display: flex; align-items: center; gap: 6px; margin-top: 3px;
+  color: var(--bvb-muted); font-variant-numeric: tabular-nums; }}
+.bvb-who-bar {{ height: 12px; border-radius: 3px; min-width: 2px; background: var(--bvb-build); }}
+.bvb-who-bar.bvb-who-rest {{ background: var(--bvb-muted); opacity: .45; }}
 </style>"""
 
 

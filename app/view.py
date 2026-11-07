@@ -442,43 +442,6 @@ def building_chart_data(result: SearchResult) -> pd.DataFrame | None:
                          for r in result.months])
 
 
-TALK_AHEAD, BUILDING_AHEAD = "Talk ahead of typical", "Building ahead of typical"
-RATIO_SUBTITLE = ("Above the line, talk is ahead of the typical tech topic over the same "
-                  "dates; below it, building is ahead. Measured by quarter from your start "
-                  "month (log scale). The verdict checks every start month, so the two can "
-                  "differ.")
-VOLUME_SUBTITLE = ("Matched Hacker News stories and GitHub pushes per quarter: how much "
-                   "evidence sits behind each point.")
-
-
-def quarter_ends(result: SearchResult) -> list[date]:
-    """Quarter-end months (Mar, Jun, Sep, Dec) after the start, plus the last month."""
-    months = [row.month for row in result.months[1:] if row.month.month % 3 == 0]
-    if len(result.months) > 1 and result.months[-1].month not in months:
-        months.append(result.months[-1].month)
-    return months
-
-
-def ratio_bars(result: SearchResult, typical: dict[date, float]) -> pd.DataFrame | None:
-    """Per quarter: the topic's ratio over the typical topic's, both ratios, and the side.
-
-    vs_typical is 1 when the topic matches the typical topic; above 1, talk is ahead.
-    Quarters without a typical value, or without a positive ratio (a log scale
-    can't show 0), are left out; None if none remain.
-    """
-    rows = {row.month: row for row in result.months}
-    data = []
-    for month in quarter_ends(result):
-        ratio = rows[month].signal_to_code
-        if month not in typical or not ratio:
-            continue
-        vs_typical = ratio / typical[month]
-        data.append({"quarter": month, "vs_typical": vs_typical, "ratio": ratio,
-                     "typical": typical[month],
-                     "side": TALK_AHEAD if vs_typical > 1 else BUILDING_AHEAD})
-    return pd.DataFrame(data) if data else None
-
-
 CSV_COLUMNS = ("Month", "Hacker News stories", "GitHub pushes",
                "Hacker News share of all stories (%)", "GitHub share of all pushes (%)",
                "Hacker News index (start = 100)", "GitHub index (start = 100)",
@@ -511,21 +474,14 @@ def csv_file_name(terms: str, start: date, end: date, include_automated: bool) -
             f"{end.strftime('%Y-%m')}{extra}.csv")
 
 
-def volume_bars(result: SearchResult) -> pd.DataFrame | None:
-    """Matched HN stories and GitHub pushes summed per calendar quarter of the range.
+def plain_notes(result: SearchResult) -> tuple[str, ...]:
+    """The notes still shown as text: the "No … matches" ones (thin data and one repo are flags)."""
+    return tuple(note for note in result.notes if note.startswith("No "))
 
-    Each quarter is labeled by its last month in the range; None when nothing matched.
-    """
-    totals: dict[date, list[int]] = {}
-    for row in result.months:
-        quarter_end = date(row.month.year, (row.month.month - 1) // 3 * 3 + 3, 1)
-        label = min(quarter_end, result.end)
-        stories, pushes = totals.setdefault(label, [0, 0])
-        totals[label] = [stories + row.hn_stories, pushes + row.gh_pushes]
-    if not any(stories or pushes for stories, pushes in totals.values()):
-        return None
-    return pd.DataFrame([{"quarter": q, "hn_stories": s, "gh_pushes": p}
-                         for q, (s, p) in totals.items()])
+
+def tile_label(tile: Tile) -> str:
+    """A tile's label with its flags as orange badges (Streamlit Markdown, our own text)."""
+    return tile.label + "".join(f" :orange-badge[{flag}]" for flag in tile.flags)
 
 
 def story_list(stories: tuple[StoryMatch, ...]) -> str:

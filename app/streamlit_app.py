@@ -20,7 +20,6 @@ import duckdb
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 import streamlit as st
 from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
@@ -180,10 +179,10 @@ def show_verdict(v: Verdict, result: SearchResult, building_growth: float | None
         LOG.warning(NO_MARKET)
 
 
-def show_notes(result: SearchResult) -> None:
-    """The search's notes as warning boxes."""
-    for note in result.notes:
-        st.warning(view.escape_markdown(note))
+def show_plain_notes(result: SearchResult) -> None:
+    """The "No … matches" notes as plain lines; thin and one-repo notes are tile flags now."""
+    for note in view.plain_notes(result):
+        st.caption(view.escape_markdown(note))
 
 
 # No toolbar, scroll zoom, or double-click reset: the charts are locked in place.
@@ -244,60 +243,104 @@ def show_chart(result: SearchResult, building: bool = False) -> bool:
     return True
 
 
-def show_ratio(result: SearchResult, typical: dict[date, float]) -> None:
-    """Bars growing up (talk ahead) or down (building ahead) from 1 = the typical topic."""
-    data = view.ratio_bars(result, typical)
+TALK_FILL, BUILD_FILL = "rgba(235,104,52,0.30)", "rgba(42,120,214,0.30)"
+NEW_CHART_HEIGHT = 210
+
+
+def new_chart_layout(fig: go.Figure, result: SearchResult) -> None:
+    """The new charts' shared look: the main chart's dates, compact, no legend."""
+    fig.update_xaxes(range=[result.start, result.end])
+    fig.update_layout(height=NEW_CHART_HEIGHT, showlegend=False,
+                      margin={"l": 8, "r": 36, "t": 8, "b": 24})
+
+
+def show_vs_typical(result: SearchResult, typical: dict[date, float]) -> bool:
+    """Talk vs. building against the typical topic, month by month; False if nothing to draw."""
+    data = view.vs_typical_rows(result, typical)
     if data is None:
-        return
-    with st.container(border=True, key="bvbcard-ratio"):
-        st.markdown("**Talk vs. building, compared with the typical topic**")
-        st.caption(view.RATIO_SUBTITLE)
+        return False
+    with st.container(border=True, key="bvbcard-vs-typical"):
+        st.markdown("**Talk vs. building, against the typical topic**")
+        st.caption(view.VS_TYPICAL_CAPTION)
+        months, values = data["month"], data["vs_typical"]
+        ones = [1.0] * len(values)
+        upper = [max(v, 1.0) if v == v else None for v in values]     # v == v is False for NaN
+        lower = [min(v, 1.0) if v == v else None for v in values]
         fig = go.Figure()
-        for side, color in ((view.TALK_AHEAD, COLORS[view.HN]),
-                            (view.BUILDING_AHEAD, COLORS[view.GH])):
-            bars = data[data["side"] == side]
-            # Each bar runs from the center line (1) to its value: base 1, length value - 1.
-            fig.add_bar(x=bars["quarter"], y=bars["vs_typical"] - 1, base=1, name=side,
-                        marker_color=color,
-                        customdata=bars[["vs_typical", "ratio", "typical"]].to_numpy(),
-                        hovertemplate="%{x|%b %Y}: %{customdata[0]:.2f}× the typical topic"
-                                      "<br>this topic %{customdata[1]:.2f}×, "
-                                      "typical %{customdata[2]:.2f}×<extra></extra>")
-        fig.add_hline(y=1, line_width=1.5, line_color=NEUTRAL,
-                      annotation_text="Typical topic", annotation_position="top left",
-                      annotation_font_color=NEUTRAL)
+        for side, fill in ((upper, TALK_FILL), (lower, BUILD_FILL)):
+            fig.add_scatter(x=months, y=ones, mode="lines", line={"width": 0}, hoverinfo="skip")
+            fig.add_scatter(x=months, y=side, mode="lines", line={"width": 0}, fill="tonexty",
+                            fillcolor=fill, hoverinfo="skip")
+        fig.add_scatter(x=months, y=values, mode="lines", line={"color": NEUTRAL, "width": 1.5},
+                        hovertemplate="%{x|%b %Y}: %{y:.2f}× the typical topic<extra></extra>")
+        fig.add_hline(y=1, line_width=1.5, line_color=NEUTRAL)
         for text, y, anchor, color in (("↑ Talk ahead", 1, "top", COLORS[view.HN]),
                                        ("↓ Building ahead", 0, "bottom", COLORS[view.GH])):
-            fig.add_annotation(text=text, xref="paper", yref="paper", x=1, y=y, xanchor="right",
+            fig.add_annotation(text=text, xref="paper", yref="paper", x=0.01, y=y, xanchor="left",
                                yanchor=anchor, showarrow=False, font={"color": color})
-        # Symmetric around 1 on a log scale, so "2× ahead" and "2× behind" look the same size.
-        reach = max(abs(math.log10(v)) for v in data["vs_typical"]) * 1.15
-        reach = max(reach, math.log10(2.2))
-        ticks = [0.125, 0.25, 0.5, 1, 2, 4, 8]
-        labels = ["⅛×", "¼×", "½×", "1×", "2×", "4×", "8×"]
-        fig.update_yaxes(type="log", range=[-reach, reach], tickvals=ticks, ticktext=labels,
-                         title="× the typical topic")
-        fig.update_layout(barmode="overlay", bargap=0.25,
-                          legend={"orientation": "h", "y": 1.15, "x": 0})
+        # Symmetric around 1× on a log scale, so 2× ahead and 2× behind look the same size.
+        present = [v for v in values if v == v and v > 0]
+        reach = max(max(abs(math.log2(v)) for v in present) * 1.15, 1.2)
+        step = max(1, round(reach / 3))                # about 5 labels whatever the spread
+        powers = [k for k in range(-int(reach), int(reach) + 1) if k % step == 0]
+        fig.update_yaxes(type="log", range=[-reach * math.log10(2), reach * math.log10(2)],
+                         tickvals=[2.0 ** k for k in powers],
+                         ticktext=["1×" if k == 0 else f"{2 ** k:g}×" if k > 0 else f"1/{2 ** -k:g}×"
+                                   for k in powers])
+        new_chart_layout(fig, result)
         show_figure(fig)
+    return True
 
 
-def show_volume(result: SearchResult) -> None:
-    """The how-much-matched card: stories and pushes per quarter, each on its own scale."""
-    data = view.volume_bars(result)
+def show_projects(result: SearchResult) -> bool:
+    """How many projects are building it: repos with pushes in the past 3 months, monthly."""
+    data = view.projects_rows(result)
     if data is None:
-        return
-    with st.container(border=True, key="bvbcard-volume"):
-        st.markdown("**How much matched**")
-        st.caption(view.VOLUME_SUBTITLE)
-        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.18,
-                            subplot_titles=("Hacker News stories", "GitHub pushes"))
-        fig.add_bar(x=data["quarter"], y=data["hn_stories"], marker_color=COLORS[view.HN],
-                    hovertemplate="%{x|%b %Y}: %{y:,} stories<extra></extra>", row=1, col=1)
-        fig.add_bar(x=data["quarter"], y=data["gh_pushes"], marker_color=COLORS[view.GH],
-                    hovertemplate="%{x|%b %Y}: %{y:,} pushes<extra></extra>", row=2, col=1)
-        fig.update_layout(showlegend=False, bargap=0.25)
+        return False
+    with st.container(border=True, key="bvbcard-projects"):
+        st.markdown("**How many projects are building it**")
+        st.caption(view.projects_caption(result))
+        fig = go.Figure()
+        fig.add_scatter(x=data["month"], y=data["repos"], mode="lines", fill="tozeroy",
+                        line={"color": COLORS[view.GH], "width": 2},
+                        fillcolor="rgba(42,120,214,0.15)",
+                        hovertemplate="%{x|%b %Y}: %{y:,} repos<extra></extra>")
+        last = data["repos"].iloc[-1]
+        fig.add_annotation(xref="paper", x=1, y=last, text=f"{last:,}", xanchor="left", xshift=4,
+                           showarrow=False, font={"color": COLORS[view.GH]})
+        fig.update_yaxes(rangemode="tozero")
+        new_chart_layout(fig, result)
         show_figure(fig)
+    return True
+
+
+def show_whos_building(result: SearchResult) -> bool:
+    """Who's building it: the top repos' shares of matched pushes, then everyone else."""
+    rows = view.whos_building(result)
+    if not rows:
+        return False
+    with st.container(border=True, key="bvbcard-who"):
+        st.markdown("**Who's building it**")
+        st.caption(view.who_caption(result, rows))
+        st.html(view.whos_building_html(rows))
+    return True
+
+
+def show_new_charts(result: SearchResult, typical: dict[date, float], building: bool) -> None:
+    """The row of new charts: thirds, or halves when one doesn't apply (building-only topics)."""
+    shown = [] if building or view.vs_typical_rows(result, typical) is None else ["vs"]
+    if view.projects_rows(result) is not None:
+        shown.append("projects")
+    if view.whos_building(result):
+        shown.append("who")
+    if not shown:
+        return
+    draw = {"vs": lambda: show_vs_typical(result, typical), "projects": lambda: show_projects(result),
+            "who": lambda: show_whos_building(result)}
+    with st.container(key="bvb-newcharts"):
+        for column, name in zip(st.columns(len(shown)), shown):
+            with column:
+                draw[name]()
 
 
 def show_automated(result: SearchResult) -> None:
@@ -312,50 +355,41 @@ def show_automated(result: SearchResult) -> None:
 
 
 def show_result(result: SearchResult, v: Verdict, typical: float | None,
-                typical_by_quarter: dict[date, float],
-                building_growth: float | None = None) -> None:
-    """The answer first (the chart, with the verdict to its right), then the KPI cards,
-    context, and lists.
+                typical_by_month: dict[date, float],
+                building_growth: float | None = None):
+    """The result page (redesign, Nov 6): the chart beside the topic overview, the tiles,
+    the new charts, then what matched. Returns the overview's empty slot, filled last.
 
-    Every row is split into halves or thirds so no element spans the whole page;
-    Streamlit stacks the columns on narrow screens. Topics with too little HN talk
-    get the building-only view: the GitHub line, building tiles, building growth
-    against the typical topic's, and no talk-vs-building ratio chart.
+    Rows are keyed so the style can give their cards one height on wide screens;
+    Streamlit stacks the columns on phones (the overview moves first).
     """
     building = view.building_only(result)
-    chart, answer = st.columns([2, 1])
-    with chart:
-        drawn = show_chart(result, building)
-        if not drawn:                    # the notes say why there's no chart
-            show_notes(result)
-        show_automated(result)
-        st.download_button("Download data (CSV)", view.csv_data(result),
-                           file_name=view.csv_file_name(st.session_state.get(TERMS_KEY, ""),
-                                                        result.start, result.end,
-                                                        result.include_automated),
-                           mime="text/csv", on_click="ignore", icon=":material/download:")
-    with answer:
-        show_verdict(v, result, building_growth, building)
-        if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):
-            st.caption(view.AI_TERMS_NOTE)
+    with st.container(key="bvb-toprow"):
+        chart, side = st.columns([2, 1])
+        with chart:
+            show_chart(result, building)
+            show_plain_notes(result)
+            show_automated(result)
+            st.download_button("Download data (CSV)", view.csv_data(result),
+                               file_name=view.csv_file_name(st.session_state.get(TERMS_KEY, ""),
+                                                            result.start, result.end,
+                                                            result.include_automated),
+                               mime="text/csv", on_click="ignore", icon=":material/download:")
+        with side:
+            overview_slot = st.empty()
+            show_verdict(v, result, building_growth, building)
+            if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):
+                st.caption(view.AI_TERMS_NOTE)
 
-    shown_tiles = view.building_only_tiles(result, building_growth) if building else view.tiles(result, typical)
-    for i, (column, tile) in enumerate(zip(st.columns(3), shown_tiles)):
-        with column.container(border=True, key=f"bvbcard-tile-{i}"):
-            st.metric(tile.label, tile.value)
-            st.caption(tile.caption)
+    shown_tiles = (view.building_only_tiles(result, building_growth) if building
+                   else view.tiles(result, typical))
+    with st.container(key="bvb-tiles"):
+        for i, (column, tile) in enumerate(zip(st.columns(3), shown_tiles)):
+            with column.container(border=True, key=f"bvbcard-tile-{i}"):
+                st.metric(view.tile_label(tile), tile.value)
+                st.caption(tile.caption)
 
-    ratio, volume = st.columns(2)
-    with ratio:
-        if not building:
-            show_ratio(result, typical_by_quarter)
-    with volume:
-        show_volume(result)
-
-    if drawn and result.notes:
-        context, _ = st.columns([2, 1])
-        with context:
-            show_notes(result)
+    show_new_charts(result, typical_by_month, building)
 
     st.subheader("What matched")
     stories, repos = st.columns(2)
@@ -742,7 +776,7 @@ def search_page() -> None:
     v = verdict(result, reference)
     log_search(terms, start, end, include_automated, v.kind)
     show_result(result, v, typical_ratio(result, reference),
-                typical_series(result, reference, view.quarter_ends(result)),
+                typical_series(result, reference, [row.month for row in result.months]),
                 typical_building_growth(result, reference))
 
 

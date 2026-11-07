@@ -25,6 +25,11 @@ GH_TOTALS_SCHEMA = "month DATE, pushes BIGINT, prs BIGINT, active_repos BIGINT"
 DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
 
 
+def base_label(metric) -> str:
+    """A tile's label without its flag badges (redesign, Nov 6)."""
+    return metric.label.split(" :orange-badge[")[0]
+
+
 def set_range(at, start, end):
     """Set a custom range, as the Custom dialog's Apply does, then rerun."""
     at.session_state["start"], at.session_state["end"] = start, end
@@ -67,7 +72,7 @@ def test_search_shows_tiles_chart_and_lists(sample_app):
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     assert not at.exception
-    assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth", "Talk vs. building"]
+    assert [base_label(m) for m in at.metric] == ["Hacker News growth", "GitHub growth", "Talk vs. building"]
     assert at.get("plotly_chart")
     assert any(c.value.startswith("Both lines start at 100.") for c in at.caption)
     # ros2/ros2 doesn't match "ros" (whole words; digits are literal), so one repo shows.
@@ -152,7 +157,7 @@ def test_try_chips_fill_the_search_and_run_it(sample_app):
     assert at.text_input[0].value == "llm, large language model"
     assert at.selectbox(key="range_preset").value == "Past 3 years"     # the chip's own range
     assert at.session_state["start"] == date(2023, 6, 1)
-    assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth",
+    assert [base_label(m) for m in at.metric] == ["Hacker News growth", "GitHub growth",
                                             "Talk vs. building"]
 
 
@@ -161,7 +166,8 @@ def test_no_chart_puts_the_notes_where_the_chart_goes(sample_app):
     at.text_input[0].input("zzzz").run()        # matches nothing in the sample
     assert not at.exception
     assert not at.get("plotly_chart")
-    assert any("No Hacker News stories match" in w.value for w in at.warning)
+    assert any("No Hacker News stories match" in c.value for c in at.caption)
+    assert len(at.warning) == 0
 
 
 def test_chart_is_left_of_the_verdict(sample_app):
@@ -226,17 +232,6 @@ def test_custom_dialog_blocks_a_range_under_6_months(sample_app):
     at.selectbox[2].set_value(MAR).run()
     assert next(b for b in at.button if b.label == "Apply").disabled
     assert any(c.value == "Pick a range of at least 6 months." for c in at.caption)
-
-
-def test_volume_card_appears_beside_the_ratio_slot(sample_app):
-    # The sample has no market file, so the ratio card is hidden; the volume card shows.
-    at = sample_app.run()
-    set_range(at, JAN, JUN)
-    at.text_input[0].input("ros").run()
-    assert not at.exception
-    assert len(at.get("plotly_chart")) == 2                 # buzz vs. code + volume
-    assert any(md.value == "**How much matched**" for md in at.markdown)
-    assert any(md.value == "**Buzz vs. code**" for md in at.markdown)
 
 
 def test_charts_cannot_be_zoomed_dragged_or_toggled(sample_app):
@@ -476,7 +471,7 @@ def test_server_warms_the_try_chips_without_logging_them(sample_app, monkeypatch
     assert logged() == []                       # a warm-up isn't a visitor's search
     at.button[1].click().run()                  # the Python chip, now from the cache
     assert not at.exception
-    assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth",
+    assert [base_label(m) for m in at.metric] == ["Hacker News growth", "GitHub growth",
                                             "Talk vs. building"]
 
 
@@ -730,7 +725,9 @@ def quiet_app(tmp_path, write_parquet, monkeypatch):
     return AppTest.from_file(APP, default_timeout=30)
 
 
-RATIO_TITLE = "**Talk vs. building, compared with the typical topic**"
+RATIO_TITLE = "**Talk vs. building, compared with the typical topic**"   # the old quarterly chart
+VS_TYPICAL_TITLE = "**Talk vs. building, against the typical topic**"
+NEW_TITLES = (VS_TYPICAL_TITLE, "**How many projects are building it**", "**Who's building it**")
 
 
 def charts(at) -> list[dict]:
@@ -751,7 +748,7 @@ def test_quiet_search_shows_building_only_view(quiet_app):
             "rated on GitHub building.") in captions
     assert ("Building only: too little Hacker News talk for a talk-vs-building verdict. "
             "Building +100% over these dates; the typical topic +95%.") in captions
-    assert [m.label for m in at.metric] == ["GitHub growth", "Active repos", "Hacker News stories"]
+    assert [base_label(m) for m in at.metric] == ["GitHub growth", "Active repos", "Hacker News stories"]
     assert [m.value for m in at.metric][1:] == ["35 → 35", "6"]
     assert RATIO_TITLE not in [md.value for md in at.markdown]
 
@@ -762,7 +759,78 @@ def test_normal_search_unchanged(quiet_app):
     at.text_input[0].input("busy").run()
     assert not at.exception
     assert len(charts(at)[0]["data"]) == 2
-    assert [m.label for m in at.metric] == ["Hacker News growth", "GitHub growth",
+    assert [base_label(m) for m in at.metric] == ["Hacker News growth", "GitHub growth",
                                             "Talk vs. building"]
     assert not any("rated on GitHub building" in c.value for c in at.caption)
-    assert RATIO_TITLE in [md.value for md in at.markdown]
+    assert VS_TYPICAL_TITLE in [md.value for md in at.markdown]
+
+
+
+# Result page redesign (Nov 6): the new charts, flags instead of yellow boxes.
+
+def markdown_text(at) -> list[str]:
+    return [md.value for md in at.markdown]
+
+
+def test_result_has_three_new_charts_and_no_old_ones(quiet_app):
+    at = quiet_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("busy").run()
+    assert not at.exception
+    md = markdown_text(at)
+    assert all(title in md for title in NEW_TITLES)
+    assert RATIO_TITLE not in md and "**How much matched**" not in md
+
+
+def test_building_only_drops_the_vs_typical_chart(quiet_app):
+    at = quiet_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("zephyr").run()
+    md = markdown_text(at)
+    assert VS_TYPICAL_TITLE not in md
+    assert "**How many projects are building it**" in md and "**Who's building it**" in md
+
+
+def test_no_yellow_boxes(sample_app):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()                 # thin on both sides
+    assert not at.exception and len(at.warning) == 0
+
+
+def test_no_match_note_is_a_plain_line(sample_app):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("news").run()                # stories match, no repo does
+    assert len(at.warning) == 0
+    assert any("No GitHub repos match this search" in c.value for c in at.caption)
+
+
+def test_shortest_range_draws_the_new_charts(sample_app):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)                             # 6 months, the minimum
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    assert "**How many projects are building it**" in markdown_text(at)
+
+
+def test_no_github_matches_hides_new_charts(sample_app):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("news").run()
+    assert not any(title in markdown_text(at) for title in NEW_TITLES)
+
+
+def test_missing_reference_hides_vs_typical_chart(sample_app):
+    at = sample_app.run()                               # sample_app has no reference file
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    md = markdown_text(at)
+    assert VS_TYPICAL_TITLE not in md and "**Who's building it**" in md
+
+
+def test_tiles_show_flags(sample_app):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    assert all("Thin data" in m.label for m in at.metric)   # the raw label carries the badge
