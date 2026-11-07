@@ -149,6 +149,7 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   `docs/plans/2026-11-06-result-page-redesign.md`): three new secondary charts
   (talk vs. typical, projects building it, who's building it), no verdict (tiles
   carry counts and Thin data flags), a topic overview card beside the chart, and
-  the tagline "Hype is noise. Code is signal." Next: the user's local look, the
-  final review, then deploy (code only).
+  the tagline "Hype is noise. Code is signal." Topics open on Past 5 years unless
+  their data starts later. Deployed Nov 6. Next: the launch kit, the 3-person user
+  test, and speeding up new searches.
 - Update this section at the end of each week.
