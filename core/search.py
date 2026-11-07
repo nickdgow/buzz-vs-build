@@ -188,6 +188,10 @@ class GhMatches:
     automated_pushes: int
     automated_names: tuple[str, ...]
     all_range_pushes: int
+    # Distinct repos with pushes in each month's trailing 3-month window (start..end),
+    # and in start..end as a whole (result page redesign, Nov 6).
+    repos_by_month: dict[date, int]
+    range_repos: int
 
 
 def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
@@ -208,7 +212,7 @@ def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
     """
     condition, params = match_condition(GH_TEXT, query)
     (monthly, top, range_pushes, start_repos, end_repos, automated_repos, automated_pushes,
-     automated_names, all_range_pushes) = con.execute(f"""
+     automated_names, all_range_pushes, repos_by_month, range_repos) = con.execute(f"""
         WITH matched AS MATERIALIZED (
             SELECT name_id, automated FROM gh_repo_names WHERE {condition}),
         all_hits AS MATERIALIZED (
@@ -246,7 +250,15 @@ def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
             (SELECT coalesce(sum(pushes), 0) FROM auto_repos),
             (SELECT list(n.repo_name ORDER BY t.pushes DESC, t.repo_id)
                FROM auto_top t JOIN gh_repo_names n ON n.name_id = t.name_id),
-            (SELECT coalesce(sum(pushes), 0) FROM all_hits WHERE month >= $start)
+            (SELECT coalesce(sum(pushes), 0) FROM all_hits WHERE month >= $start),
+            (SELECT list({{'month': w.month, 'repos': w.repos}})
+               FROM (SELECT s.month, count(DISTINCT h.repo_id) AS repos
+                     FROM (SELECT unnest(generate_series($start, $end, INTERVAL 1 MONTH))::DATE
+                           AS month) s
+                     JOIN hits h ON h.pushes > 0
+                      AND h.month BETWEEN s.month - INTERVAL 2 MONTH AND s.month
+                     GROUP BY s.month) w),
+            (SELECT count(*) FILTER (WHERE pushes > 0) FROM per_repo)
     """, {**params, "lookback": lookback, "start": start, "end": end,
           "end_window": add_months(end, -2), "include_automated": include_automated}).fetchone()
     return GhMatches(
@@ -259,7 +271,9 @@ def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
         automated_repos=automated_repos,
         automated_pushes=int(automated_pushes),
         automated_names=tuple(automated_names or ()),
-        all_range_pushes=int(all_range_pushes))
+        all_range_pushes=int(all_range_pushes),
+        repos_by_month={row["month"]: int(row["repos"]) for row in repos_by_month or []},
+        range_repos=int(range_repos))
 
 
 def gh_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
@@ -382,6 +396,7 @@ class MonthRow:
     hn_index: float | None
     gh_index: float | None
     signal_to_code: float | None
+    gh_repos: int = 0            # distinct repos with pushes in this month or the two before
 
 
 @dataclass(frozen=True)
@@ -414,6 +429,7 @@ class SearchResult:
     automated_repos: int
     automated_share: float | None
     automated_names: tuple[str, ...]
+    gh_range_repos: int = 0      # distinct matched repos with pushes in start..end
 
 
 def monthly_totals(con: duckdb.DuckDBPyConnection, start: date, end: date,
@@ -518,6 +534,7 @@ def search(terms: str, start: date, end: date,
             hn_index=hn_index[i] if hn_index else None,
             gh_index=gh_index[i] if gh_index else None,
             signal_to_code=signal[i],
+            gh_repos=gh.repos_by_month.get(m, 0),
         )
         for i, m in enumerate(months[first:]))
     return SearchResult(
@@ -543,6 +560,7 @@ def search(terms: str, start: date, end: date,
         automated_share=(gh.automated_pushes / gh.all_range_pushes
                          if gh.all_range_pushes else None),
         automated_names=gh.automated_names,
+        gh_range_repos=gh.range_repos,
     )
 
 
