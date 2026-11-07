@@ -229,3 +229,6 @@ data/
 *.parquet
 *.csv
 .DS_Store
+
+# Local scratch from Claude Code skills (plan ledgers, mockups)
+.superpowers/
