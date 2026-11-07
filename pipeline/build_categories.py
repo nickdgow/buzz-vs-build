@@ -55,30 +55,35 @@ def data_rules(stories: int, repos: int, top_repo_share: float | None) -> tuple[
     return thin, not thin and stories < MIN_EVIDENCE
 
 
-def reaches_back(result, quiet: bool = False) -> bool:
-    """True when the result's lines start at its first month and building isn't thin there.
-
-    Thin talk is fine (the tiles flag it); a missing line or too few repos at the start
-    would chart from almost nothing. A quiet topic needs only its GitHub line.
-    """
+def lines_start(result, quiet: bool = False) -> bool:
+    """True when the result's GitHub line (and, unless quiet, its HN line) has a value at the start."""
     first = result.months[0] if result.months else None
-    if first is None or first.gh_index is None or (not quiet and first.hn_index is None):
-        return False
-    return "thin_repos" not in evidence_reasons(result)
+    return first is not None and first.gh_index is not None and (quiet or first.hn_index is not None)
+
+
+def reaches_back(result, quiet: bool = False) -> bool:
+    """True when the lines start and building isn't thin at the start or end.
+
+    Thin talk is fine (the tiles flag it); a missing line or too few repos would chart
+    from almost nothing. A quiet topic needs only its GitHub line.
+    """
+    return lines_start(result, quiet) and "thin_repos" not in evidence_reasons(result)
 
 
 def best_preset(con: duckdb.DuckDBPyConnection, terms: str, end: date,
                 quiet: bool = False) -> str:
     """Past 5 years, unless the topic's data starts later: then the longest shorter preset
-    whose lines start (`reaches_back`), else Past year."""
+    that `reaches_back`. A topic thin at every range but present for years (Zero trust,
+    htmx) gets the longest preset whose lines start; else Past year."""
+    results = {}
     for preset in PRESET_ORDER:
         try:
-            result = search(terms, *preset_range(preset, FIRST_MONTH, end), con)
+            results[preset] = search(terms, *preset_range(preset, FIRST_MONTH, end), con)
         except ValueError:
             continue
-        if reaches_back(result, quiet):
+        if reaches_back(results[preset], quiet):
             return preset
-    return PRESET_ORDER[-1]
+    return next((p for p, r in results.items() if lines_start(r, quiet)), PRESET_ORDER[-1])
 
 
 def build_categories(con: duckdb.DuckDBPyConnection, path: Path, categories=CATEGORIES,

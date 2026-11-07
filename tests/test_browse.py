@@ -236,6 +236,8 @@ def test_topics_open_on_five_years_unless_their_data_starts_later(tmp_path, writ
             for _ in range(5):
                 stories.append((n, "newtool news", "pg", datetime(m.year, m.month, 2), "", 10, 0, m))
                 n += 1
+    stories += [(n + i, "fewrepos news", "pg", datetime(m.year, m.month, 2), "", 10, 0, m)
+                for i, m in enumerate(months)]
     write_parquet(tmp_path / "hn_stories.parquet", STORY_SCHEMA, stories,
                   select=f"*, {CLEAN_TITLE} AS title_lc", build_id="hn-test")
     write_parquet(tmp_path / "hn_totals.parquet", "month DATE, stories BIGINT",
@@ -243,6 +245,7 @@ def test_topics_open_on_five_years_unless_their_data_starts_later(tmp_path, writ
     repos = [(k, f"acme/arduino-{k}", m, 5, 0, 2) for k in range(40) for m in months]
     repos += [(100 + k, f"acme/newtool-{k}", m, 5, 0, 2) for k in range(40) for m in months
               if m >= date(2019, 1, 1)]
+    repos += [(200 + k, f"acme/fewrepos-{k}", m, 5, 0, 2) for k in range(10) for m in months]
     write_parquet(tmp_path / "gh_repo_month.parquet", REPO_MONTH_SCHEMA, repos)
     write_parquet(tmp_path / "gh_totals.parquet",
                   "month DATE, pushes BIGINT, prs BIGINT, active_repos BIGINT",
@@ -252,3 +255,5 @@ def test_topics_open_on_five_years_unless_their_data_starts_later(tmp_path, writ
     con = open_data(tmp_path)
     assert bc.best_preset(con, "arduino", END) == "Past 5 years"
     assert bc.best_preset(con, "newtool", END) == "Past year (chart only)"   # starts Jan 2019
+    # Thin at every range but present for years (Zero trust, htmx): the default, not Past year.
+    assert bc.best_preset(con, "fewrepos", END) == "Past 5 years"
