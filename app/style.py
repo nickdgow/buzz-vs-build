@@ -166,6 +166,22 @@ CSS = f"""<style>
 @media (max-width: 640px) {{
   .st-key-bvb-toprow [data-testid="stColumn"]:nth-child(2) {{ order: -1; }}
 }}
+/* Topic overview card: serif title, plain text, a muted source line at the bottom. */
+.st-key-bvbcard-overview .stHtml, .st-key-bvbcard-overview .bvb-ov {{ height: 100%; }}
+.bvb-ov {{ display: flex; flex-direction: column; }}
+.bvb-ov-title {{ font-family: {SERIF} !important; font-weight: 600; font-size: 1.5rem;
+  letter-spacing: -0.01em; margin: 0 0 .4rem; color: var(--bvb-ink); }}
+.bvb-ov-text {{ margin: 0 0 .6rem; line-height: 1.55; color: var(--bvb-ink); }}
+.bvb-ov-src {{ margin: auto 0 0; font-size: .78rem; font-style: italic; color: var(--bvb-muted); }}
+.bvb-ov-toggle, .bvb-ov-more {{ display: none; }}
+@media (max-width: 640px) {{
+  .bvb-ov-text {{ display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    overflow: hidden; }}
+  .bvb-ov-more {{ display: inline-block; margin: -0.3rem 0 .5rem; cursor: pointer;
+    color: var(--bvb-build-text); font-size: .85rem; }}
+  .bvb-ov-toggle:checked ~ .bvb-ov-text, .bvb-ov-short {{ display: block; -webkit-line-clamp: unset; }}
+  .bvb-ov-toggle:checked ~ .bvb-ov-more {{ display: none; }}
+}}
 /* Who's building it: each name on its own line above its bar; names never truncate. */
 .bvb-who-row {{ margin: 9px 0; font-size: .82rem; }}
 .bvb-who-name {{ overflow-wrap: anywhere; }}

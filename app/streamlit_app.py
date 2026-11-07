@@ -25,7 +25,7 @@ from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ct
 
 from app import landing, searchlog, style, view
 from core.browse import Browse, TopicRow, browse_stamp, featured, load_browse, table
-from core import assist
+from core import assist, overview
 from core.metrics import month_range
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
                          term_counts, term_history)
@@ -49,6 +49,7 @@ CATEGORY_KEY = "category"            # the Browse by category chips
 DIALOG_KEY = "range_dialog"           # True: open the Custom dates dialog on this run
 ASSIST_KEY, ASSIST_NOTE_KEY = "assist_topic", "assist_note"   # the suggestion panel
 STAMPS_KEY = "assist_stamps"          # this visitor's uncached suggestion times
+OVERVIEW_STAMPS_KEY = "overview_stamps"  # this visitor's live overview call times
 AI_QUERY_KEY = "assist_query"         # the search text the panel last wrote
 SOURCE_KEY = "search_source"          # how the current search text got there
 LOGGED_KEY = "logged_search"          # the last search this visit logged
@@ -368,6 +369,7 @@ def show_result(result: SearchResult, typical: float | None,
     stories.markdown(view.story_list(result.top_stories))
     repos.markdown("**Top GitHub repos**")
     repos.markdown(view.repo_list(result.top_repos))
+    return overview_slot
 
 
 def choose(terms: str, preset: str) -> None:
@@ -470,6 +472,59 @@ def get_suggestion(topic: str) -> tuple[assist.Suggestion | None, str | None]:
         return None, view.ASSIST_FAILED
     store["cache"][topic] = (now, suggestion)
     return suggestion, None
+
+
+OVERVIEW_TTL = 7 * 24 * 3600
+
+
+@st.cache_resource
+def overview_store() -> dict:
+    """Process-wide overview cache (by parsed query) and today's live call count."""
+    return {"cache": {}, "day": None, "count": 0}
+
+
+def get_overview(result: SearchResult, terms: str) -> overview.Overview:
+    """The overview for this search: the category text, a cached or new AI one, or the fallback.
+
+    A live call needs an API key and room in the limits (20 a day overall, 10 an hour
+    per visitor); every call that reaches the API counts. Failures aren't cached.
+    """
+    found = overview.category_overview(result.query)
+    if found is not None:
+        return found
+    fallback = overview.about_this_search(terms, view.range_stories(result),
+                                          result.gh_range_repos, result.start, result.end)
+    store, now = overview_store(), time.time()
+    hit = store["cache"].get(result.query)
+    if hit is not None and now - hit[0] < OVERVIEW_TTL:
+        return hit[1]
+    today = time.strftime("%Y-%m-%d")
+    if store["day"] != today:
+        store["day"], store["count"] = today, 0
+    stamps = st.session_state.setdefault(OVERVIEW_STAMPS_KEY, [])
+    if not assist.available() or not overview.within_limits(store["count"], stamps, now):
+        return fallback
+    try:
+        client = assist_client()
+    except anthropic.AnthropicError:
+        return fallback
+    store["count"] += 1
+    stamps.append(now)
+    text = overview.describe(terms, [s.title for s in result.top_stories],
+                             [r.name for r in result.top_repos], client)
+    if text is None:
+        return fallback
+    card = overview.Overview(overview.title_for(result.query), text, overview.AI_SOURCE)
+    store["cache"][result.query] = (now, card)
+    return card
+
+
+def show_overview(slot, result: SearchResult, terms: str) -> None:
+    """Fill the top row's right column with the topic overview card."""
+    with slot.container(border=True, key="bvbcard-overview"):
+        with st.spinner("Writing an overview…"):
+            card = get_overview(result, terms)
+        st.html(view.overview_html(card))
 
 
 def ask_for_suggestions() -> None:
@@ -745,9 +800,11 @@ def search_page() -> None:
         return
     log_search(terms, start, end, include_automated,
                "building_only" if view.building_only(result) else "normal")
-    show_result(result, typical_ratio(result, reference),
-                typical_series(result, reference, [row.month for row in result.months]),
-                typical_building_growth(result, reference))
+    overview_slot = show_result(result, typical_ratio(result, reference),
+                                typical_series(result, reference,
+                                               [row.month for row in result.months]),
+                                typical_building_growth(result, reference))
+    show_overview(overview_slot, result, terms)     # last, so it never delays the chart
 
 
 main()

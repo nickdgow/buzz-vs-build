@@ -849,3 +849,41 @@ def test_search_log_records_view(quiet_app):
     at.text_input[0].input("busy").run()
     at.text_input[0].input("zephyr").run()
     assert [e["view"] for e in logged()][-2:] == ["normal", "building_only"]
+
+
+# Result page redesign (Nov 6): the topic overview card beside the chart.
+
+def test_no_key_shows_about_this_search(quiet_app):
+    at = quiet_app.run()                                  # the fixture removes ANTHROPIC_API_KEY
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("busy").run()
+    assert not at.exception
+    page = html_text(at)
+    assert "About this search" in page and "matched 240 Hacker News stories and 35 GitHub repos" in page
+
+
+def test_overview_text_is_escaped(quiet_app, monkeypatch):
+    from core import overview
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")
+    monkeypatch.setattr(overview, "describe",
+                        lambda *args, **kwargs: "<b>Busy</b> is a tool. People use it daily.")
+    at = quiet_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("busy").run()
+    assert not at.exception
+    page = html_text(at)
+    assert "&lt;b&gt;Busy&lt;/b&gt; is a tool." in page and "<b>Busy</b>" not in page
+    assert "AI-written from the stories and repos this search matched." in page
+
+
+def test_category_topic_uses_its_written_overview(quiet_app, monkeypatch, tmp_path):
+    import json
+    from core import overview
+    path = tmp_path / "overviews.json"
+    path.write_text(json.dumps({"Busy": {"terms": "busy", "text": "Busy is a test topic. It is busy."}}))
+    monkeypatch.setattr(overview, "OVERVIEW_FILE", path)
+    at = quiet_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("busy").run()
+    page = html_text(at)
+    assert "Busy is a test topic." in page and "Written for Buzz vs. Build." in page

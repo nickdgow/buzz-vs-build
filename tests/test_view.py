@@ -520,3 +520,12 @@ def test_whos_building_html_escapes_names():
                                WhoRow("Everyone else (3 repos)", None, 0.5)))
     assert "<script>" not in html and "&lt;script&gt;/x" in html
     assert 'href="https://github.com/%3Cscript%3E/x"' in html
+
+
+def test_overview_html_has_more_only_for_descriptions():
+    from datetime import date as d
+    from app.view import overview_html
+    from core.overview import AI_SOURCE, Overview, about_this_search
+    assert "More" in overview_html(Overview("Rust", "One. Two. Three.", AI_SOURCE))
+    fallback = about_this_search("rust", 5, 5, d(2021, 6, 1), d(2026, 5, 1))
+    assert "More" not in overview_html(fallback) and "bvb-ov-toggle" not in overview_html(fallback)

@@ -477,6 +477,22 @@ def csv_file_name(terms: str, start: date, end: date, include_automated: bool) -
             f"{end.strftime('%Y-%m')}{extra}.csv")
 
 
+def overview_html(card) -> str:
+    """The topic overview card's body: serif title, text, a phone-only More control, source.
+
+    Every string is escaped (the text may come from Claude). The More control is a CSS-only
+    checkbox: on phones the text is capped at 3 lines until it's ticked.
+    """
+    if not card.source:          # the "About this search" fallback: one short line, no cap
+        return (f'<div class="bvb-ov"><h3 class="bvb-ov-title">{html.escape(card.title)}</h3>'
+                f'<p class="bvb-ov-text bvb-ov-short">{html.escape(card.text)}</p></div>')
+    return (f'<div class="bvb-ov"><h3 class="bvb-ov-title">{html.escape(card.title)}</h3>'
+            '<input type="checkbox" id="bvb-ov-more" class="bvb-ov-toggle">'
+            f'<p class="bvb-ov-text">{html.escape(card.text)}</p>'
+            '<label for="bvb-ov-more" class="bvb-ov-more">More</label>'
+            f'<p class="bvb-ov-src">{html.escape(card.source)}</p></div>')
+
+
 def plain_notes(result: SearchResult) -> tuple[str, ...]:
     """The notes still shown as text: the "No … matches" ones (thin data and one repo are flags)."""
     return tuple(note for note in result.notes if note.startswith("No "))
