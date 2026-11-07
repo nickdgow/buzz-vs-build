@@ -21,20 +21,20 @@ import pandas as pd
 from core.metrics import add_months
 from core.search import (CONCENTRATION, MIN_MONTHS, MIN_REPOS, MIN_STORIES, RepoMatch,
                          SearchResult, StoryMatch)
-from core.verdict import Verdict, evidence_reasons
+from core.verdict import evidence_reasons
 
 DASH = "—"
 NO_MATCHES = "No matches."
 HN, GH = "Hacker News", "GitHub"
 # One-click searches for first-time visitors, each with its time range (chosen
-# Oct 13; ranges Nov 4). Blockchain gives a verdict (building ahead), Python a
-# typical result. LLM uses 3 years: it barely existed before 2023, so over 5 years
+# Oct 13; ranges Nov 4). Blockchain shows building ahead of the typical topic, Python
+# a typical result. LLM uses 3 years: it barely existed before 2023, so over 5 years
 # it grew from almost nothing (+5,000,000% on GitHub) and showed only a guardrail.
 TRY_CHIPS = (("Blockchain", "blockchain", "Past 5 years"),
              ("Python", "python", "Past 5 years"),
              ("LLM", "llm, large language model", "Past 3 years"))
 # Time-range presets (Nov 4), counted back from the last month of data; None = all
-# of it. Under 3 years there's no verdict (core.verdict), so those say "chart only".
+# of it. "Chart only" dates from the verdict (removed Nov 6), which needed 3 years.
 RANGE_PRESETS = {"Past year (chart only)": 12, "Past 2 years (chart only)": 24,
                  "Past 3 years": 36, "Past 5 years": 60, "Past 10 years": 120,
                  "All (since 2015)": None}
@@ -256,12 +256,13 @@ first month to the last.
 because GitHub keeps filling with repos whose names mention no technology, so
 compare it with the typical topic for the same dates (shown on the tile), not with 1.
 
-**The verdict.** Your topic is compared with up to {market_terms} everyday tech topics
-(those with enough data for your dates), from every start month that leaves at least
-2 years to the end. The tile looks at one start month; the verdict looks at all of
-them, so a tile can look unusual while the verdict reads typical. A talk-ahead or
-building-ahead verdict is shown only when your topic is more extreme than 9 in 10 of
-them.
+**Thin data.** A small "Thin data" flag beside a tile means its number rests on
+fewer than 30 stories or 30 repos in the first or last 3 months of your range, so a
+few more or fewer would move it a lot. Each tile says how many it rests on.
+
+**The typical topic.** Up to {market_terms} everyday tech topics with enough data for
+your dates. The talk-vs-building tile and the "Talk vs. building, against the typical
+topic" chart compare your topic with them over the same dates.
 
 **AI-suggested terms.** ✦ Suggest terms asks Claude for search terms, and you
 choose which to keep. Newer product names can make growth look bigger than interest
@@ -348,10 +349,12 @@ included.
   talk grew faster than building. It often sits above 1 for every topic, because
   GitHub keeps filling with projects whose names mention no technology, so compare
   it with the typical topic shown on the tile, not with 1.
-- **The verdict.** Your topic is ranked against up to {market_terms} everyday tech
-  topics over the same dates. It reads **talk ahead** or **building ahead** only when
-  your topic is more extreme than 9 in 10 of them, and only for ranges of 3 years
-  or more.
+- **Thin data.** A tile's "Thin data" flag means its number
+  rests on fewer than 30 stories or 30 repos in the first or last 3 months of the
+  range, so a few more or fewer would move it a lot. Each tile shows the counts.
+- **The typical topic.** Your topic is compared with up to
+  {market_terms} everyday tech topics over the same dates: on the talk-vs-building
+  tile, and month by month in the "Talk vs. building, against the typical topic" chart.
 
 ### Categories and 12-month change
 
@@ -518,83 +521,9 @@ def automated_note(result: SearchResult) -> str | None:
             "These are pushed by scripts, not people.")
 
 
-CAVEAT = ("Past activity compared with {terms} everyday tech topics; not a forecast. "
-          "Hacker News leans toward software and startups, much industrial work happens "
-          "off GitHub, and mature tools appear less often in new repo names.")
-REASONS = {
-    "missing_index": "Talk or building is missing at the start of the range.",
-    "thin_hn": (f"Too little Hacker News talk (fewer than {MIN_STORIES} stories at the start "
-                "or end of the range)."),
-    "thin_repos": (f"Too few GitHub repos (fewer than {MIN_REPOS} at the start or end of "
-                   "the range)."),
-}
-
-
-@dataclass(frozen=True)
-class VerdictBlock:
-    """The bordered verdict: headline, detail, what it means, and the caveat."""
-
-    headline: str
-    detail: str
-    meaning: str
-    caveat: str
-
-
-def verdict_block(v: Verdict) -> VerdictBlock | None:
-    """The bordered block for a talk-ahead or building-ahead verdict; None otherwise."""
-    if v.kind not in ("talk_ahead", "building_ahead"):
-        return None
-    span = (f"across {v.usable} start months, "
-            f"{month_label(v.first_start)} – {month_label(v.last_start)}")
-    caveat = CAVEAT.format(terms=v.compared)
-    if v.kind == "talk_ahead":
-        return VerdictBlock(
-            "Talk is outpacing building",
-            f"Talk has grown faster relative to building than for {v.talk_rank:.0%} of "
-            f"typical tech topics ({span}).",
-            "Interest is running ahead of real work more than usual. Before committing "
-            "budget, look for production use; the repos below show who's building.",
-            caveat)
-    return VerdictBlock(
-        "Building is outpacing talk",
-        f"Building has grown faster relative to talk than for {v.building_rank:.0%} of "
-        f"typical tech topics ({span}).",
-        "Developers are adopting this faster than the conversation suggests. That can be "
-        "an early sign of real adoption.",
-        caveat)
-
-
-def verdict_line(v: Verdict, result: SearchResult) -> str | None:
-    """The muted line shown instead of a block; None for verdicts and a missing market."""
-    if v.kind == "typical":
-        return "Talk and building are moving like a typical tech topic."
-    if v.kind == "short_range":
-        return "Pick a range of at least 3 years to see a verdict."
-    if v.kind == "not_enough_history":
-        return ("No verdict. Too few months have both talk and building to compare. "
-                "Try a later start month.")
-    if v.kind != "not_enough_evidence":
-        return None
-    sentences = []
-    for reason in v.reasons:
-        if reason == "concentrated":
-            sentences.append(f"One repo makes up {result.top_repo_share:.0%} of matched GitHub "
-                             f"pushes ({escape_markdown(result.top_repos[0].name)}).")
-        else:
-            sentences.append(REASONS[reason])
-    if v.reasons == ("thin_hn",) and v.gh_growth is not None:
-        sentences.append(f"GitHub building changed {format_growth(v.gh_growth)}.")
-    return "No verdict. " + " ".join(sentences)
-
-
 # The building-only view (taxonomy v2): plenty of GitHub building, too little HN talk.
-QUIET_TILE = "Too quiet"
 BUILDING_ONLY_NOTE = ("Too little Hacker News talk to compare ({n} stories in this range), "
                       "so this topic is rated on GitHub building.")
-BUILDING_ONLY_VERDICT = ("Building only: too little Hacker News talk for a talk-vs-building "
-                         "verdict. Building {growth} over these dates")
-
-
 QUIET_STORIES = 50     # stories a year below which talk is "quiet" (the chips' rule too)
 
 
@@ -607,7 +536,7 @@ def yearly_stories(result: SearchResult) -> float:
 def building_only(result: SearchResult) -> bool:
     """True when talk is too quiet to compare but building is solid, and GitHub has an index.
 
-    Quiet means too thin for a verdict and under QUIET_STORIES stories in the
+    Quiet means too thin to compare (thin_hn) and under QUIET_STORIES stories in the
     range's last 12 months: the same rule as the category chips, so a topic
     with steady but modest talk (Django) keeps both lines. Solid building
     means enough repos and no repo with more than half the pushes. The HN index
@@ -726,14 +655,6 @@ def whos_building_html(rows: tuple[WhoRow, ...]) -> str:
                    f'style="width:{r.share / widest * 100:.1f}%"></div>'
                    f'<span>{r.share:.0%}</span></div></div>')
     return '<div class="bvb-who">' + "".join(out) + "</div>"
-
-def building_only_verdict(result: SearchResult, typical_growth: float | None) -> str:
-    """The building-only verdict card: building growth against the typical topic's."""
-    text = BUILDING_ONLY_VERDICT.format(growth=format_growth(result.gh_growth))
-    if typical_growth is None:
-        return text + "."
-    return f"{text}; the typical topic {format_growth(typical_growth)}."
-
 
 ASSIST_EMPTY = "Type a topic first, then ask for suggestions."
 ASSIST_FAILED = "Suggestions aren't available right now. Search still works as usual."

@@ -29,8 +29,8 @@ from core import assist
 from core.metrics import month_range
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
                          term_counts, term_history)
-from core.verdict import (Reference, Verdict, load_reference, reference_stamp,
-                          typical_building_growth, typical_ratio, typical_series, verdict)
+from core.verdict import (Reference, load_reference, reference_stamp, typical_building_growth,
+                          typical_ratio, typical_series)
 from pipeline.build_reference import REFERENCE_TERMS
 
 EXAMPLE = "robotics, ros"
@@ -53,8 +53,6 @@ AI_QUERY_KEY = "assist_query"         # the search text the panel last wrote
 SOURCE_KEY = "search_source"          # how the current search text got there
 LOGGED_KEY = "logged_search"          # the last search this visit logged
 LOG = logging.getLogger(__name__)
-NO_MARKET = ("Verdict hidden: data/reference_month.parquet is missing or out of date. "
-             "Rebuild it: python -m pipeline.build_reference")
 # Categorical slots 1 and 2 of the dataviz reference palette (light mode).
 COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
 NEUTRAL = "#898781"          # reference lines: start = 100, the typical topic
@@ -151,32 +149,6 @@ def cached_reference(folder: str, builds: tuple[tuple[str, str], ...],
 def remember_toggle() -> None:
     """Copy the toggle's new value to the key that outlives the widget."""
     st.session_state[INCLUDE_KEY] = st.session_state[TOGGLE_KEY]
-
-
-def show_verdict(v: Verdict, result: SearchResult, building_growth: float | None = None,
-                 building: bool = False) -> None:
-    """The verdict card: the verdict block or the muted line; nothing (logged) without a market.
-
-    The building-only view gets its own line: building growth against the typical topic's.
-    """
-    if building:
-        with st.container(border=True, key="bvbcard-verdict-line"):
-            st.caption(view.building_only_verdict(result, building_growth))
-        return
-    block = view.verdict_block(v)
-    if block is not None:
-        with st.container(border=True, key="bvbcard-verdict"):
-            st.markdown(f"**{block.headline}**")
-            st.markdown(block.detail)
-            st.markdown(f"*{block.meaning}*")
-            st.caption(block.caveat)
-        return
-    line = view.verdict_line(v, result)
-    if line is not None:
-        with st.container(border=True, key="bvbcard-verdict-line"):
-            st.caption(line)
-    elif v.kind == "no_market":
-        LOG.warning(NO_MARKET)
 
 
 def show_plain_notes(result: SearchResult) -> None:
@@ -354,7 +326,7 @@ def show_automated(result: SearchResult) -> None:
               key=TOGGLE_KEY, on_change=remember_toggle)
 
 
-def show_result(result: SearchResult, v: Verdict, typical: float | None,
+def show_result(result: SearchResult, typical: float | None,
                 typical_by_month: dict[date, float],
                 building_growth: float | None = None):
     """The result page (redesign, Nov 6): the chart beside the topic overview, the tiles,
@@ -377,7 +349,6 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None,
                                mime="text/csv", on_click="ignore", icon=":material/download:")
         with side:
             overview_slot = st.empty()
-            show_verdict(v, result, building_growth, building)
             if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):
                 st.caption(view.AI_TERMS_NOTE)
 
@@ -444,14 +415,14 @@ def log_lock() -> threading.Lock:
 
 
 def log_search(terms: str, start: date, end: date, include_automated: bool,
-               verdict_kind: str) -> None:
+               view_kind: str) -> None:
     """Log a search once per visit (reruns of the same search aren't logged again)."""
     key = (terms, start, end, include_automated)
     if st.session_state.get(LOGGED_KEY) == key:
         return
     st.session_state[LOGGED_KEY] = key
     record = searchlog.log_line(terms, st.session_state.get(SOURCE_KEY, "typed"), start, end,
-                                include_automated, verdict_kind, datetime.now(timezone.utc))
+                                include_automated, view_kind, datetime.now(timezone.utc))
     searchlog.append(Path(data_dir()) / searchlog.LOG_FILE, record, log_lock())
 
 
@@ -569,8 +540,7 @@ def custom_range(months: list[date]) -> None:
     problem = view.range_problem(start, end)
     if problem:
         st.caption(problem)
-    st.caption(f"Data runs {view.range_label(months[0], months[-1])}. "
-               "A verdict needs at least 3 years.")
+    st.caption(f"Data runs {view.range_label(months[0], months[-1])}.")
     if st.button("Apply", type="primary", disabled=problem is not None,
                  on_click=apply_custom):
         st.rerun()
@@ -773,9 +743,9 @@ def search_page() -> None:
     except RuntimeError as error:        # files from different builds; names the fix
         message.error(view.escape_markdown(str(error)))
         return
-    v = verdict(result, reference)
-    log_search(terms, start, end, include_automated, v.kind)
-    show_result(result, v, typical_ratio(result, reference),
+    log_search(terms, start, end, include_automated,
+               "building_only" if view.building_only(result) else "normal")
+    show_result(result, typical_ratio(result, reference),
                 typical_series(result, reference, [row.month for row in result.months]),
                 typical_building_growth(result, reference))
 

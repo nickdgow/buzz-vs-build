@@ -13,10 +13,10 @@ NOW = datetime(2026, 10, 15, 17, 20, 45, tzinfo=timezone.utc)
 
 def test_log_line_has_only_the_agreed_fields():
     line = log_line("ros, slam", "typed", date(2020, 1, 1), date(2026, 5, 1), False,
-                    "typical", NOW)
+                    "building_only", NOW)
     assert line == {"time": "2026-10-15T17:20Z", "terms": "ros, slam", "source": "typed",
                     "start": "2020-01", "end": "2026-05", "automated": False,
-                    "verdict": "typical"}
+                    "view": "building_only"}
     assert tuple(line) == FIELDS          # nothing else, e.g. no IP or session ID
 
 

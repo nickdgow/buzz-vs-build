@@ -134,15 +134,6 @@ def test_toggle_stays_on_across_searches_without_automated_repos(sample_app):
     assert automated_caption(at).startswith("Including 1 automated repo")
 
 
-def test_short_range_shows_the_verdict_hint(sample_app):
-    at = sample_app.run()
-    set_range(at, JAN, JUN)
-    at.text_input[0].input("ros").run()
-    assert not at.exception
-    assert any(c.value == "Pick a range of at least 3 years to see a verdict."
-               for c in at.caption)
-
-
 def test_how_this_works_shows_before_a_search(sample_app):
     at = sample_app.run()
     assert not at.exception
@@ -168,18 +159,6 @@ def test_no_chart_puts_the_notes_where_the_chart_goes(sample_app):
     assert not at.get("plotly_chart")
     assert any("No Hacker News stories match" in c.value for c in at.caption)
     assert len(at.warning) == 0
-
-
-def test_chart_is_left_of_the_verdict(sample_app):
-    # Oct 13 design change: the chart (two-thirds) on the left, the verdict card on the right.
-    at = sample_app.run()
-    set_range(at, JAN, JUN)
-    at.text_input[0].input("ros").run()
-    columns = list(at.columns)
-    chart = next(i for i, column in enumerate(columns) if column.get("plotly_chart"))
-    beside = columns[chart + 1]
-    assert any(c.value == "Pick a range of at least 3 years to see a verdict."
-               for c in beside.caption)
 
 
 def test_automated_toggle_sits_under_the_chart(sample_app):
@@ -441,8 +420,8 @@ def test_chip_and_invalid_searches_are_logged_with_their_source(sample_app):
     at = sample_app.run()
     at.button[1].click().run()                    # the Python chip
     at.text_input[0].input("-ros").run()          # not a valid search
-    assert [(e["terms"], e["source"], e["verdict"]) for e in logged()] == [
-        ("python", "chip", logged()[0]["verdict"]), ("-ros", "typed", "invalid")]
+    assert [(e["terms"], e["source"], e["view"]) for e in logged()] == [
+        ("python", "chip", "normal"), ("-ros", "typed", "invalid")]
 
 
 def test_assist_searches_are_logged_as_assist(assist_app):
@@ -746,8 +725,8 @@ def test_quiet_search_shows_building_only_view(quiet_app):
     captions = [c.value for c in at.caption]
     assert ("Too little Hacker News talk to compare (6 stories in this range), so this topic is "
             "rated on GitHub building.") in captions
-    assert ("Building only: too little Hacker News talk for a talk-vs-building verdict. "
-            "Building +100% over these dates; the typical topic +95%.") in captions
+    gh_tile = next(m for m in at.metric if base_label(m) == "GitHub growth")
+    assert any(c.value.endswith("Typical topic, same dates: +95%.") for c in at.caption), gh_tile
     assert [base_label(m) for m in at.metric] == ["GitHub growth", "Active repos", "Hacker News stories"]
     assert [m.value for m in at.metric][1:] == ["35 → 35", "6"]
     assert RATIO_TITLE not in [md.value for md in at.markdown]
@@ -834,3 +813,39 @@ def test_tiles_show_flags(sample_app):
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     assert all("Thin data" in m.label for m in at.metric)   # the raw label carries the badge
+
+
+
+# Result page redesign (Nov 6): no verdict anywhere on the result page or its help text.
+
+def page_text(at) -> str:
+    parts = [md.value for md in at.markdown] + [c.value for c in at.caption]
+    parts += [m.label for m in at.metric] + [h.proto.body for h in at.get("html")]
+    return " ".join(parts).lower()
+
+
+def test_no_verdict_wording_on_result_or_help(quiet_app):
+    from app.view import about_text, our_data_text
+    at = quiet_app.run()
+    set_range(at, JAN, JUN)
+    for terms in ("busy", "zephyr"):
+        at.text_input[0].input(terms).run()
+        assert not at.exception
+        text = page_text(at)
+        assert "verdict" not in text, terms
+        assert "outpacing building" not in text and "outpacing talk" not in text, terms
+    for help_text in (about_text(87), our_data_text(87)):
+        assert "verdict" not in help_text.lower()
+
+
+def test_our_data_explains_thin_data_flag():
+    from app.view import our_data_text
+    assert "rests on fewer than 30 stories or 30 repos" in our_data_text(87)
+
+
+def test_search_log_records_view(quiet_app):
+    at = quiet_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("busy").run()
+    at.text_input[0].input("zephyr").run()
+    assert [e["view"] for e in logged()][-2:] == ["normal", "building_only"]

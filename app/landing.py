@@ -100,5 +100,5 @@ def show_category_table(category: str, rows: list[TopicRow], talk_median: float,
                 st.html(_row_html(row))
                 st.button(f"Open {row.label}", key=f"row_open_{i}", on_click=on_open,
                           args=(row, "category"))
-    st.html('<p class="bvb-note">Click a topic to see its full chart and verdict. '
+    st.html('<p class="bvb-note">Click a topic to see its full chart. '
             '<a href="/our-data" target="_self">About these numbers →</a></p>')

@@ -14,11 +14,10 @@ from app.view import (AI_TERMS_NOTE, ASSIST_DAILY_LIMIT, ASSIST_VISITOR_LIMIT, C
                       automated_note,
                       chart_data, escape_markdown, format_growth, format_ratio, format_share,
                       month_label, repo_list, story_list,
-                      talk_vs_building, tiles, verdict_block, verdict_line)
+                      talk_vs_building, tiles)
 from core.metrics import month_range
 from core.query import parse_query
 from core.search import MonthRow, RepoMatch, SearchResult, StoryMatch
-from core.verdict import Verdict
 
 JAN, FEB, JUN = date(2020, 1, 1), date(2020, 2, 1), date(2020, 6, 1)
 
@@ -145,68 +144,6 @@ def test_no_automated_note_when_none_matched():
 JAN21 = date(2021, 1, 1)
 
 
-def test_verdict_block_talk_ahead():
-    v = Verdict("talk_ahead", effect=2.1, talk_rank=0.94, building_rank=0.04, ahead=41,
-                usable=41, first_start=JAN, last_start=JAN21, compared=87)
-    block = verdict_block(v)
-    assert block.headline == "Talk is outpacing building"
-    assert block.detail == ("Talk has grown faster relative to building than for 94% of typical "
-                            "tech topics (across 41 start months, Jan 2020 – Jan 2021).")
-    assert block.meaning.startswith("Interest is running ahead of real work more than usual.")
-    assert block.caveat.startswith("Past activity compared with 87 everyday tech topics;")
-    assert block.caveat.endswith("mature tools appear less often in new repo names.")
-
-
-def test_verdict_block_building_ahead():
-    v = Verdict("building_ahead", effect=0.26, talk_rank=0.0, building_rank=0.98, usable=41,
-                first_start=JAN, last_start=JAN21, compared=87)
-    block = verdict_block(v)
-    assert block.headline == "Building is outpacing talk"
-    assert "than for 98% of typical tech topics" in block.detail
-    assert block.meaning == ("Developers are adopting this faster than the conversation "
-                             "suggests. That can be an early sign of real adoption.")
-
-
-@pytest.mark.parametrize("kind", ["typical", "not_enough_evidence", "not_enough_history",
-                                  "short_range", "no_market"])
-def test_no_block_without_a_verdict(kind):
-    assert verdict_block(Verdict(kind)) is None
-
-
-@pytest.mark.parametrize("kind, line", [
-    ("typical", "Talk and building are moving like a typical tech topic."),
-    ("not_enough_history", "No verdict. Too few months have both talk and building to "
-                           "compare. Try a later start month."),
-    ("short_range", "Pick a range of at least 3 years to see a verdict."),
-    ("no_market", None),
-    ("talk_ahead", None),
-])
-def test_verdict_line(kind, line):
-    assert verdict_line(Verdict(kind), BASE) == line
-
-
-def test_verdict_line_not_enough_evidence_lists_reasons():
-    result = replace(BASE, top_repo_share=0.56,
-                     top_repos=(RepoMatch(name="microsoft/onnx_runtime", pushes=9,
-                                          url="https://github.com/microsoft/onnx_runtime"),))
-    v = Verdict("not_enough_evidence", reasons=("thin_hn", "concentrated"), gh_growth=0.34)
-    assert verdict_line(v, result) == (
-        "No verdict. Too little Hacker News talk (fewer than 30 stories at the start or end "
-        r"of the range). One repo makes up 56% of matched GitHub pushes (microsoft/onnx\_runtime).")
-
-
-def test_verdict_line_adds_github_growth_when_only_talk_is_thin():
-    v = Verdict("not_enough_evidence", reasons=("thin_hn",), gh_growth=0.34)
-    assert verdict_line(v, BASE).endswith("of the range). GitHub building changed +34%.")
-
-
-def test_verdict_line_other_reasons():
-    v = Verdict("not_enough_evidence", reasons=("missing_index", "thin_repos"))
-    assert verdict_line(v, BASE) == (
-        "No verdict. Talk or building is missing at the start of the range. Too few GitHub "
-        "repos (fewer than 30 at the start or end of the range).")
-
-
 @pytest.mark.parametrize("share, shown", [
     (0.0, "0%"), (0.154, "15%"), (0.0996, "10%"), (0.0105, "1.1%"), (0.00996, "1.0%"),
     (0.0051, "0.51%"), (0.00087, "0.087%"), (0.0000406, "0.0041%")])
@@ -231,10 +168,11 @@ def test_talk_vs_building_without_a_ratio():
 def test_about_text_has_every_section_and_the_market_size():
     text = about_text(87)
     for lead in ("**The question.**", "**What a match means.**", "**Why shares, not counts.**",
-                 "**Talk vs. building.**", "**The verdict.**", "**What's left out.**",
+                 "**Talk vs. building.**", "**Thin data.**", "**The typical topic.**",
+                 "**What's left out.**",
                  "**Blind spots.**", "**Sources.**"):
         assert lead in text
-    assert "up to 87 everyday tech topics" in text
+    assert "Up to 87 everyday tech topics" in text
 
 
 def test_chart_caption():
@@ -249,12 +187,11 @@ def test_about_text_claims_no_fixed_typical_value():
     assert "compare it with the typical topic for the same dates" in text
 
 
-def test_about_text_explains_why_tile_and_verdict_can_differ():
-    # Found by the final review: Rust's tile shows 2.38x vs 1.49x while the verdict reads typical.
+def test_about_text_explains_thin_data_and_the_typical_topic():
+    # Result page redesign (Nov 6): the verdict paragraph became these two.
     text = " ".join(about_text(87).split())       # as rendered: line breaks read as spaces
-    assert "The tile looks at one start month; the verdict looks at all of them" in text
-    assert "(those with enough data for your dates)" in text
-    assert "A talk-ahead or building-ahead verdict is shown only when" in text
+    assert "rests on fewer than 30 stories or 30 repos in the first or last 3 months" in text
+    assert "Up to 87 everyday tech topics with enough data for your dates." in text
 
 
 def test_try_chips_each_carry_a_time_range():
@@ -291,7 +228,6 @@ def test_suggestion_query_joins_includes_and_minus_excludes():
     ([], 20, ASSIST_DAILY_LIMIT)])         # 20/day fits the $5 cap at Sonnet's ~$0.008
 def test_limit_message(stamps, used_today, expected):
     assert limit_message(stamps, 1100.0, used_today) == expected
-
 
 
 CHECK_START = date(2020, 1, 1)
@@ -340,7 +276,6 @@ def test_fair_start_is_when_the_last_new_term_appears_if_6_months_remain():
 def test_about_text_explains_ai_terms():
     assert "**AI-suggested terms.**" in about_text(87)
     assert AI_TERMS_NOTE.startswith("Terms suggested by AI and chosen by you.")
-
 
 
 def test_about_text_says_searches_are_logged_anonymously():
@@ -474,17 +409,6 @@ def test_building_only_tiles_show_typical_growth_and_flag_stories():
     assert stories.caption == ("Matched stories in this range: too few to compare with building, "
                                "so this topic is rated on GitHub building.")
     assert "Typical topic" not in building_only_tiles(replace(BASE, hn_start_stories=5), None)[0].caption
-
-
-def test_building_only_verdict_text():
-    from app.view import building_only_verdict
-    quiet = replace(BASE, hn_start_stories=5)
-    assert building_only_verdict(quiet, -0.1) == (
-        "Building only: too little Hacker News talk for a talk-vs-building verdict. "
-        "Building +20% over these dates; the typical topic −10%.")
-    assert building_only_verdict(quiet, None) == (
-        "Building only: too little Hacker News talk for a talk-vs-building verdict. "
-        "Building +20% over these dates.")
 
 
 def test_our_data_explains_cleansing_and_quiet_topics():
