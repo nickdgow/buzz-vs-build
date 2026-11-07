@@ -172,7 +172,8 @@ for the audience: corporate strategists and investors tracking technology adopti
 - [x] **Categories with top movers** (rank 2): nine categories, topics ranked by 12-month change against the typical topic, calculated ahead of time (Nov 5; `docs/specs/2026-11-04-categories-design.md`)
 - [x] **Editorial redesign** (Nov 5): tagline, story and gap cards, off-white light mode and a dark mode, Fraunces and Inter, logo top left, results restyled (`docs/specs/2026-11-04-editorial-redesign-design.md`)
 - [x] **Taxonomy v2 and data cleansing** (Nov 6): 13 domains, 168 topics (48 rated on GitHub building alone because HN barely covers them), about 795,000 junk repos from test systems and bots removed, and a building-only result view (`docs/specs/2026-11-06-taxonomy-v2-design.md`)
-- [ ] **Summary card** (rank 5, ~4 h): an AI summary of what *our data* shows for the search, not a general description of the topic
+- [ ] **Result page redesign** (Nov 6, in progress): three new secondary charts (talk vs. typical, projects building it, who's building it), no verdict card, counts and Thin data flags on the tiles, and a topic overview card (reviewed text for category topics, live AI text for typed searches) (`docs/specs/2026-11-06-result-page-redesign-design.md`)
+- [ ] **Summary card** (rank 5, ~4 h; partly replaced by the topic overview card, Nov 6): an AI summary of what *our data* shows for the search, not a general description of the topic
 - [ ] **Sub-term breakdown** (rank 6, ~5 h): which terms drive a topic (replaces the "topic map" idea)
 - [ ] **Forecast** (rank 7): test first: forecast the last 12 months from earlier data and compare with "stays the same"; build only if it clearly wins (paid-tier candidate)
 - Not now: top searches (rank 8: no log history yet; revisit Feb 2027) and a geography chart (rank 9: neither source has location data)
