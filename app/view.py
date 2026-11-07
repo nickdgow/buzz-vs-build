@@ -12,13 +12,15 @@ import html
 import io
 import math
 import re
+from urllib.parse import quote
 from dataclasses import dataclass
 from datetime import date
 
 import pandas as pd
 
 from core.metrics import add_months
-from core.search import MIN_MONTHS, MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch
+from core.search import (CONCENTRATION, MIN_MONTHS, MIN_REPOS, MIN_STORIES, RepoMatch,
+                         SearchResult, StoryMatch)
 from core.verdict import Verdict, evidence_reasons
 
 DASH = "—"
@@ -44,11 +46,12 @@ _MARKDOWN = re.compile(r"([\\`*_{}\[\]()#+\-.!|<>~$])")
 
 @dataclass(frozen=True)
 class Tile:
-    """One headline tile: a label, its value as shown, and a one-line caption."""
+    """One headline tile: a label, its value as shown, a caption, and any flags beside the label."""
 
     label: str
     value: str
     caption: str
+    flags: tuple[str, ...] = ()
 
 
 def escape_markdown(text: str) -> str:
@@ -189,19 +192,43 @@ def talk_vs_building(ratio: float | None, typical: float | None) -> str:
     return text if typical is None else f"{text} · Typical topic, same dates: {typical:.2f}×"
 
 
+THIN = "Thin data"
+
+
+def counts_sentence(start: int, end: int, unit: str) -> str:
+    """The counts behind a growth figure: its start and end 3-month windows."""
+    return f"Based on {start:,} {unit} in the first 3 months and {end:,} in the last 3."
+
+
 def tiles(result: SearchResult, typical: float | None = None) -> tuple[Tile, Tile, Tile]:
-    """The three headline tiles, each captioned with what its number is made of."""
+    """The three headline tiles, each captioned with what its number is made of.
+
+    A side resting on fewer than MIN_STORIES stories or MIN_REPOS repos at either end
+    gets a Thin data flag; so does the talk-vs-building tile when either side does.
+    One repo with more than CONCENTRATION of the pushes flags the GitHub tile too.
+    """
     first, last = result.months[0], result.months[-1]
     span = f"3-month average, {month_label(result.start)} – {month_label(result.end)}"
+    hn_thin = min(result.hn_start_stories, result.hn_end_stories) < MIN_STORIES
+    gh_thin = min(result.gh_start_repos, result.gh_end_repos) < MIN_REPOS
+    gh_flags = (THIN,) if gh_thin else ()
+    gh_caption = (f"Share of all GitHub pushes: {format_share(first.gh_avg)} → "
+                  f"{format_share(last.gh_avg)} ({span}). "
+                  + counts_sentence(result.gh_start_repos, result.gh_end_repos, "repos"))
+    share = result.top_repo_share
+    if share is not None and share > CONCENTRATION and result.top_repos:
+        gh_flags += (f"One repo: {share:.0%}",)
+        gh_caption += f" One repo, {result.top_repos[0].name}, holds {share:.0%} of matched pushes."
     return (
         Tile("Hacker News growth", format_growth(result.hn_growth),
              f"Share of all HN stories: {format_share(first.hn_avg)} → "
-             f"{format_share(last.hn_avg)} ({span})"),
-        Tile("GitHub growth", format_growth(result.gh_growth),
-             f"Share of all GitHub pushes: {format_share(first.gh_avg)} → "
-             f"{format_share(last.gh_avg)} ({span})"),
+             f"{format_share(last.hn_avg)} ({span}). "
+             + counts_sentence(result.hn_start_stories, result.hn_end_stories, "stories"),
+             (THIN,) if hn_thin else ()),
+        Tile("GitHub growth", format_growth(result.gh_growth), gh_caption, gh_flags),
         Tile("Talk vs. building", format_ratio(result.signal_to_code_now),
-             talk_vs_building(result.signal_to_code_now, typical)),
+             talk_vs_building(result.signal_to_code_now, typical),
+             (THIN,) if hn_thin or gh_thin else ()),
     )
 
 
@@ -647,17 +674,102 @@ def building_only_note(result: SearchResult) -> str:
     return BUILDING_ONLY_NOTE.format(n=f"{range_stories(result):,}")
 
 
-def building_only_tiles(result: SearchResult) -> tuple[Tile, Tile, Tile]:
-    """GitHub growth, active repos (start → end windows), and HN stories marked too quiet."""
+def building_only_tiles(result: SearchResult,
+                        typical_growth: float | None = None) -> tuple[Tile, Tile, Tile]:
+    """GitHub growth (against the typical topic's), active repos, and HN stories flagged thin."""
     gh = tiles(result)[1]
+    if typical_growth is not None:
+        gh = Tile(gh.label, gh.value,
+                  f"{gh.caption} Typical topic, same dates: {format_growth(typical_growth)}.",
+                  gh.flags)
     repos = Tile("Active repos", f"{result.gh_start_repos:,} → {result.gh_end_repos:,}",
-                 "Repos with pushes in the 3 months at the start and at the end")
-    n = range_stories(result)
-    stories = Tile("Hacker News stories", QUIET_TILE,
-                   f"{n:,} {'story' if n == 1 else 'stories'} in this range: "
-                   "too few to compare with building")
+                 "Repos with pushes in the first 3 months and the last 3.")
+    stories = Tile("Hacker News stories", f"{range_stories(result):,}",
+                   "Matched stories in this range: too few to compare with building, "
+                   "so this topic is rated on GitHub building.", (THIN,))
     return gh, repos, stories
 
+
+# The result page's new charts (redesign, Nov 6; docs/specs/2026-11-06-result-page-redesign-design.md).
+VS_TYPICAL_CAPTION = ("Each month: above the line, talk is ahead of the typical tech topic over the "
+                      "same dates; below it, building is. Gaps are months with no matched stories.")
+PROJECTS_CAPTION = "Repos with pushes in the past 3 months, month by month: {first} → {last}."
+WHO_CAPTION = "Share of matched GitHub pushes, {start} – {end}. The top {k} of {n} repos hold {share}."
+WHO_TOP = 6
+
+
+def vs_typical_rows(result: SearchResult, typical: dict[date, float]) -> pd.DataFrame | None:
+    """Per month, the topic's talk-vs-building ratio over the typical topic's (None = a gap).
+
+    None when no month has both, for example when the reference file is missing.
+    """
+    values = []
+    for r in result.months:
+        t = typical.get(r.month)
+        values.append(r.signal_to_code / t if r.signal_to_code and t else None)
+    if all(v is None for v in values):
+        return None
+    return pd.DataFrame({"month": [r.month for r in result.months], "vs_typical": values})
+
+
+def projects_rows(result: SearchResult) -> pd.DataFrame | None:
+    """Per month, matched repos with pushes in the trailing 3 months; None without GitHub data."""
+    if not result.months or result.months[0].gh_index is None:
+        return None
+    return pd.DataFrame({"month": [r.month for r in result.months],
+                         "repos": [r.gh_repos for r in result.months]})
+
+
+def projects_caption(result: SearchResult) -> str:
+    """The projects chart's caption: the first and last month's counts."""
+    return PROJECTS_CAPTION.format(first=f"{result.months[0].gh_repos:,}",
+                                   last=f"{result.months[-1].gh_repos:,}")
+
+
+@dataclass(frozen=True)
+class WhoRow:
+    """One bar in "Who's building it": a repo (url set) or everyone else (url None)."""
+
+    name: str
+    url: str | None
+    share: float
+
+
+def whos_building(result: SearchResult, top: int = WHO_TOP) -> tuple[WhoRow, ...]:
+    """The top repos' shares of matched pushes in range, then everyone else; empty without any."""
+    total = sum(r.gh_pushes for r in result.months)
+    if not result.top_repos or total <= 0:
+        return ()
+    rows = [WhoRow(repo.name, repo.url, repo.pushes / total) for repo in result.top_repos[:top]]
+    others = result.gh_range_repos - len(rows)
+    if others > 0:
+        rows.append(WhoRow(f"Everyone else ({others:,} repos)", None,
+                           max(0.0, 1 - sum(r.share for r in rows))))
+    return tuple(rows)
+
+
+def who_caption(result: SearchResult, rows: tuple[WhoRow, ...]) -> str:
+    """The "Who's building it" caption: the range, and the shown repos' combined share."""
+    shown = [r for r in rows if r.url is not None]
+    return WHO_CAPTION.format(start=month_label(result.start), end=month_label(result.end),
+                              k=len(shown), n=f"{max(result.gh_range_repos, len(shown)):,}",
+                              share=f"{sum(r.share for r in shown):.0%}")
+
+
+def whos_building_html(rows: tuple[WhoRow, ...]) -> str:
+    """The bars as HTML: each name on its own line above its bar; names and links escaped."""
+    widest = max((r.share for r in rows), default=0) or 1
+    out = []
+    for r in rows:
+        name = html.escape(r.name)
+        label = (f'<a href="https://github.com/{html.escape(quote(r.name, safe="/"))}" '
+                 f'target="_blank" rel="noopener">{name}</a>' if r.url else name)
+        cls = "bvb-who-bar" if r.url else "bvb-who-bar bvb-who-rest"
+        out.append(f'<div class="bvb-who-row"><div class="bvb-who-name">{label}</div>'
+                   f'<div class="bvb-who-track"><div class="{cls}" '
+                   f'style="width:{r.share / widest * 100:.1f}%"></div>'
+                   f'<span>{r.share:.0%}</span></div></div>')
+    return '<div class="bvb-who">' + "".join(out) + "</div>"
 
 def building_only_verdict(result: SearchResult, typical_growth: float | None) -> str:
     """The building-only verdict card: building growth against the typical topic's."""

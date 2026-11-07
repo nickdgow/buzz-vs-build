@@ -339,7 +339,7 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None,
         if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):
             st.caption(view.AI_TERMS_NOTE)
 
-    shown_tiles = view.building_only_tiles(result) if building else view.tiles(result, typical)
+    shown_tiles = view.building_only_tiles(result, building_growth) if building else view.tiles(result, typical)
     for i, (column, tile) in enumerate(zip(st.columns(3), shown_tiles)):
         with column.container(border=True, key=f"bvbcard-tile-{i}"):
             st.metric(tile.label, tile.value)

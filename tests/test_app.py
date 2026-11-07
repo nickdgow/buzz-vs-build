@@ -752,7 +752,7 @@ def test_quiet_search_shows_building_only_view(quiet_app):
     assert ("Building only: too little Hacker News talk for a talk-vs-building verdict. "
             "Building +100% over these dates; the typical topic +95%.") in captions
     assert [m.label for m in at.metric] == ["GitHub growth", "Active repos", "Hacker News stories"]
-    assert [m.value for m in at.metric][1:] == ["35 → 35", "Too quiet"]
+    assert [m.value for m in at.metric][1:] == ["35 → 35", "6"]
     assert RATIO_TITLE not in [md.value for md in at.markdown]
 
 

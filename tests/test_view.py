@@ -64,8 +64,11 @@ def test_tiles():
     hn, gh, talk = tiles(BASE, typical=1.49)
     assert (hn.label, hn.value) == ("Hacker News growth", "+50%")
     assert hn.caption == ("Share of all HN stories: 10% → 10% "
-                          "(3-month average, Jan 2020 – Jun 2020)")
+                          "(3-month average, Jan 2020 – Jun 2020). Based on 40 stories in "
+                          "the first 3 months and 60 in the last 3.")
     assert gh.caption.startswith("Share of all GitHub pushes: 10% → 10%")
+    assert gh.caption.endswith("Based on 40 repos in the first 3 months and 50 in the last 3.")
+    assert hn.flags == gh.flags == talk.flags == ()
     assert (talk.label, talk.value) == ("Talk vs. building", "1.25×")
     assert talk.caption == ("Talk grew 1.25× as fast as building · "
                             "Typical topic, same dates: 1.49×")
@@ -508,13 +511,17 @@ def test_building_only_note_counts_stories_in_the_range():
         "rated on GitHub building.")
 
 
-def test_building_only_tiles():
+def test_building_only_tiles_show_typical_growth_and_flag_stories():
     from app.view import building_only_tiles
-    gh, repos, stories = building_only_tiles(replace(BASE, hn_start_stories=5))
+    gh, repos, stories = building_only_tiles(replace(BASE, hn_start_stories=5), -0.39)
     assert (gh.label, gh.value) == ("GitHub growth", "+20%")
+    assert gh.caption.endswith("in the last 3. Typical topic, same dates: −39%.")
     assert (repos.label, repos.value) == ("Active repos", "40 → 50")
-    assert (stories.label, stories.value) == ("Hacker News stories", "Too quiet")
-    assert "2 stories in this range" in stories.caption
+    assert repos.caption == "Repos with pushes in the first 3 months and the last 3."
+    assert (stories.label, stories.value, stories.flags) == ("Hacker News stories", "2", ("Thin data",))
+    assert stories.caption == ("Matched stories in this range: too few to compare with building, "
+                               "so this topic is rated on GitHub building.")
+    assert "Typical topic" not in building_only_tiles(replace(BASE, hn_start_stories=5), None)[0].caption
 
 
 def test_building_only_verdict_text():
@@ -555,3 +562,85 @@ def test_building_only_not_when_one_repo_dominates():
     quiet = replace(BASE, hn_start_stories=5)
     assert not building_only(replace(quiet, top_repo_share=0.6))
     assert building_only(replace(quiet, top_repo_share=0.4))
+
+
+# Result page redesign (Nov 6): counted tiles, Thin data flags, and the new charts' rows.
+
+def test_thin_data_flag_under_30_at_either_end():
+    hn, gh, _ = tiles(replace(BASE, hn_end_stories=29, gh_start_repos=30))
+    assert hn.flags == ("Thin data",) and gh.flags == ()
+    assert tiles(replace(BASE, gh_end_repos=29))[1].flags == ("Thin data",)
+
+
+def test_ratio_tile_flagged_when_either_side_is_thin():
+    assert tiles(replace(BASE, gh_start_repos=3))[2].flags == ("Thin data",)
+    assert tiles(replace(BASE, hn_start_stories=3))[2].flags == ("Thin data",)
+
+
+def test_one_repo_flag_shows_the_share():
+    result = replace(BASE, top_repo_share=0.62, gh_start_repos=3,
+                     top_repos=(RepoMatch(name="acme/big", pushes=62, url="https://github.com/acme/big"),))
+    gh = tiles(result)[1]
+    assert gh.flags == ("Thin data", "One repo: 62%")
+    assert "One repo, acme/big, holds 62% of matched pushes." in gh.caption
+
+
+def months_with(values, field):
+    return tuple(replace(row(date(2020, i + 1, 1)), **{field: v}) for i, v in enumerate(values))
+
+
+def test_vs_typical_rows_gap_where_no_ratio():
+    from app.view import vs_typical_rows
+    months = tuple(replace(r, signal_to_code=s) for r, s in zip(months_with([0] * 3, "gh_repos"), (2.0, None, 1.0)))
+    typical = {date(2020, 1, 1): 1.0, date(2020, 2, 1): 1.0, date(2020, 3, 1): 4.0}
+    data = vs_typical_rows(replace(BASE, months=months), typical)
+    values = list(data["vs_typical"])
+    assert values[0] == 2.0 and values[1] != values[1] and values[2] == 0.25   # NaN: a gap
+    assert vs_typical_rows(replace(BASE, months=months), {}) is None
+
+
+def test_projects_rows_none_without_github_index():
+    from app.view import projects_rows
+    months = months_with([3, 5, 54], "gh_repos")
+    assert list(projects_rows(replace(BASE, months=months))["repos"]) == [3, 5, 54]
+    no_gh = tuple(replace(r, gh_index=None) for r in months)
+    assert projects_rows(replace(BASE, months=no_gh)) is None
+
+
+def test_projects_caption_names_first_and_last():
+    from app.view import projects_caption
+    months = months_with([3, 5, 54], "gh_repos")
+    assert projects_caption(replace(BASE, months=months)) == (
+        "Repos with pushes in the past 3 months, month by month: 3 → 54.")
+
+
+def who_result(n_repos=10):
+    repos = tuple(RepoMatch(name=f"acme/r{i}", pushes=p, url=f"https://github.com/acme/r{i}")
+                  for i, p in enumerate((40, 20, 10, 5, 5, 5, 5)))
+    months = tuple(replace(r, gh_pushes=50) for r in months_with([0, 0], "gh_repos"))   # 100 pushes in range
+    return replace(BASE, top_repos=repos, months=months, gh_range_repos=n_repos)
+
+
+def test_whos_building_adds_everyone_else():
+    from app.view import WhoRow, whos_building, who_caption
+    rows = whos_building(who_result())
+    assert [r.name for r in rows] == ["acme/r0", "acme/r1", "acme/r2", "acme/r3", "acme/r4",
+                                      "acme/r5", "Everyone else (4 repos)"]
+    assert rows[0] == WhoRow("acme/r0", "https://github.com/acme/r0", 0.4)
+    assert rows[-1].url is None and abs(rows[-1].share - 0.15) < 1e-9
+    assert who_caption(who_result(), rows) == (
+        "Share of matched GitHub pushes, Jan 2020 – Jun 2020. The top 6 of 10 repos hold 85%.")
+    assert whos_building(replace(BASE, top_repos=())) == ()
+
+
+def test_whos_building_has_no_everyone_else_when_all_are_shown():
+    from app.view import whos_building
+    assert whos_building(who_result(n_repos=6))[-1].name == "acme/r5"
+
+
+def test_whos_building_html_escapes_names():
+    from app.view import WhoRow, whos_building_html
+    html = whos_building_html((WhoRow("<script>/x", "https://github.com/<script>/x", 0.5),
+                               WhoRow("Everyone else (3 repos)", None, 0.5)))
+    assert "<script>" not in html and "&lt;script&gt;/x" in html
+    assert 'href="https://github.com/%3Cscript%3E/x"' in html
