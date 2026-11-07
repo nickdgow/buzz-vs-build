@@ -16,7 +16,7 @@ from app import view
 from core.browse import TopicRow
 from core.search import LAST_MONTH
 
-TAGLINE = ("Hype is loud.", "Code is honest.")
+TAGLINE = ("Hype is noise.", "Code is signal.")
 QUIET = "Quiet"      # a building-only topic's Talk cell
 OnOpen = Callable[[TopicRow, str], None]
 

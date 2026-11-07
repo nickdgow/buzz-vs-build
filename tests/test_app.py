@@ -561,7 +561,7 @@ def test_landing_shows_tagline_story_and_gaps(browse_app):
     at = browse_app.run()
     assert not at.exception
     page = html_text(at)
-    assert "Hype is loud." in page and "Code is honest." in page
+    assert "Hype is noise." in page and "Code is signal." in page
     assert "This year's sharpest split" in page and "ROS" in page and "−42%" in page
     assert "data:image/svg+xml;base64," in page                     # the story's chart
     assert all(label in page for label in ("SLAM", "Nav", "Lidar"))
@@ -577,7 +577,7 @@ def test_story_click_runs_its_search_with_its_best_preset(browse_app):
     assert at.selectbox(key="range_preset").value == "Past 2 years (chart only)"
     assert at.session_state["start"] == date(2024, 6, 1)
     assert logged()[-1]["source"] == "featured"
-    assert "Hype is loud." not in html_text(at)                     # the landing view stepped aside
+    assert "Hype is noise." not in html_text(at)                     # the landing view stepped aside
 
 
 def test_gap_card_click_logs_featured(browse_app):
@@ -588,7 +588,7 @@ def test_gap_card_click_logs_featured(browse_app):
 
 def test_no_category_file_falls_back_to_try_chips(sample_app):
     at = sample_app.run()
-    assert "Hype is loud." in html_text(at)
+    assert "Hype is noise." in html_text(at)
     assert "This year's sharpest split" not in html_text(at)
     assert [b.label for b in at.button] == ["Blockchain", "Python", "LLM"]
 
@@ -654,7 +654,7 @@ def test_search_hides_the_hero(sample_app):
     # Nov 5 redesign: a search steps the landing view aside; the result takes the page.
     at = sample_app.run()
     at.text_input[0].input("ros").run()
-    assert "Hype is loud." not in html_text(at)
+    assert "Hype is noise." not in html_text(at)
     assert not at.title                                     # no big page title above results
 
 
@@ -664,7 +664,7 @@ def test_back_link_clears_the_search(sample_app):
     at.button(key="back_home").click().run()
     assert not at.exception
     assert at.text_input[0].value == ""
-    assert "Hype is loud." in html_text(at)
+    assert "Hype is noise." in html_text(at)
 
 
 def test_no_back_link_on_the_landing_view(sample_app):
