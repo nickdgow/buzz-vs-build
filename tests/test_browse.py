@@ -220,3 +220,35 @@ def test_build_marks_quiet_and_thin_by_the_rules(tmp_path, write_parquet):
     assert rows["Zephyr"].best_preset == rows["ROS"].best_preset == "Past 2 years (chart only)"
     assert (rows["Mono"].quiet, rows["Mono"].signal) == (False, "Thin data")
     assert (rows["Few"].quiet, rows["Few"].signal) == (False, "Thin data")
+
+
+def test_topics_open_on_five_years_unless_their_data_starts_later(tmp_path, write_parquet):
+    # Nov 6 (user decision): Past 5 years for every topic, unless its data doesn't reach
+    # back that far; then the longest range where its lines start. The old rule needed 30
+    # stories at both ends and sent modest-talk topics like Arduino to Past year.
+    months = month_range(date(2015, 1, 1), END)
+    stories, n = [], 0
+    for m in months:
+        for _ in range(5):                                       # 15 per 3 months: thin talk
+            stories.append((n, "arduino news", "pg", datetime(m.year, m.month, 2), "", 10, 0, m))
+            n += 1
+        if m >= date(2019, 1, 1):
+            for _ in range(5):
+                stories.append((n, "newtool news", "pg", datetime(m.year, m.month, 2), "", 10, 0, m))
+                n += 1
+    write_parquet(tmp_path / "hn_stories.parquet", STORY_SCHEMA, stories,
+                  select=f"*, {CLEAN_TITLE} AS title_lc", build_id="hn-test")
+    write_parquet(tmp_path / "hn_totals.parquet", "month DATE, stories BIGINT",
+                  [(m, 1000) for m in months], build_id="hn-test")
+    repos = [(k, f"acme/arduino-{k}", m, 5, 0, 2) for k in range(40) for m in months]
+    repos += [(100 + k, f"acme/newtool-{k}", m, 5, 0, 2) for k in range(40) for m in months
+              if m >= date(2019, 1, 1)]
+    write_parquet(tmp_path / "gh_repo_month.parquet", REPO_MONTH_SCHEMA, repos)
+    write_parquet(tmp_path / "gh_totals.parquet",
+                  "month DATE, pushes BIGINT, prs BIGINT, active_repos BIGINT",
+                  [(m, 100000, 0, 0) for m in months])
+    build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
+                tmp_path / "gh_name_month.parquet")
+    con = open_data(tmp_path)
+    assert bc.best_preset(con, "arduino", END) == "Past 5 years"
+    assert bc.best_preset(con, "newtool", END) == "Past year (chart only)"   # starts Jan 2019

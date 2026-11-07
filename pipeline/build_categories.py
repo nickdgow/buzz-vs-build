@@ -15,7 +15,7 @@ from pathlib import Path
 
 import duckdb
 
-from app.view import building_only, preset_range
+from app.view import preset_range
 from core.browse import CATEGORY_FILE, TopicRow
 from core.metrics import add_months
 from core.momentum import Cuts, cuts, momentum, percentile, side_state, signal
@@ -26,10 +26,10 @@ from pipeline.build_reference import REFERENCE_TERMS
 from pipeline.categories import CATEGORIES
 
 CATEGORY_PATH = DATA_DIR / CATEGORY_FILE
-# Longest first: a topic opens on the longest range its data supports.
-PRESET_ORDER = ("All (since 2015)", "Past 10 years", "Past 5 years", "Past 3 years",
-                "Past 2 years (chart only)", "Past year (chart only)")
-THIN_REASONS = {"missing_index", "thin_hn", "thin_repos"}
+# A topic opens on Past 5 years, or, when its data starts later, on the longest
+# shorter range where its lines start (user decision, Nov 6).
+PRESET_ORDER = ("Past 5 years", "Past 3 years", "Past 2 years (chart only)",
+                "Past year (chart only)")
 MIN_EVIDENCE = 50          # stories and repos in the last 12 months for a label
 MIN_QUIET_REPOS = 200      # repos for a building-only (quiet) topic with fewer stories
 MAX_TOP_REPO_SHARE = 0.5   # one repo above this share of matched pushes: thin data
@@ -55,24 +55,28 @@ def data_rules(stories: int, repos: int, top_repo_share: float | None) -> tuple[
     return thin, not thin and stories < MIN_EVIDENCE
 
 
+def reaches_back(result, quiet: bool = False) -> bool:
+    """True when the result's lines start at its first month and building isn't thin there.
+
+    Thin talk is fine (the tiles flag it); a missing line or too few repos at the start
+    would chart from almost nothing. A quiet topic needs only its GitHub line.
+    """
+    first = result.months[0] if result.months else None
+    if first is None or first.gh_index is None or (not quiet and first.hn_index is None):
+        return False
+    return "thin_repos" not in evidence_reasons(result)
+
+
 def best_preset(con: duckdb.DuckDBPyConnection, terms: str, end: date,
                 quiet: bool = False) -> str:
-    """The longest preset whose start has both indexes and enough matches, else Past year.
-
-    A quiet topic needs only what its building-only view needs: enough repos
-    and a GitHub index.
-    """
-    seen = set()
+    """Past 5 years, unless the topic's data starts later: then the longest shorter preset
+    whose lines start (`reaches_back`), else Past year."""
     for preset in PRESET_ORDER:
-        span = preset_range(preset, FIRST_MONTH, end)
-        if span in seen:
-            continue
-        seen.add(span)
         try:
-            result = search(terms, *span, con)
+            result = search(terms, *preset_range(preset, FIRST_MONTH, end), con)
         except ValueError:
             continue
-        if not THIN_REASONS & set(evidence_reasons(result)) or (quiet and building_only(result)):
+        if reaches_back(result, quiet):
             return preset
     return PRESET_ORDER[-1]
 
