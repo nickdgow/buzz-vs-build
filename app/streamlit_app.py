@@ -486,8 +486,9 @@ def overview_store() -> dict:
 def get_overview(result: SearchResult, terms: str) -> overview.Overview:
     """The overview for this search: the category text, a cached or new AI one, or the fallback.
 
-    A live call needs an API key and room in the limits (20 a day overall, 10 an hour
-    per visitor); every call that reaches the API counts. Failures aren't cached.
+    A live call needs an API key, something matched, and room in the limits (20 a day
+    overall, 10 an hour per visitor); every call that reaches the API counts. An unusable
+    reply is cached as the fallback; a failed call isn't.
     """
     found = overview.category_overview(result.query)
     if found is not None:
@@ -498,6 +499,8 @@ def get_overview(result: SearchResult, terms: str) -> overview.Overview:
     hit = store["cache"].get(result.query)
     if hit is not None and now - hit[0] < OVERVIEW_TTL:
         return hit[1]
+    if view.range_stories(result) == 0 and result.gh_range_repos == 0:
+        return fallback                  # nothing matched: nothing to describe
     today = time.strftime("%Y-%m-%d")
     if store["day"] != today:
         store["day"], store["count"] = today, 0
@@ -512,7 +515,10 @@ def get_overview(result: SearchResult, terms: str) -> overview.Overview:
     stamps.append(now)
     text = overview.describe(terms, [s.title for s in result.top_stories],
                              [r.name for r in result.top_repos], client)
-    if text is None:
+    if text is None:                     # the call failed: try again on a later search
+        return fallback
+    if text == overview.UNUSABLE:        # answered but unusable: remember, don't pay again
+        store["cache"][result.query] = (now, fallback)
         return fallback
     card = overview.Overview(overview.title_for(result.query), text, overview.AI_SOURCE)
     store["cache"][result.query] = (now, card)

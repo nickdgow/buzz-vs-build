@@ -54,10 +54,14 @@ def test_describe_returns_text_from_a_fake_reply():
     FakeClient(Reply(known=True, description="One. Two. Three. Four. Five.")),
     FakeClient(Reply(known=True, description=TEXT), stop_reason="refusal"),
     FakeClient(Reply(known=True, description=TEXT), stop_reason="max_tokens"),
-    FakeClient(None),
-    FakeClient(error=ValueError("bad reply")),
 ])
-def test_describe_none_when_unknown_or_failed(client):
+def test_describe_unusable_when_the_reply_cannot_be_shown(client):
+    # Final review (Nov 6): an answered but unusable reply is remembered, so reruns don't pay again.
+    assert describe("zero trust", [], [], client) == overview.UNUSABLE
+
+
+@pytest.mark.parametrize("client", [FakeClient(None), FakeClient(error=ValueError("bad reply"))])
+def test_describe_none_when_the_call_failed(client):
     assert describe("zero trust", [], [], client) is None
 
 

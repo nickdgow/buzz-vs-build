@@ -529,3 +529,11 @@ def test_overview_html_has_more_only_for_descriptions():
     assert "More" in overview_html(Overview("Rust", "One. Two. Three.", AI_SOURCE))
     fallback = about_this_search("rust", 5, 5, d(2021, 6, 1), d(2026, 5, 1))
     assert "More" not in overview_html(fallback) and "bvb-ov-toggle" not in overview_html(fallback)
+
+
+def test_one_repo_caption_escapes_markdown_in_the_name():
+    # Final review (Nov 6): st.caption renders Markdown, so zero_trust_project lost its underscores.
+    result = replace(BASE, top_repo_share=0.62,
+                     top_repos=(RepoMatch(name="acme/zero_trust_project", pushes=62,
+                                          url="https://github.com/acme/zero_trust_project"),))
+    assert r"acme/zero\_trust\_project" in tiles(result)[1].caption

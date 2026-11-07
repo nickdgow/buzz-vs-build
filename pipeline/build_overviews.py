@@ -51,7 +51,7 @@ def main(redo: bool = False) -> None:
     missing = []
     with ThreadPoolExecutor(WORKERS) as pool:
         for label, terms, text in pool.map(draft, grounded):
-            if text is None:
+            if not text:                 # failed or unusable: list it, write nothing
                 missing.append(label)
                 print(f"  {label}: no description", flush=True)
             else:

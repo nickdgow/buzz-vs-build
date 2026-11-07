@@ -28,6 +28,10 @@ AI_SOURCE = "AI-written from the stories and repos this search matched."
 MAX_MATCHES = 10            # story titles and repo names sent with each request
 MAX_LINE = 200              # characters kept from each title or name
 PER_DAY, PER_HOUR = 20, 10  # live calls: overall per day, per visitor per hour
+# describe()'s answer when Claude replied but the reply can't be shown (it can't tell
+# what the topic is, a refusal, a cut-off, or the wrong length). The app remembers it,
+# so reruns of that search don't pay again; None means the call itself failed.
+UNUSABLE = ""
 SYSTEM = """\
 You write the short overview at the top of a search result on Buzz vs. Build, a site \
 that compares how much Hacker News talks about a technology with how much GitHub \
@@ -92,7 +96,10 @@ def sentence_count(text: str) -> int:
 
 def describe(terms: str, stories: list[str], repos: list[str], client,
              model: str = MODEL) -> str | None:
-    """One call to Claude for 2 to 4 sentences on the topic; None on any failure (never raises)."""
+    """One call to Claude for 2 to 4 sentences on the topic (never raises).
+
+    Returns the text, UNUSABLE when the reply can't be shown, or None when the call failed.
+    """
     lines = [f"Search terms: {terms}", "", "Hacker News story titles:"]
     lines += [f"- {title[:MAX_LINE]}" for title in stories[:MAX_MATCHES]] or ["- (none)"]
     lines += ["", "GitHub repositories:"]
@@ -106,10 +113,12 @@ def describe(terms: str, stories: list[str], repos: list[str], client,
     except (anthropic.AnthropicError, ValueError, TypeError):
         return None
     reply = response.parsed_output
-    if response.stop_reason in ("refusal", "max_tokens") or reply is None or not reply.known:
+    if response.stop_reason in ("refusal", "max_tokens"):
+        return UNUSABLE
+    if reply is None:
         return None
     text = " ".join(reply.description.split())
-    return text if 2 <= sentence_count(text) <= 4 else None
+    return text if reply.known and 2 <= sentence_count(text) <= 4 else UNUSABLE
 
 
 def about_this_search(terms: str, stories: int, repos: int, start: date, end: date) -> Overview:

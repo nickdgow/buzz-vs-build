@@ -863,6 +863,8 @@ def test_no_key_shows_about_this_search(quiet_app):
 
 
 def test_overview_text_is_escaped(quiet_app, monkeypatch):
+    import streamlit as st
+    st.cache_resource.clear()            # the overview cache outlives one AppTest
     from core import overview
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")
     monkeypatch.setattr(overview, "describe",
@@ -887,3 +889,34 @@ def test_category_topic_uses_its_written_overview(quiet_app, monkeypatch, tmp_pa
     at.text_input[0].input("busy").run()
     page = html_text(at)
     assert "Busy is a test topic." in page and "Written for Buzz vs. Build." in page
+
+
+
+def test_unusable_overview_is_remembered_so_reruns_do_not_pay_again(quiet_app, monkeypatch):
+    import streamlit as st
+    st.cache_resource.clear()            # the overview cache outlives one AppTest
+    # Final review (Nov 6): an unusable reply was not cached, so every rerun made a paid call.
+    from core import overview
+    calls = []
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")
+    monkeypatch.setattr(overview, "describe",
+                        lambda *args, **kwargs: calls.append(1) or overview.UNUSABLE)
+    at = quiet_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("busy").run()
+    at.toggle[0].set_value(True).run()                  # a rerun of the same search
+    assert not at.exception and len(calls) == 1
+    assert "About this search" in html_text(at)
+
+
+def test_search_with_no_matches_makes_no_overview_call(quiet_app, monkeypatch):
+    import streamlit as st
+    st.cache_resource.clear()            # the overview cache outlives one AppTest
+    from core import overview
+    calls = []
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-used")
+    monkeypatch.setattr(overview, "describe", lambda *args, **kwargs: calls.append(1) or None)
+    at = quiet_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("xyzzyqqq").run()
+    assert not at.exception and calls == []

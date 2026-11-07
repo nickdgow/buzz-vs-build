@@ -218,7 +218,8 @@ def tiles(result: SearchResult, typical: float | None = None) -> tuple[Tile, Til
     share = result.top_repo_share
     if share is not None and share > CONCENTRATION and result.top_repos:
         gh_flags += (f"One repo: {share:.0%}",)
-        gh_caption += f" One repo, {result.top_repos[0].name}, holds {share:.0%} of matched pushes."
+        name = escape_markdown(result.top_repos[0].name)     # st.caption renders Markdown
+        gh_caption += f" One repo, {name}, holds {share:.0%} of matched pushes."
     return (
         Tile("Hacker News growth", format_growth(result.hn_growth),
              f"Share of all HN stories: {format_share(first.hn_avg)} → "
