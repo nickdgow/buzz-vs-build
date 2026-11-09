@@ -1,0 +1,5 @@
+# What the web app needs to run; the Docker image installs only these.
+anthropic==1.14.0
+duckdb==1.5.6
+plotly==7.1.0
+streamlit==1.65.0

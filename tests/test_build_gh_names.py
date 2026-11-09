@@ -98,3 +98,83 @@ def test_automated_month_file_is_written_when_nothing_is_automated(tmp_path, wri
     build(tmp_path, write_parquet)
     path = tmp_path / "gh_automated_month.parquet"
     assert duckdb.execute("SELECT count(*) FROM read_parquet(?)", [str(path)]).fetchone() == (0,)
+
+
+EXCLUDED_ROWS = [
+    (10, "renovate-bot/x", JAN, 40, 0, 2),        # hand-listed bot account
+    (10, "renovate-bot/x", FEB, 60, 0, 2),
+    (11, "Renovate-Bot/y", FEB, 5, 0, 2),          # owner match ignores case
+    (12, "nautobot/nautobot", JAN, 9, 0, 2),       # a real product with "bot" in it
+    (13, "acme/tool", JAN, 3, 0, 2),
+    (14, "renovate-bot/fast", MAR, 900, 0, 1),     # excluded and automated: counted once
+]
+
+
+def build_excluded(tmp_path, write_parquet, rows=EXCLUDED_ROWS):
+    repo_month = tmp_path / "gh_repo_month.parquet"
+    write_parquet(repo_month, REPO_MONTH_SCHEMA, rows)
+    names, name_month = tmp_path / "gh_repo_names.parquet", tmp_path / "gh_name_month.parquet"
+    build_names(repo_month, names, name_month)
+    return names, name_month, tmp_path / "gh_automated_month.parquet"
+
+
+def test_excluded_owner_repos_leave_the_search_files(tmp_path, write_parquet):
+    names, name_month, _ = build_excluded(tmp_path, write_parquet)
+    kept = duckdb.execute("SELECT repo_name FROM read_parquet(?) ORDER BY ALL",
+                          [str(names)]).fetchall()
+    assert kept == [("acme/tool",), ("nautobot/nautobot",)]
+    repo_ids = duckdb.execute("SELECT DISTINCT repo_id FROM read_parquet(?) ORDER BY ALL",
+                              [str(name_month)]).fetchall()
+    assert repo_ids == [(12,), (13,)]
+
+
+def test_excluded_pushes_are_recorded_per_month(tmp_path, write_parquet):
+    _, _, automated_month = build_excluded(tmp_path, write_parquet)
+    rows = duckdb.execute("SELECT month, pushes, excluded FROM read_parquet(?) ORDER BY month",
+                          [str(automated_month)]).fetchall()
+    assert rows == [(JAN, 0, 40), (FEB, 0, 65), (MAR, 0, 900)]
+
+
+def test_nautobot_stays(tmp_path, write_parquet):
+    names, _, _ = build_excluded(tmp_path, write_parquet)
+    found = duckdb.execute("SELECT count(*) FROM read_parquet(?) WHERE name_lc LIKE 'nautobot/%'",
+                           [str(names)]).fetchone()
+    assert found == (1,)
+
+
+def test_farm_rule_excludes_an_owner_with_5000_one_month_repos(tmp_path):
+    # farm: 5,000 repos with pushes in one month each. busy: 5,000 repos active
+    # for two months each. small: 4,999 one-month repos, under the size bar.
+    repo_month = tmp_path / "gh_repo_month.parquet"
+    duckdb.execute(f"""
+        COPY (
+            SELECT i AS repo_id, 'farm/r' || i AS repo_name, DATE '2020-01-01' AS month,
+                   1::BIGINT AS pushes, 0::BIGINT AS prs, 2::BIGINT AS contributors
+            FROM range(5000) t(i)
+            UNION ALL
+            SELECT 10000 + i, 'busy/r' || i, m, 1, 0, 2
+            FROM range(5000) t(i), (VALUES (DATE '2020-01-01'), (DATE '2020-02-01')) v(m)
+            UNION ALL
+            SELECT 20000 + i, 'small/r' || i, DATE '2020-01-01', 1, 0, 2 FROM range(4999) t(i)
+        ) TO '{repo_month}' (FORMAT parquet)
+    """)
+    names = tmp_path / "gh_repo_names.parquet"
+    build_names(repo_month, names, tmp_path / "gh_name_month.parquet")
+    owners = duckdb.execute(
+        "SELECT split_part(name_lc, '/', 1) AS owner, count(*) FROM read_parquet(?) "
+        "GROUP BY owner ORDER BY owner", [str(names)]).fetchall()
+    assert owners == [("busy", 5000), ("small", 4999)]
+    excluded = duckdb.execute("SELECT sum(excluded) FROM read_parquet(?)",
+                              [str(tmp_path / "gh_automated_month.parquet")]).fetchone()
+    assert excluded == (5000,)
+
+
+def test_excluded_owner_list_has_the_hand_checked_accounts():
+    from pipeline.excluded_owners import EXCLUDED_OWNERS, FARM_MAX_MONTHS, FARM_MIN_REPOS
+    assert len(EXCLUDED_OWNERS) == 19
+    assert {"redhat-appstudio-qe", "renovate-bot", "angular-robot"} <= set(EXCLUDED_OWNERS)
+    # Real products stay: dependabot is GitHub's team building Dependabot (its bot,
+    # dependabot[bot], is already dropped by the index's "[bot]" filter). Nov 6.
+    assert not {"nautobot", "turbot", "dependabot"} & set(EXCLUDED_OWNERS)
+    assert all(owner == owner.lower() for owner in EXCLUDED_OWNERS)
+    assert (FARM_MIN_REPOS, FARM_MAX_MONTHS) == (5000, 1)

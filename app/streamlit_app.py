@@ -17,37 +17,43 @@ from pathlib import Path
 
 import anthropic
 import duckdb
+import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 import streamlit as st
+from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
-from app import searchlog, view
-from core import assist
+from app import landing, searchlog, style, view
+from core.browse import Browse, TopicRow, browse_stamp, featured, load_browse, table
+from core import assist, overview
 from core.metrics import month_range
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
                          term_counts, term_history)
-from core.verdict import (Reference, Verdict, load_reference, reference_stamp, typical_ratio,
-                          typical_series, verdict)
+from core.verdict import (Reference, load_reference, reference_stamp, typical_building_growth,
+                          typical_ratio, typical_series)
 from pipeline.build_reference import REFERENCE_TERMS
 
 EXAMPLE = "robotics, ros"
-DEFAULT_START = date(2020, 1, 1)
+DEFAULT_START, _ = view.preset_range(view.DEFAULT_PRESET, FIRST_MONTH, LAST_MONTH)
+WARM_ENV = "BUZZ_VS_BUILD_WARM_CHIPS"   # "1": run the Try chips at start-up (the server)
+SEARCHING = "Searching… a new topic takes about 15 seconds; repeats are instant."
 DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
 # The toggle's value lives under its own key: Streamlit drops a widget's state
 # on any run that doesn't draw it (a warning instead of a result, say).
 INCLUDE_KEY = "include_automated"
 TOGGLE_KEY = "include_automated_toggle"
 TERMS_KEY = "terms"
-START_KEY, END_KEY = "start", "end"   # the range button's From and To
+START_KEY, END_KEY = "start", "end"   # the range searched, set by a preset or Custom
+PRESET_KEY = "range_preset"           # the time-range dropdown
+CATEGORY_KEY = "category"            # the Browse by category chips
+DIALOG_KEY = "range_dialog"           # True: open the Custom dates dialog on this run
 ASSIST_KEY, ASSIST_NOTE_KEY = "assist_topic", "assist_note"   # the suggestion panel
 STAMPS_KEY = "assist_stamps"          # this visitor's uncached suggestion times
+OVERVIEW_STAMPS_KEY = "overview_stamps"  # this visitor's live overview call times
 AI_QUERY_KEY = "assist_query"         # the search text the panel last wrote
 SOURCE_KEY = "search_source"          # how the current search text got there
 LOGGED_KEY = "logged_search"          # the last search this visit logged
 LOG = logging.getLogger(__name__)
-NO_MARKET = ("Verdict hidden: data/reference_month.parquet is missing or out of date. "
-             "Rebuild it: python -m pipeline.build_reference")
 # Categorical slots 1 and 2 of the dataviz reference palette (light mode).
 COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
 NEUTRAL = "#898781"          # reference lines: start = 100, the typical topic
@@ -58,7 +64,9 @@ def data_dir() -> str:
     return os.environ.get("BUZZ_VS_BUILD_DATA_DIR", str(DATA_DIR))
 
 
-@st.cache_resource
+# No spinners on the caches the warm-up thread uses: a spinner sent from that thread
+# after a run ends breaks the run (seen as a flaky test, Nov 5).
+@st.cache_resource(show_spinner=False)
 def connection(folder: str) -> duckdb.DuckDBPyConnection:
     """One DuckDB connection per data folder, opened once per app process."""
     return open_data(Path(folder))
@@ -80,7 +88,57 @@ def cached_search(terms: str, start: date, end: date, include_automated: bool, f
         return search(terms, start, end, con=cur, include_automated=include_automated)
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
+def warm_chips(folder: str) -> threading.Thread:
+    """Run each Try chip's default search once per app process, in the background.
+
+    A new search takes about 14 s on the 2-CPU server (docs/DEPLOY.md), so this
+    keeps the first visitor to click a chip from waiting. Turned on by WARM_ENV,
+    which only the Docker image sets. Never logs a search; any error is left for
+    the visitor's own search to report.
+    """
+    def run() -> None:
+        try:
+            builds = build_ids(connection(folder))
+            cached_reference(folder, builds, reference_stamp(Path(folder)))
+            searches = [(chip_terms, preset) for _, chip_terms, preset in view.TRY_CHIPS]
+            browse = cached_browse(folder, builds, browse_stamp(Path(folder)))
+            story, gaps = featured(browse) if browse else (None, [])
+            shown = [row for row in (story, *gaps) if row is not None]
+            searches += [(row.terms, row.best_preset) for row in shown]
+            for terms, preset in searches:
+                start, end = view.preset_range(preset, FIRST_MONTH, LAST_MONTH)
+                cached_search(terms, start, end, False, folder, builds)
+            # print, not LOG.info: the server's log shows only warnings and up.
+            print(f"Warmed {len(view.TRY_CHIPS)} Try chips and {len(shown)} featured topics",
+                  flush=True)
+        except Exception:   # a warm-up must never break the page
+            LOG.exception("Warming the Try chips failed")
+
+    thread = threading.Thread(target=run, name="warm-chips", daemon=True)
+    add_script_run_ctx(thread, get_script_run_ctx())
+    thread.start()
+    return thread
+
+
+@st.cache_resource(show_spinner=False)
+def cached_browse(folder: str, builds: tuple[tuple[str, str], ...],
+                  stamp: int | None) -> Browse | None:
+    """The category file, loaded once per data build and file version (both only key the cache)."""
+    with connection(folder).cursor() as cur:
+        return load_browse(cur, Path(folder))
+
+
+def page_browse(folder: str) -> Browse | None:
+    """The category file for this data build, or None if it's missing, stale, or unreadable."""
+    try:
+        builds = build_ids(connection(folder))
+    except (duckdb.Error, RuntimeError):
+        return None
+    return cached_browse(folder, builds, browse_stamp(Path(folder)))
+
+
+@st.cache_resource(show_spinner=False)
 def cached_reference(folder: str, builds: tuple[tuple[str, str], ...],
                      stamp: int | None) -> Reference | None:
     """The market, loaded once per data build and market file. `builds` and `stamp` (the
@@ -94,112 +152,168 @@ def remember_toggle() -> None:
     st.session_state[INCLUDE_KEY] = st.session_state[TOGGLE_KEY]
 
 
-def show_verdict(v: Verdict, result: SearchResult) -> None:
-    """The verdict card: the verdict block or the muted line; nothing (logged) without a market."""
-    block = view.verdict_block(v)
-    if block is not None:
-        with st.container(border=True):
-            st.markdown(f"**{block.headline}**")
-            st.markdown(block.detail)
-            st.markdown(f"*{block.meaning}*")
-            st.caption(block.caveat)
-        return
-    line = view.verdict_line(v, result)
-    if line is not None:
-        with st.container(border=True):
-            st.caption(line)
-    elif v.kind == "no_market":
-        LOG.warning(NO_MARKET)
+def show_plain_notes(result: SearchResult) -> None:
+    """The "No … matches" notes as plain lines; thin and one-repo notes are tile flags now."""
+    for note in view.plain_notes(result):
+        st.caption(view.escape_markdown(note))
 
 
-def show_notes(result: SearchResult) -> None:
-    """The search's notes as warning boxes."""
-    for note in result.notes:
-        st.warning(view.escape_markdown(note))
+# No toolbar, scroll zoom, or double-click reset: the charts are locked in place.
+CHART_CONFIG = {"displayModeBar": False, "scrollZoom": False, "doubleClick": False}
 
 
-def show_chart(result: SearchResult) -> bool:
+def show_figure(fig: go.Figure) -> None:
+    """Show a chart locked in place: hovering shows numbers; clicks and drags change nothing."""
+    fig.update_layout(dragmode=False, legend={"itemclick": False, "itemdoubleclick": False},
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      font={"family": style.PLOT_FONT})
+    fig.update_xaxes(fixedrange=True)
+    fig.update_yaxes(fixedrange=True)
+    st.plotly_chart(fig, config=CHART_CONFIG)
+
+
+def label_line_ends(fig: go.Figure, chart: pd.DataFrame) -> None:
+    """Each line's last value, just right of the chart; the legend names the lines.
+
+    The labels sit in the margin, not on the timeline: long labels there made Plotly
+    stretch the dates (to 2050 on a phone). Labels that would touch are nudged apart.
+    """
+    ends = sorted(((points.iloc[-1]["index"], series) for series, points in chart.groupby("series")))
+    span = chart["index"].max() - chart["index"].min()
+    gap = 7 if len(ends) == 2 and ends[1][0] - ends[0][0] < span * 0.06 else 0
+    for (value, series), shift in zip(ends, (-gap, gap)):
+        fig.add_annotation(xref="paper", x=1, y=value, yshift=shift, text=f"{value:.0f}",
+                           xanchor="left", xshift=4, showarrow=False,
+                           font={"color": COLORS[series]})
+
+
+def show_chart(result: SearchResult, building: bool = False) -> bool:
     """The buzz-vs-code card, each line labeled at its end.
 
-    Returns False (nothing drawn) without both indexes.
+    In the building-only view (building=True) it draws the GitHub line alone,
+    under a line saying why. Returns False (nothing drawn) without the indexes.
     """
-    chart = view.chart_data(result)
+    chart = view.building_chart_data(result) if building else view.chart_data(result)
     if chart is None:
         return False
-    with st.container(border=True):
+    with st.container(border=True, key="bvbcard-chart"):
         st.markdown("**Buzz vs. code**")
-        st.caption(view.CHART_CAPTION)
+        if building:
+            st.caption(view.building_only_note(result))
+            st.caption(view.BUILDING_CHART_CAPTION)
+        else:
+            st.caption(view.CHART_CAPTION)   # says the lines start at 100, so no axis title
         fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
-                      labels={"month": "", "index": "Share of activity (start = 100)",
-                              "series": ""})
+                      labels={"month": "", "index": "", "series": ""})
         fig.add_hline(y=100, line_dash="dash", line_width=1, line_color=NEUTRAL)
         fig.update_traces(line_width=2, hovertemplate="%{y:.0f}")
-        for series, points in chart.groupby("series"):
-            last = points.iloc[-1]
-            fig.add_annotation(x=last["month"], y=last["index"],
-                               text=f"{series} {last['index']:.0f}",
-                               xanchor="left", xshift=6, showarrow=False,
-                               font={"color": COLORS[series]})
-        fig.update_layout(hovermode="x unified", legend={"orientation": "h", "y": 1.1, "x": 0},
-                          margin={"r": 120})
-        st.plotly_chart(fig)
+        fig.update_xaxes(range=[chart["month"].min(), chart["month"].max()])
+        label_line_ends(fig, chart)
+        fig.update_layout(hovermode="x unified",
+                          legend={"orientation": "h", "yanchor": "bottom", "y": 1.0, "x": 0},
+                          margin={"l": 8, "r": 36, "t": 36, "b": 24})
+        show_figure(fig)
     return True
 
 
-def show_ratio(result: SearchResult, typical: dict[date, float]) -> None:
-    """Bars growing up (talk ahead) or down (building ahead) from 1 = the typical topic."""
-    data = view.ratio_bars(result, typical)
+TALK_FILL, BUILD_FILL = "rgba(235,104,52,0.30)", "rgba(42,120,214,0.30)"
+NEW_CHART_HEIGHT = 210
+
+
+def new_chart_layout(fig: go.Figure, result: SearchResult) -> None:
+    """The new charts' shared look: the main chart's dates, compact, no legend."""
+    fig.update_xaxes(range=[result.start, result.end])
+    fig.update_layout(height=NEW_CHART_HEIGHT, showlegend=False,
+                      margin={"l": 8, "r": 36, "t": 8, "b": 24})
+
+
+def show_vs_typical(result: SearchResult, typical: dict[date, float]) -> bool:
+    """Talk vs. building against the typical topic, month by month; False if nothing to draw."""
+    data = view.vs_typical_rows(result, typical)
     if data is None:
-        return
-    with st.container(border=True):
-        st.markdown("**Talk vs. building, compared with the typical topic**")
-        st.caption(view.RATIO_SUBTITLE)
+        return False
+    with st.container(border=True, key="bvbcard-vs-typical"):
+        st.markdown("**Talk vs. building, against the typical topic**")
+        st.caption(view.VS_TYPICAL_CAPTION)
+        months, values = data["month"], data["vs_typical"]
+        ones = [1.0] * len(values)
+        upper = [max(v, 1.0) if v == v else None for v in values]     # v == v is False for NaN
+        lower = [min(v, 1.0) if v == v else None for v in values]
         fig = go.Figure()
-        for side, color in ((view.TALK_AHEAD, COLORS[view.HN]),
-                            (view.BUILDING_AHEAD, COLORS[view.GH])):
-            bars = data[data["side"] == side]
-            # Each bar runs from the center line (1) to its value: base 1, length value - 1.
-            fig.add_bar(x=bars["quarter"], y=bars["vs_typical"] - 1, base=1, name=side,
-                        marker_color=color,
-                        customdata=bars[["vs_typical", "ratio", "typical"]].to_numpy(),
-                        hovertemplate="%{x|%b %Y}: %{customdata[0]:.2f}× the typical topic"
-                                      "<br>this topic %{customdata[1]:.2f}×, "
-                                      "typical %{customdata[2]:.2f}×<extra></extra>")
-        fig.add_hline(y=1, line_width=1.5, line_color=NEUTRAL,
-                      annotation_text="Typical topic", annotation_position="top left",
-                      annotation_font_color=NEUTRAL)
+        for side, fill in ((upper, TALK_FILL), (lower, BUILD_FILL)):
+            fig.add_scatter(x=months, y=ones, mode="lines", line={"width": 0}, hoverinfo="skip")
+            fig.add_scatter(x=months, y=side, mode="lines", line={"width": 0}, fill="tonexty",
+                            fillcolor=fill, hoverinfo="skip")
+        fig.add_scatter(x=months, y=values, mode="lines", line={"color": NEUTRAL, "width": 1.5},
+                        hovertemplate="%{x|%b %Y}: %{y:.2f}× the typical topic<extra></extra>")
+        fig.add_hline(y=1, line_width=1.5, line_color=NEUTRAL)
         for text, y, anchor, color in (("↑ Talk ahead", 1, "top", COLORS[view.HN]),
                                        ("↓ Building ahead", 0, "bottom", COLORS[view.GH])):
-            fig.add_annotation(text=text, xref="paper", yref="paper", x=1, y=y, xanchor="right",
+            fig.add_annotation(text=text, xref="paper", yref="paper", x=0.01, y=y, xanchor="left",
                                yanchor=anchor, showarrow=False, font={"color": color})
-        # Symmetric around 1 on a log scale, so "2× ahead" and "2× behind" look the same size.
-        reach = max(abs(math.log10(v)) for v in data["vs_typical"]) * 1.15
-        reach = max(reach, math.log10(2.2))
-        ticks = [0.125, 0.25, 0.5, 1, 2, 4, 8]
-        labels = ["⅛×", "¼×", "½×", "1×", "2×", "4×", "8×"]
-        fig.update_yaxes(type="log", range=[-reach, reach], tickvals=ticks, ticktext=labels,
-                         title="× the typical topic")
-        fig.update_layout(barmode="overlay", bargap=0.25,
-                          legend={"orientation": "h", "y": 1.15, "x": 0})
-        st.plotly_chart(fig)
+        # Symmetric around 1× on a log scale, so 2× ahead and 2× behind look the same size.
+        present = [v for v in values if v == v and v > 0]
+        reach = max(max(abs(math.log2(v)) for v in present) * 1.15, 1.2)
+        step = max(1, round(reach / 3))                # about 5 labels whatever the spread
+        powers = [k for k in range(-int(reach), int(reach) + 1) if k % step == 0]
+        fig.update_yaxes(type="log", range=[-reach * math.log10(2), reach * math.log10(2)],
+                         tickvals=[2.0 ** k for k in powers],
+                         ticktext=["1×" if k == 0 else f"{2 ** k:g}×" if k > 0 else f"1/{2 ** -k:g}×"
+                                   for k in powers])
+        new_chart_layout(fig, result)
+        show_figure(fig)
+    return True
 
 
-def show_volume(result: SearchResult) -> None:
-    """The how-much-matched card: stories and pushes per quarter, each on its own scale."""
-    data = view.volume_bars(result)
+def show_projects(result: SearchResult) -> bool:
+    """How many projects are building it: repos with pushes in the past 3 months, monthly."""
+    data = view.projects_rows(result)
     if data is None:
+        return False
+    with st.container(border=True, key="bvbcard-projects"):
+        st.markdown("**How many projects are building it**")
+        st.caption(view.projects_caption(result))
+        fig = go.Figure()
+        fig.add_scatter(x=data["month"], y=data["repos"], mode="lines", fill="tozeroy",
+                        line={"color": COLORS[view.GH], "width": 2},
+                        fillcolor="rgba(42,120,214,0.15)",
+                        hovertemplate="%{x|%b %Y}: %{y:,} repos<extra></extra>")
+        last = data["repos"].iloc[-1]
+        fig.add_annotation(xref="paper", x=1, y=last, text=f"{last:,}", xanchor="left", xshift=4,
+                           showarrow=False, font={"color": COLORS[view.GH]})
+        fig.update_yaxes(rangemode="tozero")
+        new_chart_layout(fig, result)
+        show_figure(fig)
+    return True
+
+
+def show_whos_building(result: SearchResult) -> bool:
+    """Who's building it: the top repos' shares of matched pushes, then everyone else."""
+    rows = view.whos_building(result)
+    if not rows:
+        return False
+    with st.container(border=True, key="bvbcard-who"):
+        st.markdown("**Who's building it**")
+        st.caption(view.who_caption(result, rows))
+        st.html(view.whos_building_html(rows))
+    return True
+
+
+def show_new_charts(result: SearchResult, typical: dict[date, float], building: bool) -> None:
+    """The row of new charts: thirds, or halves when one doesn't apply (building-only topics)."""
+    shown = [] if building or view.vs_typical_rows(result, typical) is None else ["vs"]
+    if view.projects_rows(result) is not None:
+        shown.append("projects")
+    if view.whos_building(result):
+        shown.append("who")
+    if not shown:
         return
-    with st.container(border=True):
-        st.markdown("**How much matched**")
-        st.caption(view.VOLUME_SUBTITLE)
-        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.18,
-                            subplot_titles=("Hacker News stories", "GitHub pushes"))
-        fig.add_bar(x=data["quarter"], y=data["hn_stories"], marker_color=COLORS[view.HN],
-                    hovertemplate="%{x|%b %Y}: %{y:,} stories<extra></extra>", row=1, col=1)
-        fig.add_bar(x=data["quarter"], y=data["gh_pushes"], marker_color=COLORS[view.GH],
-                    hovertemplate="%{x|%b %Y}: %{y:,} pushes<extra></extra>", row=2, col=1)
-        fig.update_layout(showlegend=False, bargap=0.25)
-        st.plotly_chart(fig)
+    draw = {"vs": lambda: show_vs_typical(result, typical), "projects": lambda: show_projects(result),
+            "who": lambda: show_whos_building(result)}
+    with st.container(key="bvb-newcharts"):
+        for column, name in zip(st.columns(len(shown)), shown):
+            with column:
+                draw[name]()
 
 
 def show_automated(result: SearchResult) -> None:
@@ -213,40 +327,41 @@ def show_automated(result: SearchResult) -> None:
               key=TOGGLE_KEY, on_change=remember_toggle)
 
 
-def show_result(result: SearchResult, v: Verdict, typical: float | None,
-                typical_by_quarter: dict[date, float]) -> None:
-    """The answer first (the chart, with the verdict to its right), then the KPI cards,
-    context, and lists.
+def show_result(result: SearchResult, typical: float | None,
+                typical_by_month: dict[date, float],
+                building_growth: float | None = None):
+    """The result page (redesign, Nov 6): the chart beside the topic overview, the tiles,
+    the new charts, then what matched. Returns the overview's empty slot, filled last.
 
-    Every row is split into halves or thirds so no element spans the whole page;
-    Streamlit stacks the columns on narrow screens.
+    Rows are keyed so the style can give their cards one height on wide screens;
+    Streamlit stacks the columns on phones (the overview moves first).
     """
-    chart, answer = st.columns([2, 1])
-    with chart:
-        drawn = show_chart(result)
-        if not drawn:                    # the notes say why there's no chart
-            show_notes(result)
-        show_automated(result)
-    with answer:
-        show_verdict(v, result)
-        if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):
-            st.caption(view.AI_TERMS_NOTE)
+    building = view.building_only(result)
+    with st.container(key="bvb-toprow"):
+        chart, side = st.columns([2, 1])
+        with chart:
+            show_chart(result, building)
+            show_plain_notes(result)
+            show_automated(result)
+            st.download_button("Download data (CSV)", view.csv_data(result),
+                               file_name=view.csv_file_name(st.session_state.get(TERMS_KEY, ""),
+                                                            result.start, result.end,
+                                                            result.include_automated),
+                               mime="text/csv", on_click="ignore", icon=":material/download:")
+        with side:
+            overview_slot = st.empty()
+            if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):
+                st.caption(view.AI_TERMS_NOTE)
 
-    for column, tile in zip(st.columns(3), view.tiles(result, typical)):
-        with column.container(border=True):
-            st.metric(tile.label, tile.value)
-            st.caption(tile.caption)
+    shown_tiles = (view.building_only_tiles(result, building_growth) if building
+                   else view.tiles(result, typical))
+    with st.container(key="bvb-tiles"):
+        for i, (column, tile) in enumerate(zip(st.columns(3), shown_tiles)):
+            with column.container(border=True, key=f"bvbcard-tile-{i}"):
+                st.metric(view.tile_label(tile), tile.value)
+                st.caption(tile.caption)
 
-    ratio, volume = st.columns(2)
-    with ratio:
-        show_ratio(result, typical_by_quarter)
-    with volume:
-        show_volume(result)
-
-    if drawn and result.notes:
-        context, _ = st.columns([2, 1])
-        with context:
-            show_notes(result)
+    show_new_charts(result, typical_by_month, building)
 
     st.subheader("What matched")
     stories, repos = st.columns(2)
@@ -254,12 +369,40 @@ def show_result(result: SearchResult, v: Verdict, typical: float | None,
     stories.markdown(view.story_list(result.top_stories))
     repos.markdown("**Top GitHub repos**")
     repos.markdown(view.repo_list(result.top_repos))
+    return overview_slot
 
 
-def choose(terms: str) -> None:
-    """A Try chip's click: put its search in the box; the rerun then searches it."""
+def choose(terms: str, preset: str) -> None:
+    """A Try chip's click: put its search and time range in place; the rerun searches it."""
     st.session_state[TERMS_KEY] = terms
     st.session_state[SOURCE_KEY] = "chip"
+    st.session_state[PRESET_KEY] = preset
+    st.session_state[START_KEY], st.session_state[END_KEY] = view.preset_range(
+        preset, FIRST_MONTH, LAST_MONTH)
+
+
+def choose_topic(row: TopicRow, source: str) -> None:
+    """A story card, gap card, or category row click: search the topic over its best range.
+
+    The range is the topic's own (redesign call 2), so a new topic never opens on
+    years before it existed; the dropdown shows it and the visitor can change it.
+    """
+    st.session_state[TERMS_KEY] = row.terms
+    st.session_state[SOURCE_KEY] = source
+    st.session_state[PRESET_KEY] = row.best_preset
+    st.session_state[START_KEY], st.session_state[END_KEY] = view.preset_range(
+        row.best_preset, FIRST_MONTH, LAST_MONTH)
+
+
+def go_home() -> None:
+    """The slim header's back click: clear the search so the landing view returns."""
+    st.session_state[TERMS_KEY] = ""
+
+
+def browse_category() -> None:
+    """A category chip chosen: clear the search box so its table shows in the landing view."""
+    if st.session_state.get(CATEGORY_KEY):
+        st.session_state[TERMS_KEY] = ""
 
 
 def typed() -> None:
@@ -274,14 +417,14 @@ def log_lock() -> threading.Lock:
 
 
 def log_search(terms: str, start: date, end: date, include_automated: bool,
-               verdict_kind: str) -> None:
+               view_kind: str) -> None:
     """Log a search once per visit (reruns of the same search aren't logged again)."""
     key = (terms, start, end, include_automated)
     if st.session_state.get(LOGGED_KEY) == key:
         return
     st.session_state[LOGGED_KEY] = key
     record = searchlog.log_line(terms, st.session_state.get(SOURCE_KEY, "typed"), start, end,
-                                include_automated, verdict_kind, datetime.now(timezone.utc))
+                                include_automated, view_kind, datetime.now(timezone.utc))
     searchlog.append(Path(data_dir()) / searchlog.LOG_FILE, record, log_lock())
 
 
@@ -331,6 +474,65 @@ def get_suggestion(topic: str) -> tuple[assist.Suggestion | None, str | None]:
     return suggestion, None
 
 
+OVERVIEW_TTL = 7 * 24 * 3600
+
+
+@st.cache_resource
+def overview_store() -> dict:
+    """Process-wide overview cache (by parsed query) and today's live call count."""
+    return {"cache": {}, "day": None, "count": 0}
+
+
+def get_overview(result: SearchResult, terms: str) -> overview.Overview:
+    """The overview for this search: the category text, a cached or new AI one, or the fallback.
+
+    A live call needs an API key, something matched, and room in the limits (20 a day
+    overall, 10 an hour per visitor); every call that reaches the API counts. An unusable
+    reply is cached as the fallback; a failed call isn't.
+    """
+    found = overview.category_overview(result.query)
+    if found is not None:
+        return found
+    fallback = overview.about_this_search(terms, view.range_stories(result),
+                                          result.gh_range_repos, result.start, result.end)
+    store, now = overview_store(), time.time()
+    hit = store["cache"].get(result.query)
+    if hit is not None and now - hit[0] < OVERVIEW_TTL:
+        return hit[1]
+    if view.range_stories(result) == 0 and result.gh_range_repos == 0:
+        return fallback                  # nothing matched: nothing to describe
+    today = time.strftime("%Y-%m-%d")
+    if store["day"] != today:
+        store["day"], store["count"] = today, 0
+    stamps = st.session_state.setdefault(OVERVIEW_STAMPS_KEY, [])
+    if not assist.available() or not overview.within_limits(store["count"], stamps, now):
+        return fallback
+    try:
+        client = assist_client()
+    except anthropic.AnthropicError:
+        return fallback
+    store["count"] += 1
+    stamps.append(now)
+    text = overview.describe(terms, [s.title for s in result.top_stories],
+                             [r.name for r in result.top_repos], client)
+    if text is None:                     # the call failed: try again on a later search
+        return fallback
+    if text == overview.UNUSABLE:        # answered but unusable: remember, don't pay again
+        store["cache"][result.query] = (now, fallback)
+        return fallback
+    card = overview.Overview(overview.title_for(result.query), text, overview.AI_SOURCE)
+    store["cache"][result.query] = (now, card)
+    return card
+
+
+def show_overview(slot, result: SearchResult, terms: str) -> None:
+    """Fill the top row's right column with the topic overview card."""
+    with slot.container(border=True, key="bvbcard-overview"):
+        with st.spinner("Writing an overview…"):
+            card = get_overview(result, terms)
+        st.html(view.overview_html(card))
+
+
 def ask_for_suggestions() -> None:
     """The ✦ Suggest terms click: remember which topic the panel is for."""
     topic = view.topic_key(st.session_state.get(TERMS_KEY, ""))
@@ -354,8 +556,75 @@ def search_with(include: list[str], exclude: list[str], start: date) -> None:
 
 
 def set_start(month: date) -> None:
-    """The panel's fair-start click: move From to when every suggested term exists."""
+    """The panel's fair-start click: move the start to when every suggested term exists."""
     st.session_state[START_KEY] = month
+    st.session_state[PRESET_KEY] = view.CUSTOM
+
+
+def pick_preset() -> None:
+    """The time-range dropdown changed: apply the preset, or open the Custom dialog."""
+    preset = st.session_state[PRESET_KEY]
+    if preset == view.CUSTOM:
+        st.session_state[DIALOG_KEY] = True
+    else:
+        st.session_state[START_KEY], st.session_state[END_KEY] = view.preset_range(
+            preset, FIRST_MONTH, LAST_MONTH)
+
+
+def open_dialog() -> None:
+    """The custom dates' edit click: open the dialog again."""
+    st.session_state[DIALOG_KEY] = True
+
+
+def close_dialog() -> None:
+    """The dialog's ✕ (or a click outside it): close it without changing the range."""
+    st.session_state[DIALOG_KEY] = False
+
+
+def apply_custom() -> None:
+    """The dialog's Apply click: search the months now picked and close the dialog."""
+    st.session_state[START_KEY] = st.session_state["custom_start"]
+    st.session_state[END_KEY] = st.session_state["custom_end"]
+    st.session_state[PRESET_KEY] = view.CUSTOM
+    close_dialog()
+
+
+# The dialog stays open across reruns until Apply or ✕, so DIALOG_KEY is cleared
+# only by those two, never by simply drawing the dialog.
+@st.dialog("Custom time range", on_dismiss=close_dialog)
+def custom_range(months: list[date]) -> None:
+    """From and To month pickers; Apply closes the dialog and reruns the page."""
+    start = st.selectbox("From", months, index=months.index(st.session_state[START_KEY]),
+                         format_func=view.month_label, key="custom_start")
+    end = st.selectbox("To", months, index=months.index(st.session_state[END_KEY]),
+                       format_func=view.month_label, key="custom_end")
+    problem = view.range_problem(start, end)
+    if problem:
+        st.caption(problem)
+    st.caption(f"Data runs {view.range_label(months[0], months[-1])}.")
+    if st.button("Apply", type="primary", disabled=problem is not None,
+                 on_click=apply_custom):
+        st.rerun()
+
+
+def show_range_picker(months: list[date]) -> None:
+    """The time-range dropdown, with the months it covers underneath."""
+    with st.container(key="bvb-range"):
+        _range_picker(months)
+
+
+def _range_picker(months: list[date]) -> None:
+    """show_range_picker's body, inside its keyed container (styled in app/style.py)."""
+    st.selectbox("Time range", [*view.RANGE_PRESETS, view.CUSTOM], key=PRESET_KEY,
+                 label_visibility="collapsed", on_change=pick_preset)
+    if st.session_state.get(DIALOG_KEY):
+        custom_range(months)
+    span = view.range_label(st.session_state[START_KEY], st.session_state[END_KEY])
+    if st.session_state[PRESET_KEY] == view.CUSTOM:
+        st.button(span, key="edit_range", type="tertiary", icon=":material/edit:",
+                  on_click=open_dialog)
+    else:
+        st.caption(span)
 
 
 def show_suggestions(topic: str, start: date, end: date, folder: str,
@@ -375,7 +644,7 @@ def show_suggestions(topic: str, start: date, end: date, folder: str,
     history = cached_history(tuple(include), folder, builds)
     checks = {t.term: view.term_check(t.since, *history[t.term], *counts[t.term], start)
               for t in suggestion.include}
-    with st.container(border=True):
+    with st.container(border=True, key="bvbcard-suggest"):
         st.markdown(f"**✦ Suggested for *{view.escape_markdown(topic)}*: "
                     "keep the ones that fit**")
         for term in suggestion.include:
@@ -419,34 +688,78 @@ def cached_counts(terms: tuple[str, ...], start: date, end: date, folder: str,
 
 
 def main() -> None:
-    """The whole page; Streamlit reruns this on every input change."""
+    """Both tabs; Streamlit reruns this on every input change."""
     st.set_page_config(page_title="Buzz vs. Build", layout="wide")
-    st.title("Buzz vs. Build")
-    st.caption("Is a topic hype or real? Hacker News talk vs GitHub code, month by month.")
-    # The search box and a range button share one row; the button shows the range
-    # and opens From and To dropdowns (Oct 13 design change, replacing the slider).
-    st.session_state.setdefault(START_KEY, DEFAULT_START)
-    st.session_state.setdefault(END_KEY, LAST_MONTH)
-    months = month_range(FIRST_MONTH, LAST_MONTH)
+    style.inject()
+    st.logo("app/static/logo.svg", size="large")
+    if os.environ.get(WARM_ENV) == "1":
+        warm_chips(data_dir())
+    page = st.navigation([st.Page(search_page, title="Search", icon=":material/search:",
+                                  default=True),
+                          st.Page("our_data.py", title="Our data", icon=":material/info:",
+                                  url_path="our-data")],
+                         position="top")
+    page.run()
+
+
+def show_search_row(months: list[date]) -> str:
+    """The search box, ✦ Suggest terms (when available), and the time-range dropdown."""
     if assist.available():
-        search_col, suggest_col, range_col = st.columns([5, 2, 3])
+        # Suggest gets room for its full label in the narrow landing hero (Nov 5).
+        search_col, suggest_col, range_col = st.columns([4, 2.8, 3])
         suggest_col.button("✦ Suggest terms", key="suggest", on_click=ask_for_suggestions,
                            width="stretch")
     else:
-        search_col, range_col = st.columns([3, 1])
+        search_col, range_col = st.columns([5, 3])
     terms = search_col.text_input("Topic", placeholder=f"Search a technology, e.g. {EXAMPLE}",
                                   key=TERMS_KEY, label_visibility="collapsed", on_change=typed)
-    span = (f"{view.month_label(st.session_state[START_KEY])} – "
-            f"{view.month_label(st.session_state[END_KEY])}")
-    with range_col.popover(span, icon=":material/calendar_month:", width="stretch"):
-        st.selectbox("From", months, key=START_KEY, format_func=view.month_label)
-        st.selectbox("To", months, key=END_KEY, format_func=view.month_label)
+    with range_col:
+        show_range_picker(months)
+    return terms
+
+
+def search_page() -> None:
+    """The search tab; Streamlit reruns this on every input change.
+
+    With an empty search box it's the editorial landing view (tagline, story card,
+    gap cards); a search steps the hero aside for the result (redesign, Nov 5).
+    """
+    # The time-range dropdown sits beside the search box (Nov 4: presets like
+    # Google Trends, plus Custom, replacing the From and To dropdowns of Oct 13).
+    st.session_state.setdefault(PRESET_KEY, view.DEFAULT_PRESET)
+    st.session_state.setdefault(START_KEY, DEFAULT_START)
+    st.session_state.setdefault(END_KEY, LAST_MONTH)
+    months = month_range(FIRST_MONTH, LAST_MONTH)
+    landing_view = not st.session_state.get(TERMS_KEY, "").strip()
+    browse = page_browse(data_dir())
+    story, gaps = featured(browse) if browse else (None, [])
+    if landing_view:
+        hero, side = st.columns([5, 4], gap="large")
+        with hero:
+            landing.show_tagline()
+            terms = show_search_row(months)
+        if story:
+            with side:
+                landing.show_story(story, choose_topic)
+    else:                           # the slim header: back to the landing view, then search
+        st.button("← Back", key="back_home", on_click=go_home, type="tertiary")
+        terms = show_search_row(months)
     start, end = st.session_state[START_KEY], st.session_state[END_KEY]
-    chips_col, about_col = st.columns([2, 1])
-    with chips_col:
-        st.caption("Try:")
-        for column, (label, chip_terms) in zip(st.columns(len(view.TRY_CHIPS)), view.TRY_CHIPS):
-            column.button(label, on_click=choose, args=(chip_terms,))
+    if browse is not None:          # the chips stay with a result too: one click to a table
+        names = list(dict.fromkeys(row.category for row in browse.rows))
+        category = landing.show_category_chips(names, CATEGORY_KEY, browse_category)
+        if landing_view and category:
+            landing.show_category_table(category, table(browse, category), browse.talk.median,
+                                        browse.build.median, choose_topic)
+        elif landing_view and gaps:
+            landing.show_gap_cards(gaps, choose_topic)
+    chips_col, about_col = st.columns([2, 1])  # "How this works" stays with a result too
+    if browse is None:                          # no category file: the Try chips stand in
+        with chips_col:
+            st.caption("Try:")
+            for column, (label, chip_terms, preset) in zip(st.columns(len(view.TRY_CHIPS)),
+                                                           view.TRY_CHIPS):
+                column.button(label, on_click=choose, args=(chip_terms, preset))
     with about_col.expander("How this works"):
         st.markdown(view.about_text(len(REFERENCE_TERMS)))
     note = st.session_state.get(ASSIST_NOTE_KEY)
@@ -469,14 +782,15 @@ def main() -> None:
     # Messages before a result sit in a two-thirds column, like the rest of the page.
     message = st.columns([2, 1])[0]
     if not terms.strip():
-        message.info(f"Type a topic, or try one above. Commas mean OR; a leading minus "
-                     "leaves a word out, as in `ros, -minecraft`.")
+        if browse is None:
+            message.info(f"Type a topic, or try one above. Commas mean OR; a leading minus "
+                         "leaves a word out, as in `ros, -minecraft`.")
         return
 
     folder = data_dir()
     include_automated = st.session_state.get(INCLUDE_KEY, False)   # the toggle, from the last run
     try:
-        with st.spinner("Searching…"):
+        with st.spinner(SEARCHING):
             builds = build_ids(connection(folder))
             result = cached_search(terms, start, end, include_automated, folder, builds)
             reference = cached_reference(folder, builds, reference_stamp(Path(folder)))
@@ -490,10 +804,13 @@ def main() -> None:
     except RuntimeError as error:        # files from different builds; names the fix
         message.error(view.escape_markdown(str(error)))
         return
-    v = verdict(result, reference)
-    log_search(terms, start, end, include_automated, v.kind)
-    show_result(result, v, typical_ratio(result, reference),
-                typical_series(result, reference, view.quarter_ends(result)))
+    log_search(terms, start, end, include_automated,
+               "building_only" if view.building_only(result) else "normal")
+    overview_slot = show_result(result, typical_ratio(result, reference),
+                                typical_series(result, reference,
+                                               [row.month for row in result.months]),
+                                typical_building_growth(result, reference))
+    show_overview(overview_slot, result, terms)     # last, so it never delays the chart
 
 
 main()

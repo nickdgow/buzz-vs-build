@@ -3,3 +3,9 @@ gatherUsageStats = false
 
 [server]
 headless = true
+# Serves app/static/ (fonts, logo) at /app/static/.
+enableStaticServing = true
+
+# No [theme] section on purpose: any theme setting, even fonts alone, turns off
+# Streamlit's automatic light and dark mode (checked Nov 5). Fonts and colors
+# come from app/style.py instead.

@@ -2,7 +2,7 @@
 
 Decided Oct 15 (docs/BUILD_PLAN.md, Week 4, search logging): each line holds the
 search text, the UTC minute, and how the search ran (source, dates, the automated
-toggle, the verdict shown). Writing the log never breaks a search.
+toggle, the view shown: normal, building_only, or invalid). Writing the log never breaks a search.
 """
 
 from __future__ import annotations
@@ -13,15 +13,15 @@ from datetime import date, datetime
 from pathlib import Path
 
 LOG_FILE = "search_log.jsonl"     # in the data folder, which Git ignores
-FIELDS = ("time", "terms", "source", "start", "end", "automated", "verdict")
+FIELDS = ("time", "terms", "source", "start", "end", "automated", "view")
 
 
 def log_line(terms: str, source: str, start: date, end: date, automated: bool,
-             verdict: str, now: datetime) -> dict:
+             view: str, now: datetime) -> dict:
     """One log record. `now` is UTC; only its minute is kept."""
     return {"time": now.strftime("%Y-%m-%dT%H:%MZ"), "terms": terms, "source": source,
             "start": start.strftime("%Y-%m"), "end": end.strftime("%Y-%m"),
-            "automated": automated, "verdict": verdict}
+            "automated": automated, "view": view}
 
 
 def append(path: Path, record: dict, lock: threading.Lock) -> bool:

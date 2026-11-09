@@ -10,7 +10,7 @@ import pytest
 from core.query import parse_query
 from core.search import (check_range, gh_matches, gh_monthly_matches, hn_matches,
                          hn_monthly_matches, open_data, search, term_counts,
-                         term_history)
+                         term_history, topic_counts)
 from pipeline.build_gh_names import build_names
 from pipeline.hn_combine import CLEAN_TITLE
 
@@ -554,6 +554,18 @@ def test_term_counts_stories_and_repos_in_range_per_term(make_data):
         "ros": (2, 1), "slam": (1, 1), "zzz": (0, 0)}
 
 
+def test_topic_counts_matches_the_whole_query(make_data):
+    con = make_data(
+        stories=[("ros news", MAR), ("slam and ros", APR), ("ros tools", APR), ("ros", JAN)],
+        repo_months=[(1, "acme/ros-tools", MAR, 5), (2, "acme/ros-nav", APR, 5),
+                     (2, "acme/ros-nav", MAY, 5),                            # one repo, two months
+                     (3, "acme/ros-old", JAN, 5),                            # out of range
+                     (999, "acme/ros-bot", MAR, 4000)])                      # automated
+    assert topic_counts(con, "ros", MAR, AUG) == (3, 2)
+    assert topic_counts(con, "ros, -tools", MAR, AUG) == (2, 1)
+    assert topic_counts(con, "zzz", MAR, AUG) == (0, 0)
+
+
 def test_term_counts_with_no_terms_is_empty(make_data):
     assert term_counts(make_data(), [], MAR, AUG) == {}
 
@@ -568,3 +580,55 @@ def test_term_history_gives_the_first_sustained_month_per_side(make_data):
 
 def test_term_history_with_no_terms_is_empty(make_data):
     assert term_history(make_data(), []) == {}
+
+
+def test_monthly_totals_subtract_excluded_even_with_automated_included(make_data):
+    from core.search import monthly_totals
+    con = make_data(repo_months=[(1, "renovate-bot/deps", JAN, 30), (2, "acme/ros", JAN, 5)],
+                    gh_totals=[(JAN, 1000)])
+    _, without = monthly_totals(con, JAN, JAN)
+    _, with_automated = monthly_totals(con, JAN, JAN, include_automated=True)
+    assert without == {JAN: 970}
+    assert with_automated == {JAN: 970}
+
+
+def test_include_automated_never_brings_excluded_repos_back(make_data):
+    con = make_data(repo_months=[(1, "renovate-bot/ros-deps", JAN, 30), (2, "acme/ros", JAN, 5)],
+                    gh_totals=[(JAN, 1000)])
+    for include in (False, True):
+        gh = gh_matches(con, parse_query("ros"), JAN, JAN, JAN, include_automated=include)
+        assert gh.monthly == {JAN: 5}, include
+
+
+# Repos per month (result page redesign, Nov 6): distinct repos with pushes in
+# each month's trailing 3-month window, the same measure as the tiles' counts.
+REPO_WINDOW_ROWS = [(1, "acme/ros-a", MAR, 5), (2, "acme/ros-b", MAY, 5),
+                    (3, "acme/ros-c", JAN, 5)]          # Jan sits in the lookback only
+
+
+def test_gh_repos_per_month_counts_the_trailing_three_months(make_data):
+    con = make_data(repo_months=REPO_WINDOW_ROWS, gh_totals=[(m, 1000) for m in (JAN, FEB, MAR, APR, MAY, JUN, JUL, AUG)])
+    result = search("ros", MAR, AUG, con)
+    assert [m.gh_repos for m in result.months] == [2, 1, 2, 1, 1, 0]
+
+
+def test_gh_repos_first_and_last_match_the_tile_counts(make_data):
+    con = make_data(repo_months=REPO_WINDOW_ROWS, gh_totals=[(m, 1000) for m in (JAN, FEB, MAR, APR, MAY, JUN, JUL, AUG)])
+    result = search("ros", MAR, AUG, con)
+    assert result.months[0].gh_repos == result.gh_start_repos
+    assert result.months[-1].gh_repos == result.gh_end_repos
+
+
+def test_gh_range_repos_counts_distinct_repos_with_pushes(make_data):
+    con = make_data(repo_months=REPO_WINDOW_ROWS + [(1, "acme/ros-a", APR, 5)],
+                    gh_totals=[(m, 1000) for m in (JAN, FEB, MAR, APR, MAY, JUN, JUL, AUG)])
+    assert search("ros", MAR, AUG, con).gh_range_repos == 2     # repo 3 pushed only before MAR
+
+
+def test_gh_repos_follow_the_automated_toggle(make_data):
+    rows = REPO_WINDOW_ROWS + [(4, "acme/ros-bot", MAR, 700)]   # 350 per contributor: automated
+    totals = [(m, 100000) for m in (JAN, FEB, MAR, APR, MAY, JUN, JUL, AUG)]
+    con = make_data(repo_months=rows, gh_totals=totals)
+    assert search("ros", MAR, AUG, con).months[0].gh_repos == 2
+    assert search("ros", MAR, AUG, con, include_automated=True).months[0].gh_repos == 3
+    assert search("ros", MAR, AUG, con, include_automated=True).gh_range_repos == 3

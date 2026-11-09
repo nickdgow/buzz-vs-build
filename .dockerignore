@@ -1,0 +1,19 @@
+# Keep secrets, data, and local clutter out of the Docker image.
+.env
+.env.*
+secrets/
+service-account*.json
+.streamlit/secrets.toml
+data/
+*.parquet
+*.csv
+*.jsonl
+.venv/
+.git/
+.remember/
+archive/
+docs/
+tests/
+**/__pycache__/
+.pytest_cache/
+.DS_Store

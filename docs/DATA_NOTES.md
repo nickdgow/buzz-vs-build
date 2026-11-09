@@ -294,3 +294,106 @@ in. 1.5 years flips more. The minimum is now 3 years. About 1 in 4 judged topics
 flips at any length, nearly all between "typical" and "ahead" near the 9-in-10
 line. A later fix could mark ranks of 85–90% as "close to the line".
 
+
+## Category momentum, Nov 2026
+
+`python -m pipeline.build_categories` writes `data/category_topics.parquet`: 82
+topics in 9 categories (`pipeline/categories.py`), each with its 12-month
+momentum (3-month average share ending May 2026 vs ending May 2025), evidence
+counts, signal, and the longest time-range preset its data supports.
+
+- **Typical baseline (the 87 reference topics, same months):** talk 20th
+  percentile −43%, median −17%, 80th +19%; building −33%, −22%, −1%. The typical
+  topic's share fell because AI took a bigger slice of both sites. So a side
+  "outpaces" above the 80th percentile and "lags" below the 20th, and the labels
+  say *outpacing* and *lagging*, not rising and falling: Malware's building +1%
+  is in the top 20% this year (user decision, Nov 5).
+- **Signal counts:** Building outpacing 22, Typical 18, Outpacing on both 17,
+  Talk outpacing 10, Building lagging 6, Talk lagging 5, Thin data 4 (under 50
+  stories or 50 repos in the year). No one label dominates.
+- **Story and gap cards** rank by the size of the gap, |ln(1 + talk) − ln(1 +
+  building)|, among labeled topics with at least 100 stories and 100 repos.
+  Percentile ranking picked Fine-tuning (+29% / −47%) over vibe coding (−42% /
+  +224%) because it caps every top-20% topic at the same value (user decision,
+  Nov 5). Current picks: vibe coding; then Bun, Claude, ClickHouse.
+- **Match checks on ambiguous names:** Cursor, Gemini, Swift, Rust, and Solana
+  match on-topic. "Llama" now leaves out llama.cpp and LlamaIndex (llama.cpp
+  forks were most of its repos; llama.cpp is its own topic). Bare "Spark"
+  matched Nvidia DGX Spark, OpenAI Codex Spark, Meta Muse Spark, and Bitcoin
+  Spark projects; Apache Spark alone had 30 stories a year, so Databricks
+  replaced it (user decision, Nov 5).
+- **Data quality noted:** Red Hat's test system creates about 300,000
+  short-lived repos (`redhat-appstudio-*`, `rhtap-*`) that pass the
+  two-contributor rule; they slightly inflate GitHub totals. Not fixed yet.
+  (Fixed Nov 6: see the next section.)
+
+## Data cleansing, Nov 2026
+
+`pipeline/excluded_owners.py` lists owners whose repos are junk for our
+purposes; `python -m pipeline.build_gh_names` drops their repos from the search
+files and records their pushes per month in the `excluded` column of
+`gh_automated_month.parquet`, which the GitHub totals always subtract (even with
+Include automated on). Final rebuild Nov 6 (build `5e6bcdd1`), then the reference
+and category files.
+
+- **Who is excluded:** 19 hand-checked owners (Red Hat and Stacklok test
+  systems, and bot accounts whose logins don't end in "[bot]", such as
+  `renovate-bot`), plus a farm rule: an owner with at least 5,000 repos whose
+  median repo has pushes in one month or less. The rule also caught
+  `learn-co-students` (107,078 Flatiron bootcamp lab repos), `gitenberg`
+  (20,813 Project Gutenberg book repos), `acciojob` (8,179 student repos), and
+  two Atomist test accounts (user decision, Nov 6: keep the rule). Nautobot,
+  Turbot, and `dependabot` stay: `dependabot` is GitHub's team building
+  Dependabot (dependabot-core: 33 contributors, 110 months), and the bot itself
+  pushes as `dependabot[bot]`, which the index already drops (user decision,
+  Nov 6; it was on the first list).
+- **Size:** 794,951 repos (4.0% of repo IDs) and 10.7M pushes (0.70% of all
+  pushes, Jan 2013 – May 2026) removed. A few single repos went with them
+  because they once lived under an excluded owner (for example
+  `konflux-ci/ci-helper-app`, formerly `redhat-appstudio-qe/ci-helper-app`).
+- **Why the farm rule matters:** the farms barely touch recent numbers (under
+  0.2% of matched repos for React, Python, and Node.js since mid-2023), but the
+  bootcamp account peaked in 2019–2021 and then stopped, so it distorted long
+  ranges: in 2016–2019 it and the other farms were 38% of "rails" repos, 28% of
+  "ruby", and 73% of "sinatra".
+- **Before → after, repos with pushes in Jun 2023 – May 2026:**
+
+  | Search | Before | After | Change |
+  | --- | ---: | ---: | ---: |
+  | `golang` | 21,845 | 2,112 | −90% |
+  | `nodejs, node.js` | 38,822 | 8,269 | −79% |
+  | `spring boot, springboot` | 13,538 | 5,529 | −59% |
+
+- **Python, Jun 2021 – May 2026:** GitHub share growth −53.3% before, −24.0%
+  after (HN −20.4%, unchanged). Junk repos had been inflating the GitHub
+  totals in recent years, which made almost every topic's share look like it
+  was falling.
+- The old category file is stale after this rebuild; the app ignores it (build
+  IDs) and shows the Try chips until `python -m pipeline.build_categories` runs.
+
+## Taxonomy v2 re-measure, Nov 6, 2026
+
+`python -m pipeline.build_categories` on the cleaned data: 168 topics in 13
+domains (`pipeline/categories.py`, the spec's appendix). Approved by the user
+Nov 6.
+
+- **Every topic passes the data rules;** none is Thin data. 48 are quiet
+  (building only), exactly the spec's (B) predictions.
+- **Closest to the lines:** Data modeling (50 stories, the minimum); NATS, PLCs,
+  MuJoCo, FreeRTOS (202–207 repos against the 200 bar for quiet topics). Watch
+  them at the next refresh.
+- **Typical topic (12-month change):** talk −17%, building −22%; outpacing above
+  +19% talk or −1% building. Barely changed by the cleansing (building median
+  −21.6% before, −21.7% after): junk was 0.7% of pushes.
+- **Signals:** Typical 54, Building outpacing 49, Talk outpacing 22, Building
+  lagging 19, Outpacing on both 16, Talk lagging 8.
+- **Cards:** story Vibe coding (talk −42%, building +224%); gaps DeepSeek,
+  ClickHouse, Zero-knowledge.
+- **Building-only rule (final review, Nov 6):** a result is building-only when
+  its talk is too thin for a verdict *and* it has under 50 stories in the range's
+  last 12 months, with enough repos and no repo above half the pushes. The first
+  version used only the 3-month verdict test (under 30 stories at the start or
+  end), which caught Django (188 stories a year), GraphQL, Kotlin, and Vue.
+- **Quiet chips' ranges:** 22 open on Past 5 years, 15 on Past 10, 7 on All, 2
+  on Past 3 (MuJoCo, Autoware), and 2 on Past year (LeRobot and NVIDIA Isaac are
+  new).

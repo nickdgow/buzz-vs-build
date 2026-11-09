@@ -5,8 +5,12 @@
   `automated` flag (the same for every name of a repo).
 - gh_name_month.parquet: pushes per name_id per month, with repo_id so search
   can group renamed repos without another join.
-- gh_automated_month.parquet: pushes per month from automated repos, so search
-  can leave them out of the GitHub totals too.
+- gh_automated_month.parquet: pushes per month from automated repos (`pushes`),
+  so search can leave them out of the GitHub totals too, and pushes from
+  excluded repos (`excluded`), which search always leaves out.
+
+Excluded repos (test systems, bots, and throwaway-repo farms; see
+pipeline/excluded_owners.py) are dropped from the name and name-month files.
 
 Search matches the ~22M lowercase names, then sums pushes by integer ID,
 about 4x faster than joining on text (docs/specs/2026-10-07-search-design.md).
@@ -25,6 +29,8 @@ from pathlib import Path
 
 import duckdb
 
+from pipeline.excluded_owners import EXCLUDED_OWNERS, FARM_MAX_MONTHS, FARM_MIN_REPOS
+
 DATA_DIR = Path("data")
 REPO_MONTH_PATH = DATA_DIR / "gh_repo_month.parquet"
 NAMES_PATH = DATA_DIR / "gh_repo_names.parquet"
@@ -35,6 +41,24 @@ AUTOMATED_MONTH_PATH = DATA_DIR / "gh_automated_month.parquet"
 # Humans don't work this way: 20 famous projects have medians of 1 to 31.
 AUTOMATED_PUSHES_PER_CONTRIBUTOR = 300
 
+
+# Repo IDs to drop: any repo with a name under a listed owner, or under a farm
+# (an owner with at least $farm_repos repos whose median repo has pushes in at
+# most $farm_months months). Owner = lowercased name before "/".
+EXCLUDED_SQL = """
+    CREATE TEMP TABLE excluded AS
+    WITH repo_owner AS (
+        SELECT repo_id, split_part(lower(repo_name), '/', 1) AS owner,
+               count(DISTINCT month) FILTER (WHERE pushes > 0) AS active_months
+        FROM read_parquet($repo_month)
+        WHERE repo_id IS NOT NULL AND repo_name IS NOT NULL
+        GROUP BY ALL),
+    farms AS (
+        SELECT owner FROM repo_owner GROUP BY owner
+        HAVING count(DISTINCT repo_id) >= $farm_repos AND median(active_months) <= $farm_months)
+    SELECT DISTINCT repo_id FROM repo_owner
+    WHERE list_contains($owners, owner) OR owner IN (SELECT owner FROM farms)
+"""
 
 def sql_path(path: Path) -> str:
     """A file path as a SQL string literal. Paths come from our code, never from users."""
@@ -57,11 +81,15 @@ def build_names(repo_month: Path, names: Path, name_month: Path,
                median(pushes / contributors) > {AUTOMATED_PUSHES_PER_CONTRIBUTOR} AS automated
         FROM read_parquet(?) WHERE pushes > 0 AND contributors > 0 GROUP BY repo_id
     """, [str(repo_month)])
+    con.execute(EXCLUDED_SQL, {"repo_month": str(repo_month), "owners": list(EXCLUDED_OWNERS),
+                               "farm_repos": FARM_MIN_REPOS, "farm_months": FARM_MAX_MONTHS})
+    # Keep the index's (NULL, NULL) repo row; excluded IDs are never NULL.
     con.execute(f"""
         COPY (SELECT row_number() OVER () AS name_id, r.repo_id, r.repo_name,
                      lower(r.repo_name) AS name_lc, coalesce(a.automated, false) AS automated
               FROM (SELECT DISTINCT repo_id, repo_name FROM read_parquet(?)) r
-              LEFT JOIN automated a ON a.repo_id = r.repo_id)
+              LEFT JOIN automated a ON a.repo_id = r.repo_id
+              WHERE r.repo_id NOT IN (SELECT repo_id FROM excluded) OR r.repo_id IS NULL)
         TO {sql_path(names)} ({options})
     """, [str(repo_month)])
     # IS NOT DISTINCT FROM keeps the index's (NULL, NULL) repo row joined.
@@ -73,10 +101,17 @@ def build_names(repo_month: Path, names: Path, name_month: Path,
               ORDER BY g.month)
         TO {sql_path(name_month)} ({options})
     """, [str(repo_month), str(names)])
+    # An excluded repo's pushes count once, as excluded, even if it is also automated.
     con.execute(f"""
-        COPY (SELECT g.month, sum(g.pushes)::BIGINT AS pushes
-              FROM read_parquet(?) g JOIN automated a ON a.repo_id = g.repo_id
-              WHERE a.automated GROUP BY g.month ORDER BY g.month)
+        COPY (SELECT g.month,
+                     coalesce(sum(g.pushes) FILTER (WHERE e.repo_id IS NULL), 0)::BIGINT AS pushes,
+                     coalesce(sum(g.pushes) FILTER (WHERE e.repo_id IS NOT NULL), 0)::BIGINT
+                         AS excluded
+              FROM read_parquet(?) g
+              LEFT JOIN automated a ON a.repo_id = g.repo_id
+              LEFT JOIN excluded e ON e.repo_id = g.repo_id
+              WHERE coalesce(a.automated, false) OR e.repo_id IS NOT NULL
+              GROUP BY g.month ORDER BY g.month)
         TO {sql_path(automated_month)} ({options})
     """, [str(repo_month)])
     return build_id

@@ -1,0 +1,11 @@
+# Caddy gets and renews the HTTPS certificate for DOMAIN automatically,
+# then passes every visit to the Streamlit app.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8501
+}
+
+# www.<domain> forwards to the main address (needs a DNS record for www too).
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

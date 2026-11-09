@@ -1,0 +1,32 @@
+# The app plus Caddy, which serves it over HTTPS. On the server, a .env file
+# next to this one (never committed) holds DOMAIN and ANTHROPIC_API_KEY.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false     # without a key, the Suggest terms button stays hidden
+    volumes:
+      - ./data:/app/data    # the Parquet files and the search log
+    mem_limit: ${APP_MEM_LIMIT:-1500m}
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, e.g. DOMAIN=buzzvsbuild.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data    # HTTPS certificates; kept across restarts
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  caddy_data:
+  caddy_config:

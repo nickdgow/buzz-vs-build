@@ -67,15 +67,29 @@ docs/       BUILD_PLAN.md
 - `gh_repo_names.parquet`, `gh_name_month.parquet`, and
   `gh_automated_month.parquet`: search-ready GitHub files (integer name IDs,
   lowercase names, an `automated` flag per repo, pushes by name and repo per
-  month, automated pushes per month), built by
-  `python -m pipeline.build_gh_names`. They share a build ID.
+  month, and per month the automated pushes plus an `excluded` column of junk
+  repos' pushes), built by `python -m pipeline.build_gh_names`. They share a
+  build ID. Junk owners (test systems, bots, repo farms;
+  `pipeline/excluded_owners.py`) are dropped from the search files, and their
+  pushes are always subtracted from the totals.
 - `gh_totals.parquet`: monthly totals across all repos.
-- `reference_month.parquet`: the verdict's market, monthly averages for 87
-  everyday tech terms, built by `python -m pipeline.build_reference` after any
-  data rebuild (it records the HN and GitHub build IDs; stale means no verdict).
+- `reference_month.parquet`: the typical topic, monthly averages for 87
+  everyday tech terms (the talk-vs-building tile and the talk-vs-typical chart),
+  built by `python -m pipeline.build_reference` after any data rebuild (it
+  records the HN and GitHub build IDs; stale hides the talk-vs-typical chart).
+- `category_topics.parquet`: the Browse by category tables and the landing
+  view's story and gap cards: 168 topics in 13 domains (`pipeline/categories.py`),
+  each with its 12-month change, label, `quiet` flag (building only), and best
+  time range, built by `python -m pipeline.build_categories` after any data
+  rebuild (records the HN and GitHub build IDs; stale means the Try chips show).
+  Rebuild order: build_gh_names → build_reference → build_categories.
 - `search_log.jsonl`: one line per new search (UTC minute, search text, source,
-  dates, automated toggle, verdict shown); no IP addresses or personal data
+  dates, automated toggle, view shown: normal, building_only, or invalid;
+  before Nov 6 the last field was `verdict`); no IP addresses or personal data
   (`app/searchlog.py`). On the server it must live on a persistent disk.
+- `app/topic_overviews.json` (committed, not in `data/`): the reviewed topic
+  overview for each category topic, drafted once by `python -m
+  pipeline.build_overviews` (paid, about $1.35; needs `ANTHROPIC_API_KEY`).
 - `hn_stories.parquet` (with a cleaned `title_lc`) and `hn_totals.parquet`:
   Hacker News stories and monthly totals, built by
   `python -m pipeline.hn_combine`. They share a build ID.
@@ -83,7 +97,9 @@ docs/       BUILD_PLAN.md
 **Stack:** Python 3 (in `.venv`), DuckDB, pandas, Plotly, Streamlit, pytest.
 Data sources: Google BigQuery (GH Archive) and the Hacker News Algolia API.
 Claude Sonnet 5.5 (`claude-sonnet-5-5`) for the ✦ Suggest terms
-assist (`core/assist.py`; chosen over Haiku on quality, Oct 14); later, a small VPS with Docker and Caddy for hosting.
+assist (`core/assist.py`; chosen over Haiku on quality, Oct 14) and for typed
+searches' topic overviews (`core/overview.py`; 20 calls a day, 10 an hour per
+visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
 
 ## Conventions
 
@@ -114,4 +130,26 @@ assist (`core/assist.py`; chosen over Haiku on quality, Oct 14); later, a small 
   and a How this works panel; renamed to Buzz vs. Build. Next: the rest of the
   Week 3 app (Try chips, talk-vs-building chart, volume bars), then the
   3-person test.
+- **Week 4–5 (Oct 26 – Nov 8).** Launched Nov 3 at https://buzzvsbuild.com (AWS
+  Lightsail, Docker, Caddy; `docs/DEPLOY.md`). Nov 4: charts locked, time
+  presets, CSV download, Our data tab. Nov 5: Browse by category (9 categories,
+  12-month change vs the typical topic) and the editorial redesign. Next: the
+  launch kit (README, demo video, case study), the 3-person user test, and
+  speeding up new searches (about 14 s on the server).
+- **Nov 6: taxonomy v2 built locally** (`docs/specs/2026-11-06-taxonomy-v2-design.md`,
+  `docs/plans/2026-11-06-taxonomy-v2.md`): junk-repo cleansing (795k repos), 13
+  domains and 168 topics (48 rated on building only, "Quiet"), and a
+  building-only result view. Re-measure approved and deployed Nov 6
+  (`dependabot` kept in; farm rule kept). Next: the launch kit, the 3-person
+  user test, and speeding up new searches. The `deploy` branch is not pushed to
+  GitHub yet; `data/pre-cleansing/` holds the old files until the live site
+  checks out.
+- **Nov 6: result page redesign built locally**
+  (`docs/specs/2026-11-06-result-page-redesign-design.md`,
+  `docs/plans/2026-11-06-result-page-redesign.md`): three new secondary charts
+  (talk vs. typical, projects building it, who's building it), no verdict (tiles
+  carry counts and Thin data flags), a topic overview card beside the chart, and
+  the tagline "Hype is noise. Code is signal." Topics open on Past 5 years unless
+  their data starts later. Deployed Nov 6. Next: the launch kit, the 3-person user
+  test, and speeding up new searches.
 - Update this section at the end of each week.

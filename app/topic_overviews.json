@@ -1,0 +1,674 @@
+{
+  "RISC-V": {
+    "terms": "risc-v, riscv",
+    "text": "RISC-V is an open standard instruction set architecture (ISA) for processors, meaning a public specification of the basic commands a chip understands. Because it can be used without license fees, companies and researchers use it to design CPUs and microcontrollers for embedded devices, development boards, and other computing hardware. An ecosystem of software supports it, including Linux ports, compilers and toolchains, simulators, and emulators. It is often discussed as an alternative to proprietary architectures such as ARM and x86."
+  },
+  "Arm 64-bit": {
+    "terms": "aarch64, arm64",
+    "text": "AArch64, also called ARM64, is the 64-bit execution state and instruction set of the Arm processor architecture. It is used in smartphones, Apple Silicon Macs, laptops built on Qualcomm Snapdragon chips, single-board computers, and cloud servers. Operating systems, compilers, and software projects publish separate arm64 builds so their code runs natively on these chips, and emulators such as FEX-emu let x86 applications run on them."
+  },
+  "x86": {
+    "terms": "x86, x86-64, x86_64",
+    "text": "x86 is a family of processor instruction set architectures originating with Intel's 8086 chip, and x86-64 (also written x86_64 or AMD64) is its 64-bit extension. It is the architecture used by most desktop, laptop, and server CPUs from Intel and AMD. Developers target it when compiling software, writing assembly, building operating systems and emulators, and producing OS images, virtual machines, and Linux distribution packages for these processors."
+  },
+  "FPGAs": {
+    "terms": "fpga, fpgas",
+    "text": "An FPGA (field-programmable gate array) is a type of chip whose internal digital circuitry can be reconfigured after manufacturing, so the same hardware can be programmed to perform different tasks. Engineers describe the desired logic in hardware description languages and use specialized toolchains to turn it into a configuration for the chip. FPGAs are used for prototyping chips, high-speed networking, signal and image processing, scientific instruments, and recreating older computer and gaming hardware."
+  },
+  "Verilog": {
+    "terms": "verilog",
+    "text": "Verilog is a hardware description language used to describe digital circuits in code. Engineers use it to design, simulate, and verify chips such as processors, network interfaces, and other logic, which are then built as custom silicon or loaded onto programmable FPGA devices. It is commonly paired with simulators like Verilator and with tools that synthesize the code into physical circuit layouts."
+  },
+  "CUDA": {
+    "terms": "cuda",
+    "text": "CUDA is Nvidia's parallel computing platform and programming model, which lets developers run general-purpose code on Nvidia GPUs. It is widely used to speed up workloads such as machine learning training and inference, scientific simulation, and quantum computing research. Developers write CUDA in C and C++ and can also reach it from languages such as Python, Julia, and Rust. Because much GPU software depends on it, several projects aim to run or translate CUDA code on other hardware such as AMD GPUs."
+  },
+  "ROCm": {
+    "terms": "rocm",
+    "text": "ROCm is AMD's open-source software platform for programming its GPUs for general-purpose computing, including machine learning and high-performance computing. It bundles drivers, compilers, runtime libraries, and tools for math, deep learning, and communication, and it supports frameworks such as PyTorch. It is often described as AMD's counterpart to NVIDIA's CUDA, and organizations use it to run AI and scientific workloads on AMD hardware."
+  },
+  "Triton": {
+    "terms": "triton",
+    "text": "Triton is an open-source programming language and compiler for writing high-performance GPU code, mainly for machine learning workloads. Developers use it to write custom kernels, such as attention operations for neural network training and inference, in Python-like syntax without hand-writing CUDA. It is used with PyTorch and has backends for NVIDIA, AMD, and Intel hardware. The name is also used by NVIDIA's separately named Triton Inference Server, which serves trained models in production."
+  },
+  "KiCad": {
+    "terms": "kicad",
+    "text": "KiCad is a free, open source suite of software for electronic design automation (EDA). Engineers, hobbyists, and companies use it to draw circuit schematics, lay out printed circuit boards (PCBs), and produce the files needed to manufacture them. It includes libraries of electronic components and footprints, and an ecosystem of plugins and tools supports tasks such as board automation, part libraries, and manufacturing workflows."
+  },
+  "ESP32": {
+    "terms": "esp32, esp-idf, espidf",
+    "text": "The ESP32 is a family of low-cost microcontroller chips from Espressif Systems that include built-in Wi-Fi and Bluetooth. They are widely used in connected devices such as sensors, smart home gadgets, and hobby electronics projects. ESP-IDF is Espressif's official C/C++ development framework for programming these chips, and an Arduino core lets developers use the familiar Arduino tools with them."
+  },
+  "Arduino": {
+    "terms": "arduino",
+    "text": "Arduino is an open-source electronics platform that combines low-cost microcontroller boards with a software toolchain, including the Arduino IDE and command-line tools, for writing and uploading code. It is used by hobbyists, students, and engineers to prototype devices that read sensors and control motors, lights, and other hardware. Its programming framework, based on C and C++, has also been ported to other chips such as Espressif's ESP32 and the Raspberry Pi Pico, so the same style of code runs on many boards."
+  },
+  "Raspberry Pi": {
+    "terms": "raspberry pi",
+    "text": "Raspberry Pi is a line of small, low-cost single-board computers made by the Raspberry Pi Foundation and its trading arm, running Linux on an ARM processor. People use them for education, home servers, networking gear, and hobby electronics projects, as well as for embedded and prototype devices in business settings. The same company also makes Pico microcontroller boards, which are programmed through its Pico SDK."
+  },
+  "STM32": {
+    "terms": "stm32",
+    "text": "STM32 is a family of 32-bit microcontrollers made by STMicroelectronics, built around ARM Cortex-M processor cores. The family has also grown to include higher-end microprocessors that can run Linux, such as the STM32MP series. Engineers use these chips as the embedded brains of products like 3D printers, soldering irons, vehicle controllers, and USB devices. They are programmed with C, Arduino-style libraries, or Rust hardware abstraction libraries."
+  },
+  "Zephyr": {
+    "terms": "zephyr, zephyrproject",
+    "text": "Zephyr is an open-source real-time operating system (RTOS) for small, resource-constrained embedded and IoT devices, hosted by the Zephyr Project under the Linux Foundation. It provides a kernel, device drivers, networking and power management, and runs on many processor architectures and hardware boards from vendors such as NXP and Nordic. Companies use it to build firmware for products like wearables, sensors, and industrial controllers."
+  },
+  "FreeRTOS": {
+    "terms": "freertos",
+    "text": "FreeRTOS is an open-source real-time operating system kernel for microcontrollers and small embedded processors. It provides task scheduling, timers, queues, and memory management so that firmware can run several jobs with predictable timing. Companies use it in devices such as connected sensors, consumer electronics, and industrial equipment, often alongside add-on libraries like a TCP/IP stack and cloud connectivity middleware. It is maintained under the stewardship of Amazon Web Services and released under the MIT license."
+  },
+  "MicroPython": {
+    "terms": "micropython, circuitpython",
+    "text": "MicroPython and CircuitPython are lean implementations of the Python programming language built to run on microcontrollers, the small, low-cost chips found in sensors, gadgets, and embedded devices. MicroPython is the original open-source project, and CircuitPython is a derivative maintained by Adafruit that is geared toward beginners and its own hardware boards. Both let developers write and test device code in Python instead of C, which makes prototyping and teaching electronics faster. They are used for hobbyist hardware, education, and early product development on boards such as the Raspberry Pi Pico and ESP32."
+  },
+  "Modbus": {
+    "terms": "modbus",
+    "text": "Modbus is a long-standing communication protocol that lets industrial devices such as sensors, controllers, meters, and inverters exchange data. It runs over serial links like RS-485 (Modbus RTU) or over Ethernet (Modbus TCP), with one device polling others for register values. It is used in factory automation, energy and solar equipment, and building systems, and open-source libraries connect it to Linux, microcontrollers, Home Assistant, and Node-RED."
+  },
+  "PLCs": {
+    "terms": "plc, plcs",
+    "text": "A PLC, or programmable logic controller, is a rugged industrial computer that reads sensors and switches, runs control logic, and drives equipment such as motors, valves, and conveyor lines. It is widely used in factories, utilities, and other infrastructure to automate machinery and processes. PLCs are programmed with standardized languages such as ladder logic and structured text, and vendors include Siemens, Rockwell Automation, and Mitsubishi. Open hardware and software projects also target PLC programming and communication, and their security is a recurring concern in critical infrastructure."
+  },
+  "Digital twins": {
+    "terms": "digital twin, digital twins",
+    "text": "A digital twin is a virtual model of a physical object, system, or process that is kept in sync with real-world data, usually from sensors or operational records. Organizations use them to monitor equipment, simulate scenarios, and test changes before applying them in the real world. Typical uses include manufacturing and industrial plants, vehicles, buildings and cities, environmental and weather modeling, and healthcare."
+  },
+  "MQTT": {
+    "terms": "mqtt",
+    "text": "MQTT is a lightweight publish-subscribe messaging protocol designed for devices with limited resources or unreliable networks. Devices and applications send messages to topics on a central server called a broker, and other clients subscribe to those topics to receive them. It is widely used in Internet of Things systems such as sensors, smart home devices, and industrial equipment, and it is often compared with or connected to platforms like Kafka. Open-source brokers such as Mosquitto and client libraries for many languages implement the protocol."
+  },
+  "Zigbee": {
+    "terms": "zigbee",
+    "text": "Zigbee is a low-power wireless networking standard, maintained by the Connectivity Standards Alliance, that lets small devices such as light bulbs, sensors, switches, and locks talk to each other over a mesh network. It is mainly used in smart homes and building automation, where devices relay messages for one another and run for long periods on batteries. Open-source bridges such as Zigbee2MQTT connect Zigbee devices to home automation platforms like Home Assistant, Domoticz, and ioBroker."
+  },
+  "Bluetooth LE": {
+    "terms": "ble, bluetooth low energy",
+    "text": "Bluetooth Low Energy (BLE) is a short-range wireless standard designed for devices that must run for long periods on very little power, such as a coin cell battery. It is used in sensors, wearables, smart locks, medical and fitness devices, and home automation gear, which typically exchange small amounts of data with a phone or hub. Developers work with it through chip vendor SDKs, the GATT data model, and libraries that connect BLE devices to apps and smart home platforms."
+  },
+  "Home Assistant": {
+    "terms": "home assistant, homeassistant",
+    "text": "Home Assistant is an open-source home automation platform that runs on local hardware such as a small server or Raspberry Pi. It connects smart home devices from many different manufacturers, including lights, sensors, doorbells, and appliances, into a single interface. Users build automations and dashboards that run locally, which keeps data in the home rather than depending on vendor clouds. A large ecosystem of community-built integrations and add-ons extends it to new devices and services."
+  },
+  "3D printing": {
+    "terms": "3d printing, 3d printer",
+    "text": "3D printing, also called additive manufacturing, is a way of making physical objects by building them up layer by layer from a digital design, most often by melting plastic filament through a heated nozzle. People use it for prototyping, custom and replacement parts, hobby projects, and small-batch production. The surrounding software includes slicers that turn 3D models into printer instructions and web tools such as OctoPrint for monitoring and controlling printers remotely."
+  },
+  "Robotics": {
+    "terms": "robotics, robot, robots",
+    "text": "Robotics is the field of designing, building, and programming machines that can sense their surroundings and carry out physical tasks, either on their own or under human direction. Robots range from industrial arms and agricultural machines to home assistants and construction equipment, and are increasingly paired with AI models that help them learn new skills. The software side often relies on frameworks such as ROS and on open-source control code for hobby, research, and competition robots."
+  },
+  "Humanoid robots": {
+    "terms": "humanoid",
+    "text": "Humanoid robots are machines built with a human-like body, usually two legs, two arms, and a head or torso, so they can work in spaces designed for people. Companies are developing them for tasks such as factory assembly, logistics, and infrastructure maintenance, and researchers also use them to study locomotion and manipulation. The work spans hardware like actuators, control software including reinforcement learning and vision-language-action models, and simulation and path-planning tools."
+  },
+  "ROS 2": {
+    "terms": "ros2, ros 2",
+    "text": "ROS 2 (Robot Operating System 2) is an open-source software framework for building robots. It provides a messaging system that lets separate software components communicate, along with tools for hardware control, data recording, visualization, and coordinate transforms. Robotics companies, researchers, and educators use it to develop applications such as agricultural robots, mobile robots, and sensor-fusion systems. It is a redesign of the original ROS, with the goal of supporting production and real-time use."
+  },
+  "LeRobot": {
+    "terms": "lerobot",
+    "text": "LeRobot is an open-source library from Hugging Face for robot learning, built on PyTorch. It provides pretrained models, datasets, and training and evaluation tools so developers can teach robots tasks through machine learning, including imitation learning from human demonstrations. It also supports low-cost hobbyist and research robot arms, which lowers the cost of experimenting with AI-driven robotics."
+  },
+  "Gazebo": {
+    "terms": "gazebo",
+    "text": "Gazebo is an open-source robotics simulator that lets engineers model robots and virtual environments and test them with realistic physics, sensors, and rendering. It is commonly used alongside ROS (Robot Operating System) to develop and check robot software, including drones and mobile robots, before running it on real hardware. Related projects supply plugins, release tooling, and integrations with flight controllers such as PX4."
+  },
+  "NVIDIA Isaac": {
+    "terms": "isaac sim, isaac lab, isaacsim, isaaclab",
+    "text": "Isaac Sim is NVIDIA's robotics simulation application, built on the Omniverse platform, that creates physically accurate virtual environments for designing, testing, and training robots. Isaac Lab is an open-source framework built on top of Isaac Sim for robot learning, used to train control policies with techniques such as reinforcement and imitation learning on GPU-accelerated simulations. Teams use them to develop and validate robot software, including arms, mobile robots, and humanoids, before deploying to real hardware."
+  },
+  "MuJoCo": {
+    "terms": "mujoco",
+    "text": "MuJoCo (Multi-Joint dynamics with Contact) is a physics simulation engine for modeling articulated bodies and their contact with the world. Originally a commercial product, it was acquired and open-sourced by DeepMind. Robotics and machine learning teams use it to simulate robots, test control algorithms, and train reinforcement learning agents without physical hardware. Related projects add bindings, ROS integration, GPU acceleration, and model predictive control on top of it."
+  },
+  "Drones": {
+    "terms": "drone, drones",
+    "text": "Drones are unmanned aircraft that are flown remotely or fly autonomously, usually with onboard cameras, sensors and flight-control software. They are used for aerial photography and video, mapping and surveying, package delivery, research, public safety and military operations. Their use is also shaped by aviation rules and privacy debates, and developers build open-source flight control, swarm coordination and tracking software for them."
+  },
+  "PX4": {
+    "terms": "px4",
+    "text": "PX4 is an open-source autopilot software stack that controls drones and other unmanned vehicles, including multicopters, fixed-wing aircraft, VTOL aircraft, and ground vehicles. It handles flight control, sensor processing, and navigation, and runs on dedicated flight controller hardware using the NuttX real-time operating system. Companies, researchers, and hobbyists use it as a base for building commercial, research, and custom drone products, and many hardware vendors maintain their own forks of the firmware."
+  },
+  "ArduPilot": {
+    "terms": "ardupilot",
+    "text": "ArduPilot is an open-source autopilot software suite that runs on flight controller hardware to guide unmanned vehicles. It supports multirotor drones, fixed-wing aircraft, helicopters, rovers, boats, and submarines, handling stabilization, navigation, and mission automation. It is used by hobbyists, researchers, and commercial drone makers, and comes with ground control tools, log analysis utilities, and a custom firmware builder for configuring and tuning vehicles."
+  },
+  "Self-driving": {
+    "terms": "self driving, autonomous driving",
+    "text": "Self-driving, or autonomous driving, refers to vehicle technology that uses sensors, cameras, software, and machine learning to steer, brake, and navigate with little or no human input. It is developed by automakers and technology companies such as Tesla, Waymo, and Mercedes for driver-assistance features and robotaxi services. Developers and students also build related simulation environments, data pipelines, and perception and planning models, often as research or coursework projects."
+  },
+  "Lidar": {
+    "terms": "lidar",
+    "text": "Lidar (light detection and ranging) is a sensing technology that measures distance by firing laser pulses and timing how long the reflections take to return, producing a detailed 3D map of the surroundings. It is used in self-driving and driver-assistance systems, in aerial and ground surveying, in forestry and archaeology to map terrain and structures, and in robotics for navigation and localization. Some phones and tablets also include small lidar sensors for scanning spaces and objects."
+  },
+  "SLAM": {
+    "terms": "slam",
+    "text": "SLAM stands for simultaneous localization and mapping, a robotics and computer vision technique in which a device such as a robot, drone, or headset builds a map of an unfamiliar environment while tracking its own position within it. It uses data from cameras, lidar, or inertial sensors. Typical uses include autonomous vehicles, warehouse and delivery robots, drones, and augmented and virtual reality. Recent work combines SLAM with newer 3D scene representations such as NeRF and Gaussian splatting."
+  },
+  "Autoware": {
+    "terms": "autoware",
+    "text": "Autoware is an open-source software stack for self-driving vehicles, built on the ROS 2 robotics framework and maintained by the Autoware Foundation. It bundles modules for perception, localization, planning, and vehicle control, so developers can build and test autonomous driving systems. Automakers, research labs, and robotics companies such as TIER IV use it for autonomous vehicle development and prototyping."
+  },
+  "Kubernetes": {
+    "terms": "kubernetes, k8s",
+    "text": "Kubernetes (often abbreviated k8s) is an open-source system for deploying, scaling, and managing containerized applications across clusters of servers. Organizations use it to automate tasks such as scheduling workloads, routing network traffic, rolling out updates, and restarting failed services. It originated at Google and is now maintained under the Cloud Native Computing Foundation, and it runs both on cloud providers and on company-owned hardware."
+  },
+  "Docker": {
+    "terms": "docker",
+    "text": "Docker is a platform for packaging software and its dependencies into containers, which are lightweight, portable units that run the same way on a developer's laptop, a company server, or a cloud provider. Teams use it to build, share, and deploy applications consistently, often through image registries such as Docker Hub and tools like Docker Desktop and Docker Compose. It also underpins much of modern deployment and software distribution, and alternatives such as Podman and Rancher Desktop work with the same container approach."
+  },
+  "Serverless": {
+    "terms": "serverless, aws lambda, cloudflare workers",
+    "text": "Serverless computing is a cloud model where developers deploy code or functions and the provider runs, scales, and bills for them per use, without the customer managing servers. AWS Lambda and Cloudflare Workers are two such platforms, and the same approach is also applied to databases such as serverless Postgres. Teams use it for web backends, APIs, data processing, and event-driven tasks, and frameworks like the Serverless Framework and SST help define and deploy these applications."
+  },
+  "MicroVMs": {
+    "terms": "firecracker, kvm, qemu",
+    "text": "MicroVMs are small, fast-starting virtual machines that isolate workloads more strongly than containers, and the terms here cover the open-source tools behind them. KVM is the Linux kernel feature that lets a server run virtual machines at near-native speed, and QEMU is a machine emulator and virtualizer that often uses KVM for acceleration. Firecracker, built on KVM, starts lightweight microVMs and is used mainly for cloud and serverless workloads."
+  },
+  "AWS": {
+    "terms": "aws",
+    "text": "AWS, or Amazon Web Services, is Amazon's cloud computing platform. It rents out computing power, storage, databases, networking, and many other services over the internet, so companies can run applications without owning their own servers. Developers work with it through software development kits, the Cloud Development Kit for defining infrastructure in code, IDE plugins, and a Terraform provider."
+  },
+  "Azure": {
+    "terms": "azure",
+    "text": "Microsoft Azure is Microsoft's cloud computing platform, offering services such as virtual machines, storage, databases, networking, and AI tools delivered over the internet. Organizations use it to host applications, store and analyze data, and run internal systems without owning the underlying hardware. Developers work with it through language-specific SDKs for Go, Java, JavaScript, .NET, and Python, along with REST API specifications and documentation."
+  },
+  "Google Cloud": {
+    "terms": "gcp, google cloud",
+    "text": "Google Cloud Platform (GCP) is Google's public cloud computing service, offering rented infrastructure such as virtual machines, storage, databases, networking, and data analytics, along with managed AI and machine learning tools. Businesses use it to host applications and websites, store and process data, and run internal systems without owning physical servers. It competes with Amazon Web Services and Microsoft Azure, and Google publishes client libraries in languages such as Python, Java, Go, Node.js, PHP, Ruby, and C++ so developers can work with its services from code."
+  },
+  "Cloudflare": {
+    "terms": "cloudflare",
+    "text": "Cloudflare is a company and platform that provides internet infrastructure services, including a content delivery network, DNS, DDoS protection, and web security that sit in front of websites and applications. It also offers developer tools such as Workers, a serverless platform for running code at the edge of its global network. Organizations use it to speed up and protect their sites, manage traffic, and deploy applications without running their own servers."
+  },
+  "eBPF": {
+    "terms": "ebpf",
+    "text": "eBPF is a technology that lets programs run safely inside the operating system kernel, originally Linux, without changing kernel source code or loading custom kernel modules. Teams use it for network observability and traffic filtering, security monitoring, performance troubleshooting, and replacing proxy sidecars in service meshes. Microsoft maintains a port that brings eBPF to Windows, and libraries such as cilium/ebpf let developers write and load eBPF programs from Go."
+  },
+  "WireGuard": {
+    "terms": "wireguard",
+    "text": "WireGuard is an open-source VPN protocol and software that creates encrypted tunnels between computers, servers, and devices. It is designed to be simpler and faster than older options such as OpenVPN and IPsec, and it uses a small codebase with modern cryptography. It is built into the Linux kernel and has implementations for Windows, Apple platforms, embedded hardware, and user-space programs written in languages such as Rust. Organizations and individuals use it to connect remote offices, secure remote access to private networks, run self-hosted VPN servers, and power commercial VPN services."
+  },
+  "Tailscale": {
+    "terms": "tailscale",
+    "text": "Tailscale is a networking product that builds a private, encrypted network, often called a VPN or mesh network, between a person's or company's devices and servers, built on the WireGuard protocol. It lets teams connect laptops, phones, cloud machines, and home or office equipment as if they were on one local network, without opening ports to the public internet. Common uses include secure remote access to internal services, SSH access to servers, sharing selected services over the internet, and routing traffic through exit nodes. The company behind it also publishes open-source clients, integrations such as a Terraform provider, and apps for platforms like Android and macOS."
+  },
+  "QUIC/HTTP/3": {
+    "terms": "quic, http3",
+    "text": "QUIC is a network transport protocol built on UDP that provides encrypted, multiplexed connections with faster setup and fewer delays from lost packets than TCP with TLS. HTTP/3 is the latest version of HTTP and runs on top of QUIC. Together they are used to deliver web pages, APIs, and streaming media, and to tunnel other traffic such as SSH. Implementations exist in many languages, including Go, Rust, and Java, and are used in servers, proxies, and CDNs."
+  },
+  "Service mesh": {
+    "terms": "service mesh, istio, linkerd",
+    "text": "A service mesh is an infrastructure layer that manages communication between the services of a distributed application, typically in Kubernetes environments. It handles traffic routing, encrypted connections between services, access policies, and monitoring without requiring changes to application code. Istio and Linkerd are two widely used open source service mesh projects, and they traditionally work by running a small proxy alongside each service. Newer approaches, such as those based on eBPF, aim to deliver similar features with less per-service overhead."
+  },
+  "Object storage (S3)": {
+    "terms": "s3, object storage, minio",
+    "text": "Object storage is a way of storing data as discrete objects, such as files and their metadata, in flat containers called buckets, accessed over a web API instead of through a traditional file system. Amazon S3 is the original cloud service, and its API has become a de facto standard that other products copy. MinIO, Garage, and Cloudflare R2 offer S3-compatible storage that can be self-hosted or run as a cloud service. Organizations use it for backups, media files, data lakes, and application assets."
+  },
+  "Ceph": {
+    "terms": "ceph",
+    "text": "Ceph is an open-source distributed storage system that pools many servers into a single, scalable storage cluster. It provides block storage for virtual machines, object storage compatible with the S3 interface, and a shared file system from the same platform. Organizations use it to build private clouds and to supply persistent storage for Kubernetes through projects such as Rook, running on ordinary commodity hardware."
+  },
+  "ZFS": {
+    "terms": "zfs",
+    "text": "ZFS is an open-source file system and volume manager that combines storage management and data protection in one layer. It provides features such as snapshots, replication, checksumming to detect data corruption, built-in RAID-style redundancy (RAID-Z), and data compression. It is commonly used in network-attached storage, servers, and backup systems, and the OpenZFS project maintains its main implementation across operating systems like Linux and FreeBSD."
+  },
+  "Postgres": {
+    "terms": "postgres, postgresql",
+    "text": "PostgreSQL, often called Postgres, is an open-source relational database system that stores data in tables and is queried with SQL. Organizations use it as the main database behind applications, for analytics, and sometimes for jobs like message queues or caching. It is typically run on its own servers, through managed cloud services, or in containers with tools such as Kubernetes operators, and it can be extended with add-ons."
+  },
+  "MySQL": {
+    "terms": "mysql, mariadb",
+    "text": "MySQL and MariaDB are open-source relational database management systems that store data in tables and are queried with SQL. MariaDB began as a fork of MySQL and remains largely compatible with it. Organizations use them as the database behind web applications, online services, and internal business systems, often running them on Kubernetes or alongside tools for clustering, proxying, and schema management."
+  },
+  "SQLite": {
+    "terms": "sqlite",
+    "text": "SQLite is a lightweight, open-source relational database engine that runs inside an application rather than as a separate server, storing an entire database in a single file. It uses standard SQL and is widely used in mobile apps, desktop software, web applications, and embedded devices, as well as for analyzing and sharing datasets. Its wide use comes from being simple to set up and needing no administration, and a large ecosystem of wrappers, editors, and extensions surrounds it."
+  },
+  "MongoDB": {
+    "terms": "mongodb",
+    "text": "MongoDB is a document-oriented NoSQL database that stores data as flexible, JSON-like documents instead of rows and columns in fixed tables. Companies use it as the data store for web and mobile applications, especially when data structures change often. It is available as open-source-licensed server software and as MongoDB Atlas, a managed cloud service, with official drivers, a graphical tool called Compass, and command-line tooling. Alternatives such as FerretDB offer compatibility with its protocol."
+  },
+  "Redis": {
+    "terms": "redis, valkey",
+    "text": "Redis is an open-source, in-memory data store that keeps data in RAM so it can be read and written very quickly. Teams commonly use it as a cache, a session store, a message broker, and a database for real-time features such as leaderboards and queues. Valkey is a community-maintained fork of Redis, created under the Linux Foundation after Redis changed its licensing, and it serves the same purposes with a largely compatible interface."
+  },
+  "Vector databases": {
+    "terms": "vector database, vector db, pgvector, qdrant, milvus, chromadb, weaviate",
+    "text": "A vector database is a system that stores and searches vectors, which are lists of numbers (embeddings) that represent the meaning of text, images, or other data. Instead of matching exact keywords, it finds items that are mathematically closest to a query, which supports semantic search, recommendations, and retrieval of context for AI applications. Dedicated products include Qdrant, Milvus, Weaviate, and Chroma, while pgvector adds the same capability to PostgreSQL."
+  },
+  "Graph databases": {
+    "terms": "neo4j, graph database",
+    "text": "Graph databases store data as nodes and the relationships between them, rather than as rows in tables, which makes it efficient to query highly connected data. Neo4j is the best-known commercial graph database and uses the Cypher query language, with tools such as APOC procedures, language drivers, and dashboards around it. Teams use graph databases for things like recommendation engines, fraud detection, knowledge graphs, and increasingly to supply connected context to AI applications. Other products and approaches, such as SurrealDB, HelixDB, and graph extensions on Postgres, cover similar use cases."
+  },
+  "Distributed SQL": {
+    "terms": "cockroachdb, tidb, yugabytedb",
+    "text": "CockroachDB, TiDB and YugabyteDB are distributed SQL databases. They spread data across many servers, and often across regions, while keeping the familiar SQL query language and transactional guarantees of traditional relational databases. Companies use them for applications that need to stay available through server or data center failures and to grow beyond a single machine. CockroachDB and TiDB are written mainly in Go, and TiDB is compatible with MySQL."
+  },
+  "Supabase": {
+    "terms": "supabase",
+    "text": "Supabase is an open-source backend platform built around PostgreSQL. It bundles a hosted database with user authentication, file storage, realtime data subscriptions, and serverless edge functions behind a single set of APIs and a web dashboard. Teams use it to build web and mobile applications without assembling and running these backend services themselves, and it can also be self-hosted. It offers client libraries for several languages and a command-line tool for local development and deployment."
+  },
+  "Snowflake": {
+    "terms": "snowflake",
+    "text": "Snowflake is a cloud-based data platform that companies use to store, process, and analyze large amounts of data, mainly for data warehousing, analytics, and increasingly machine learning workloads. It runs on major public clouds and is queried with SQL, with official connectors and drivers for languages and tools such as Python, Java, Node.js, .NET, Kafka, and Terraform. The company behind it also publishes AI models, such as Arctic, and competes with vendors like Databricks."
+  },
+  "Databricks": {
+    "terms": "databricks",
+    "text": "Databricks is a company and cloud data platform that lets organizations store, process, and analyze large amounts of data and build machine learning and AI models in one place. It is built around Apache Spark and a lakehouse approach that combines data warehouse and data lake features. Businesses use it for data engineering, SQL analytics, and training and deploying AI models. It is accessed through developer tools such as a command-line interface, SDKs for Python and Go, a Terraform provider, and a dbt adapter."
+  },
+  "BigQuery": {
+    "terms": "bigquery",
+    "text": "BigQuery is Google Cloud's managed data warehouse for storing and analyzing large datasets with SQL. It runs queries on Google's infrastructure without servers for users to manage, and charges based on the amount of data processed or on reserved capacity. Teams use it for analytics, reporting, and data pipelines, often loading data from sources like PostgreSQL or Kafka and querying it through client libraries, dbt, or Spark connectors."
+  },
+  "ClickHouse": {
+    "terms": "clickhouse",
+    "text": "ClickHouse is an open-source columnar database designed for fast analytical queries on very large datasets. Organizations use it for real-time analytics, log and event data, observability, and time-series workloads, often as an alternative to traditional data warehouses. It can be self-hosted or used as a managed service through ClickHouse Cloud, and it uses SQL for querying."
+  },
+  "DuckDB": {
+    "terms": "duckdb",
+    "text": "DuckDB is an open-source analytical database that runs inside the application process, much like SQLite, but is designed for analytical queries over large tables rather than transactional workloads. It lets people run SQL directly on files such as CSV, JSON, and Parquet without setting up a separate database server. Teams use it for data analysis, data processing pipelines, and geospatial work, and it can be used from languages such as Python, R, and JavaScript."
+  },
+  "Apache Iceberg": {
+    "terms": "iceberg",
+    "text": "Apache Iceberg is an open table format for managing very large analytic datasets stored as files in data lakes, typically in formats such as Parquet. It adds database-like features on top of object storage, including schema changes, transactions, and the ability to query earlier versions of a table. Query engines such as Spark, Trino, and Flink can read and write the same Iceberg tables, which lets organizations use several tools on one copy of their data. It is a core building block of the data lakehouse approach."
+  },
+  "Airflow": {
+    "terms": "airflow",
+    "text": "Apache Airflow is an open-source platform for authoring, scheduling, and monitoring data workflows. Teams define pipelines as Python code, where tasks and their dependencies form a directed acyclic graph, and Airflow runs them on a schedule or trigger. It is commonly used for ETL and data pipelines, analytics jobs, and machine learning workflows. The project is maintained under the Apache Software Foundation and is also offered as a managed service by several cloud and software vendors."
+  },
+  "dbt": {
+    "terms": "dbt",
+    "text": "dbt (data build tool) is an open-source tool, with a hosted commercial version called dbt Cloud, for transforming data inside a data warehouse. Analysts and engineers write SQL select statements, and dbt turns them into tables and views, handles dependencies between them, and adds testing and documentation. It connects to warehouses such as Snowflake and BigQuery through adapters and is commonly used alongside orchestration tools like Dagster and ingestion tools like Fivetran. It is developed by dbt Labs."
+  },
+  "Apache Flink": {
+    "terms": "flink",
+    "text": "Apache Flink is an open-source framework for processing large streams of data in real time, as well as batch data. Companies use it to analyze events as they arrive, such as clickstreams, transactions, and sensor data, and to build pipelines that move and transform data between systems like Kafka and databases. It supports SQL and programming APIs and is often paired with tools such as Debezium and Flink CDC for capturing database changes."
+  },
+  "Data modeling": {
+    "terms": "data modeling, data model, dimensional modeling, star schema",
+    "text": "Data modeling is the practice of defining how information is structured, related, and stored so that software and analysts can use it reliably. It covers designing tables, fields, and relationships for applications and databases, and includes techniques such as dimensional modeling, where a star schema places measurable facts in a central table linked to descriptive dimension tables. Businesses use it to organize data for transactional systems, analytics and reporting, and for shared data standards across domains such as transportation, agriculture, and the environment."
+  },
+  "SQL": {
+    "terms": "sql",
+    "text": "SQL (Structured Query Language) is the standard language for storing, querying, and managing data in relational databases such as PostgreSQL, MySQL, and Microsoft SQL Server. Businesses use it to retrieve and update records, build reports, and run analytics. It is also the subject of security discussions such as SQL injection, where poorly handled input lets attackers run unintended database commands."
+  },
+  "Power BI": {
+    "terms": "power bi, powerbi",
+    "text": "Power BI is Microsoft's business intelligence and data visualization platform. Analysts connect it to sources such as spreadsheets, databases, and cloud services, then build interactive reports and dashboards and share them across an organization. It is commonly used for operational and financial reporting, and it integrates with other Microsoft tools such as Excel, Power Apps, and Azure. Developers can also extend it with custom visuals and automate it through its file formats and APIs."
+  },
+  "Apache Superset": {
+    "terms": "superset",
+    "text": "Apache Superset is an open-source platform for exploring and visualizing data. It connects to SQL databases and data warehouses so analysts and business teams can write queries, build charts, and assemble interactive dashboards. It began at Airbnb and is now an Apache Software Foundation project, and organizations either self-host it or use a managed version from a vendor such as Preset."
+  },
+  "Knowledge graphs": {
+    "terms": "knowledge graph, knowledge graphs",
+    "text": "A knowledge graph is a way of storing information as a network of entities, such as people, products, or documents, linked by labeled relationships. Organizations use it to connect data from many sources, power search and recommendations, and give a consistent view of a domain like a product catalog or a body of research. It is also increasingly paired with large language models, for example to extract structured facts from unstructured text or to supply context in retrieval-augmented generation systems."
+  },
+  "Ontologies": {
+    "terms": "ontology, ontologies",
+    "text": "An ontology, in computing and information science, is a formal, machine-readable model of a domain that defines its concepts, their properties, and the relationships between them. Organizations use ontologies to standardize vocabulary and link data across systems, for example in biomedical research (such as the Gene Ontology), energy, manufacturing, media production, and knowledge graphs. They are commonly written in languages like OWL and RDF and built with tools such as Protégé, and they support data integration, search, and reasoning over structured information."
+  },
+  "RDF & SPARQL": {
+    "terms": "rdf, sparql",
+    "text": "RDF (Resource Description Framework) is a W3C standard for representing data as a graph of subject-predicate-object statements, which makes it easy to link and merge information from different sources. SPARQL is the companion query language used to search and update RDF data, much as SQL is used for relational databases. Together they underpin the Semantic Web and linked data, and are used for knowledge graphs, data integration, and publishing structured data in areas such as research, government, and life sciences."
+  },
+  "pandas": {
+    "terms": "pandas",
+    "text": "pandas is an open-source Python library for working with tabular and time-series data. It provides the DataFrame, a table-like structure that lets analysts load, clean, filter, reshape, and summarize data from sources such as CSV files, Excel spreadsheets, and databases. It is widely used in data analysis, data science, and machine learning workflows, often inside Jupyter notebooks, and a number of related tools build on it or offer faster or more visual alternatives."
+  },
+  "Jupyter": {
+    "terms": "jupyter",
+    "text": "Jupyter is an open-source project that provides interactive notebooks, which are documents combining live code, output, charts, and written explanation in one place. Data analysts, scientists, and engineers use it to explore data, prototype models, teach programming, and share reproducible analyses, most often with Python. The ecosystem includes the classic Notebook interface, the JupyterLab environment, and related tools for publishing notebooks as books or articles and for working with them inside editors like VS Code."
+  },
+  "REST/OpenAPI": {
+    "terms": "openapi, swagger, rest api, restful",
+    "text": "OpenAPI (formerly known as Swagger) is a standard format for describing web APIs, typically REST APIs, in a machine-readable file that lists endpoints, inputs, outputs, and authentication. Teams use these specifications to generate interactive documentation, client libraries, server code, and tests, and to keep API design consistent across services. REST is the broader architectural style for building web APIs over HTTP, and OpenAPI is the most common way to document APIs built that way."
+  },
+  "GraphQL": {
+    "terms": "graphql",
+    "text": "GraphQL is a query language and runtime for APIs that lets a client request exactly the data it needs from a single endpoint, instead of calling many fixed endpoints. Servers define a typed schema describing available data, and clients send queries against it. It is used to connect web and mobile applications to databases and backend services, and it is implemented in many languages, with gateways, database extensions, and hosted platforms built around it."
+  },
+  "gRPC": {
+    "terms": "grpc, protobuf",
+    "text": "gRPC is an open-source framework for remote procedure calls, which lets one service call functions on another over the network using HTTP/2. Protocol Buffers (protobuf) is a compact binary format and interface definition language for describing and serializing structured data, and it is the default way gRPC defines its services and messages. Together they are commonly used for communication between backend microservices, with code generated for many languages such as Go, Java, C++, and TypeScript."
+  },
+  "WebSockets": {
+    "terms": "websocket, websockets",
+    "text": "WebSocket is a communication protocol that keeps a single, long-lived connection open between a browser or app and a server, so either side can send messages at any time. It is used for real-time features such as chat, live dashboards, notifications, multiplayer games, and streaming market data. Libraries for it exist in many languages, including Python, Rust, JavaScript, and Java. Teams often weigh it against alternatives like Server-Sent Events and long-polling, mainly on cost and scaling complexity."
+  },
+  "Webhooks": {
+    "terms": "webhook, webhooks",
+    "text": "Webhooks are a way for one software system to notify another in real time by sending an HTTP request to a pre-registered URL whenever an event occurs, such as a payment completing or code being pushed. They let applications react to events without repeatedly polling for changes. Businesses use them to connect services, trigger automations, and sync data between platforms like payment processors, code hosts, and identity systems. A range of tools exists for sending, receiving, and securing webhook traffic."
+  },
+  "Kafka": {
+    "terms": "kafka",
+    "text": "Apache Kafka is an open-source distributed event streaming platform. It stores and moves large streams of records between systems in real time, acting as a durable, high-throughput message log. Companies use it to connect applications, move data between databases and services, and process events as they happen, such as for analytics, monitoring, and data pipelines."
+  },
+  "RabbitMQ": {
+    "terms": "rabbitmq",
+    "text": "RabbitMQ is an open-source message broker that sits between applications and passes messages from one service to another. Teams use it to queue work, decouple services, and distribute events or tasks across systems. It supports several messaging protocols and, in newer versions, streams for retaining and replaying large volumes of messages. Client libraries exist for languages such as Java and .NET, and it can be run on Kubernetes using an operator."
+  },
+  "NATS": {
+    "terms": "nats.io, nats",
+    "text": "NATS is an open-source messaging system that lets applications and services exchange data in real time. It supports publish/subscribe, request/reply, and persistent streaming through its JetStream feature, and it runs in cloud, edge, and on-premises environments. Teams use it to connect microservices, move event and device data, and as an alternative to message brokers such as Kafka or RabbitMQ. The server is written in Go, and official client libraries exist for many languages including Go, Java, Rust, C, and .NET."
+  },
+  "MCP": {
+    "terms": "mcp, model context protocol",
+    "text": "The Model Context Protocol (MCP) is an open standard, introduced by Anthropic, that defines how AI applications and language-model assistants connect to external tools, data sources, and services. Developers build MCP servers that expose capabilities such as databases, browsers, or cloud APIs, and AI clients like Claude, Cursor, and VS Code can call them through a common interface. Companies use it to give AI assistants access to internal systems without writing custom integrations for each one. Discussion around it also covers security risks, such as data leakage through poorly scoped servers."
+  },
+  "A2A": {
+    "terms": "a2a, agent2agent",
+    "text": "A2A, short for Agent2Agent, is an open protocol that lets AI agents built by different vendors or on different frameworks discover each other and exchange tasks and messages in a standard way. Google introduced it and later donated it to the Linux Foundation, and it is maintained with SDKs for languages such as Python, JavaScript, Go, and Java. Companies use it to connect separate AI agents into multi-agent workflows, and it is often discussed alongside MCP, which connects agents to tools and data rather than to other agents."
+  },
+  "n8n": {
+    "terms": "n8n",
+    "text": "n8n is a workflow automation platform that lets teams connect apps, APIs, and databases by building automated workflows on a visual, node-based canvas. It is used to automate tasks such as moving data between business tools, triggering actions from events, and building AI-driven processes that call language models. It can be self-hosted or run as a hosted cloud service, and it allows custom code for more technical users. Its source is available under a fair-code license rather than a traditional open-source one."
+  },
+  "OpenAI GPT": {
+    "terms": "openai, chatgpt, gpt",
+    "text": "OpenAI is an artificial intelligence company whose GPT models are large language models that generate and interpret text, and ChatGPT is its conversational assistant built on those models. Businesses and developers use them through the chat product and through an API for tasks such as drafting content, answering questions, summarizing documents, writing code, and powering automated agents. Many open-source projects build on or around these models, including browser extensions for ChatGPT, editor integrations, coding tools, and autonomous agent frameworks."
+  },
+  "Claude": {
+    "terms": "claude, anthropic",
+    "text": "Claude is a family of large language models built by Anthropic, an AI company, and offered through a chat assistant and a developer API. Businesses and developers use it for writing, summarizing, analyzing documents, answering questions, and generating code. Related tools include Claude Code, a coding assistant that works in the terminal, and official Python and TypeScript SDKs for building Claude into other software."
+  },
+  "Gemini": {
+    "terms": "gemini",
+    "text": "Gemini is Google's family of large language models, which can work with text, images, audio, video, and code. Businesses and developers use it through Google's APIs and products to summarize and extract information from documents, generate content and code, and analyze media such as video. It is also available in tools like the Gemini CLI, an open-source command-line assistant for software development tasks."
+  },
+  "Llama": {
+    "terms": "llama, -llama.cpp, -llamacpp, -llama index, -llamaindex",
+    "text": "Llama is a family of large language models released by Meta, first as LLaMA in 2023 and followed by Llama 2, Llama 3 and Llama 4, including Code Llama for programming tasks. Meta distributes the model weights for download, so organizations can run them on their own hardware, fine-tune them on their own data, and build chatbots, coding assistants and other AI applications. Surrounding projects such as Llama Stack, LLaMA-Factory and the Llama cookbook provide tooling for deploying and customizing the models."
+  },
+  "DeepSeek": {
+    "terms": "deepseek",
+    "text": "DeepSeek is a family of large language models and related AI tools developed by the Chinese AI lab DeepSeek, with many models released as open-weight. The lineup includes general-purpose chat models such as V3, reasoning models such as R1, and models for image generation and optical character recognition. Businesses and developers use them through hosted APIs or run them on their own hardware for tasks like coding assistance, document analysis, and chatbots. The lab also publishes supporting software, such as libraries for efficient model training and inference."
+  },
+  "PyTorch": {
+    "terms": "pytorch",
+    "text": "PyTorch is an open-source machine learning framework for Python, used to build, train, and deploy neural networks. It provides tensor computation with GPU acceleration and automatic differentiation, and is widely used for deep learning research and for production work such as language models, image generation, and recommendation systems. A surrounding ecosystem of libraries covers areas like high-level training loops (PyTorch Lightning), graph neural networks, reinforcement learning, on-device inference (ExecuTorch), and running on TPUs (PyTorch/XLA)."
+  },
+  "JAX": {
+    "terms": "jax",
+    "text": "JAX is an open-source Python library from Google for numerical computing and machine learning research. It offers a NumPy-style interface and adds automatic differentiation, just-in-time compilation through XLA, and vectorization, so the same code can run on CPUs, GPUs, and TPUs. It is commonly used to build and train neural networks, run large-scale model training and inference, and write high-performance scientific and reinforcement learning code. A number of libraries and toolkits are built on top of it."
+  },
+  "Hugging Face": {
+    "terms": "hugging face, huggingface",
+    "text": "Hugging Face is a company and platform for sharing and using machine learning models and datasets. Its hub hosts models from many organizations, and its open-source libraries, such as Transformers, Diffusers, Datasets, and Accelerate, are used to download, train, fine-tune, and run those models. Teams use it to build AI features in areas like text, image, and scientific data, and to serve models through tools like Text Generation Inference."
+  },
+  "vLLM": {
+    "terms": "vllm",
+    "text": "vLLM is an open-source library for running large language models and serving them to many users efficiently. It uses a memory management technique called PagedAttention, along with request batching, to get more output from the same GPU hardware at lower cost. Teams use it to host models behind an API in production, and it has been adapted for several kinds of hardware, including NVIDIA and AMD GPUs, Intel Gaudi, and Google TPUs."
+  },
+  "Ollama": {
+    "terms": "ollama",
+    "text": "Ollama is an open-source tool for downloading and running large language models on a user's own computer instead of through a cloud service. It provides a command-line interface and a local API, along with desktop apps and Python and JavaScript libraries, so developers can build applications on top of models such as Llama and Gemma. It runs on macOS, Windows, and Linux and supports Apple Silicon and AMD graphics hardware. Organizations and individuals use it to keep data on local machines, experiment with models, and prototype AI features."
+  },
+  "llama.cpp": {
+    "terms": "llama.cpp, llamacpp",
+    "text": "llama.cpp is an open-source software library written in C/C++ for running large language models, originally Meta's LLaMA, on local hardware instead of in the cloud. It uses quantization to shrink models so they fit in limited memory, and it supports CPUs, Apple Silicon, and GPUs through backends such as CUDA and Vulkan. Developers and organizations use it to run and embed language models on laptops, servers, and edge devices, and it includes a command-line tool and a web server interface."
+  },
+  "AI agents": {
+    "terms": "ai agent, ai agents, agentic",
+    "text": "AI agents are software systems built on large language models that can pursue a goal on their own by planning steps, calling tools, and acting on external systems, rather than just answering a single prompt. \"Agentic\" describes this style of AI behavior. They are used mainly for coding tasks such as writing code and opening pull requests, and also for automating workflows and operations like forecasting or developer tooling. Because they can take real actions, such as changing code or databases, they also raise questions about oversight and safety."
+  },
+  "LangChain": {
+    "terms": "langchain",
+    "text": "LangChain is an open-source framework for building applications powered by large language models. It provides components for connecting models to external data, tools, and prompts, and for chaining steps together into workflows such as chatbots, document question answering, and autonomous agents. It is available in Python and JavaScript, and the same organization also maintains related tools for agent orchestration (LangGraph) and for monitoring and testing LLM applications (LangSmith)."
+  },
+  "RAG": {
+    "terms": "rag, retrieval augmented generation",
+    "text": "Retrieval-augmented generation (RAG) is a technique that pairs a large language model with a search step. Relevant documents are first retrieved from a company's own data, often using vector search or a database, and are then supplied to the model so its answers draw on that material. Teams use it to build question-answering tools, documentation assistants, and chat interfaces over private or frequently changing content without retraining the model."
+  },
+  "Fine-tuning": {
+    "terms": "fine tuning, finetuning",
+    "text": "Fine-tuning is a machine learning technique in which an existing pretrained model, such as a large language model or an image-generation model, is trained further on a smaller, task-specific dataset. Organizations use it to adapt a general-purpose model to a particular domain, style, or task, such as medical advice, a specific language, or music generation. Methods like LoRA and QLoRA reduce the memory and compute needed by updating only a small number of parameters, which makes fine-tuning practical on modest hardware. It is often considered as an alternative or complement to retrieval-based approaches that supply information to a model at query time."
+  },
+  "Reinforcement learning": {
+    "terms": "reinforcement learning, rlhf",
+    "text": "Reinforcement learning is a branch of machine learning in which a software agent learns to make decisions by taking actions in an environment and receiving rewards or penalties, improving its strategy through trial and error. It is used for robotics control, game playing, optimizing algorithms, and managing complex systems such as industrial processes. RLHF, or reinforcement learning from human feedback, is a variant that trains a reward signal from human preferences and is widely used to fine-tune large language models so their responses better match what people want."
+  },
+  "Python": {
+    "terms": "python",
+    "text": "Python is a general-purpose programming language known for readable syntax and a large ecosystem of libraries. It is used for web development, data analysis, automation, scientific computing, and machine learning, and many cloud and software vendors publish Python SDKs for their services. The reference implementation is CPython, and surrounding tools such as package managers and type checkers support development in the language."
+  },
+  "TypeScript": {
+    "terms": "typescript",
+    "text": "TypeScript is a programming language developed by Microsoft that builds on JavaScript by adding static type checking. Developers write TypeScript, and a compiler checks it for type errors and converts it into plain JavaScript that runs in browsers and in server environments such as Node.js. Teams use it to catch mistakes earlier and to make large codebases easier to maintain. It has a surrounding ecosystem of tools, such as linters and software development kits (SDKs) for various services."
+  },
+  "Rust": {
+    "terms": "rust",
+    "text": "Rust is a general-purpose programming language designed for building fast, reliable software, with a compiler that enforces memory safety without a garbage collector. It is used for systems software such as operating system kernels and browsers, as well as command-line tools, terminals, desktop applications, games, and networked services. Its ecosystem includes the Cargo build tool and the crates.io package registry, and it can interoperate with other languages through bindings."
+  },
+  "Go": {
+    "terms": "golang",
+    "text": "Go, often called Golang, is an open-source programming language created at Google. It is a compiled, statically typed language with built-in support for concurrency and a standard toolchain for building and testing code. It is commonly used for network services, cloud infrastructure, command-line tools, and databases."
+  },
+  "Zig": {
+    "terms": "zig",
+    "text": "Zig is a general-purpose systems programming language and toolchain, maintained by the Zig Software Foundation as an open-source project. It is designed for writing low-level software such as runtimes, operating system components, game engines, and embedded programs, with manual memory management and explicit control over behavior. The Zig compiler can also compile C and C++ code and build for many target platforms, so it is sometimes used as a cross-compiling build tool for existing projects."
+  },
+  "Java": {
+    "terms": "java",
+    "text": "Java is a general-purpose programming language, along with the JDK and the Java Virtual Machine that compile and run its programs. It is widely used to build enterprise back-end systems, web services, Android apps, and cloud software. Many vendors, including Microsoft, Amazon, and Datadog, publish Java SDKs and tools so developers can work with their services from Java code."
+  },
+  "C++": {
+    "terms": "c++, cpp",
+    "text": "C++ is a general-purpose programming language that extends C with features such as classes, templates, and manual memory control. It is used where performance and close hardware access matter, including game engines, operating systems, databases, and embedded software. It is also used for cloud service client libraries and for running AI language models locally, as in llama.cpp. Discussion around it often concerns its safety trade-offs and newer alternatives or successors such as Rust, Carbon, and Cppfront."
+  },
+  "Kotlin": {
+    "terms": "kotlin",
+    "text": "Kotlin is a statically typed programming language developed by JetBrains that runs on the Java Virtual Machine and is fully interoperable with Java. It is widely used for building Android apps and server-side software, and it can also be compiled to JavaScript and to native code for sharing logic across platforms. Companies often adopt it to modernize existing Java codebases and to write more concise code."
+  },
+  "Swift": {
+    "terms": "swift",
+    "text": "Swift is a programming language created by Apple, first released in 2014 and now developed as an open source project. It is mainly used to build apps for iPhone, iPad, Mac, and other Apple devices, and it is also used for server software and command-line tools. The language comes with a package manager and build tools, and it can now target platforms beyond Apple's, such as Linux and Android."
+  },
+  "Elixir": {
+    "terms": "elixir",
+    "text": "Elixir is a functional programming language that runs on the Erlang virtual machine (BEAM), which is built for systems that must handle many simultaneous connections and stay available. Companies use it mainly for web backends, real-time messaging, and distributed services. Its ecosystem also includes libraries for numerical computing and machine learning, such as Nx, Explorer, and Bumblebee, and the language has been adding a type system in recent releases."
+  },
+  "Node.js": {
+    "terms": "node.js, nodejs",
+    "text": "Node.js is an open-source runtime that lets developers run JavaScript outside the web browser, built on Google's V8 engine. It is mainly used to build web servers, APIs, command-line tools, and automation scripts, and it ships with the npm package ecosystem for sharing code libraries. Many vendors also publish Node.js SDKs, database connectors, and monitoring agents so their services can be used from Node.js applications."
+  },
+  "Deno": {
+    "terms": "deno",
+    "text": "Deno is a runtime for JavaScript and TypeScript, created by the original author of Node.js, that runs code outside the browser on servers and in command-line tools. It runs TypeScript without a separate build step, applies a permission-based security model, and follows web-standard APIs. It ships with built-in tooling for testing, formatting, and dependency management, plus a standard library and web frameworks such as Fresh. It is developed by the company Deno Land and is used for building web services, scripts, and edge-deployed applications."
+  },
+  "WebAssembly": {
+    "terms": "webassembly, wasm",
+    "text": "WebAssembly (often shortened to Wasm) is a compact binary instruction format that lets code written in languages such as C, C++, Rust and others run at near-native speed in web browsers and other runtime environments. It is a standard maintained by the W3C and is commonly used to bring existing software, such as databases, office suites, games and graphics engines, into the browser. It is also used outside the browser, for example in lightweight runtimes for embedded devices, server-side plugins and blockchain smart contracts, where a portable and sandboxed way to run code is useful."
+  },
+  "React": {
+    "terms": "react, reactjs",
+    "text": "React is an open-source JavaScript library, originally created at Facebook (now Meta), for building user interfaces out of reusable components. Developers use it to build interactive web applications, and related projects such as React Native extend the same approach to mobile apps. It is commonly paired with frameworks like Next.js and with component libraries and admin tools built on top of it."
+  },
+  "Vue": {
+    "terms": "vue, vuejs",
+    "text": "Vue (also called Vue.js) is an open-source JavaScript framework for building web user interfaces. Developers use it to create interactive websites and single-page applications from reusable components, and it is often paired with tools like Vite and TypeScript. An ecosystem of component libraries, form tools, and storefront frameworks has grown up around it, and organizations use it for both public-facing sites and internal applications."
+  },
+  "Svelte": {
+    "terms": "svelte, sveltekit",
+    "text": "Svelte is an open-source JavaScript framework for building user interfaces for websites and web apps. Instead of doing most of its work in the browser, it compiles components into small, efficient JavaScript at build time. SvelteKit is its companion application framework, which adds routing, server-side rendering, and deployment tooling for building full websites and web applications. Teams use the two together, along with a growing set of component libraries and utilities."
+  },
+  "Next.js": {
+    "terms": "next.js, nextjs",
+    "text": "Next.js is an open-source web development framework built on React and maintained by Vercel. It lets teams build websites and web applications with features such as server-side rendering, static page generation, file-based routing, and API endpoints in a single codebase. Companies commonly use it for e-commerce storefronts, marketing sites, and dashboards where page speed and search visibility matter."
+  },
+  "Angular": {
+    "terms": "angular",
+    "text": "Angular is an open-source web application framework developed by Google, written in TypeScript. Developers use it to build interactive single-page applications and large front-end interfaces, with built-in tools for routing, forms, and component structure. It is often compared with other front-end frameworks such as React and Vue."
+  },
+  "htmx": {
+    "terms": "htmx",
+    "text": "htmx is a small open-source JavaScript library that lets developers add interactive behavior to web pages using HTML attributes instead of writing custom JavaScript. Elements can send requests to a server and swap the returned HTML into the page, so the server keeps control of rendering. It is commonly used with back-end frameworks such as Django, Spring Boot, and Go web servers, and teams often consider it as a simpler alternative to single-page application frameworks like React."
+  },
+  "Django": {
+    "terms": "django",
+    "text": "Django is an open-source web framework written in Python that provides built-in tools for building database-backed websites and web applications. It includes components for handling URLs, data models, user authentication, forms, and an administrative interface, so teams can avoid writing these pieces from scratch. Businesses use it for everything from content sites and internal tools to SaaS products and APIs. It is maintained by the Django Software Foundation and a community of contributors, and it is often paired with front-end tools such as HTMX or REST add-ons."
+  },
+  "FastAPI": {
+    "terms": "fastapi",
+    "text": "FastAPI is an open-source Python web framework for building APIs. It uses Python type hints and the Pydantic library to validate request data and automatically generate interactive API documentation. Teams use it to build backend services, connect to SQL databases, and serve machine learning models over HTTP. A broad ecosystem of templates and add-ons, such as pagination and database helpers, has grown around it."
+  },
+  "Rails": {
+    "terms": "rails",
+    "text": "Ruby on Rails, often just called Rails, is an open-source web application framework written in the Ruby programming language. It provides ready-made conventions and components for building database-backed websites and web services, covering areas such as routing, data models, page templates, and background jobs. Companies use it to build and maintain products such as software-as-a-service applications, online marketplaces, and internal business tools."
+  },
+  "Laravel": {
+    "terms": "laravel",
+    "text": "Laravel is an open-source web application framework written in PHP, created by Taylor Otwell. It provides built-in tools for routing, database access, authentication, queues, and templating, so development teams can build websites, APIs, and business applications with less custom code. Its ecosystem includes add-ons such as Livewire for interactive interfaces, Octane for faster application serving, and Laravel Cloud for hosting."
+  },
+  "Spring Boot": {
+    "terms": "spring boot, springboot",
+    "text": "Spring Boot is an open-source Java framework, built on the Spring Framework, for creating standalone server applications with minimal setup. It provides sensible defaults, automatic configuration, and an embedded web server, so teams can package and run an application as a single deployable unit. It is commonly used to build web services, REST APIs, and microservices, and it also works with Kotlin. Its ecosystem includes tools for testing, monitoring, and administration."
+  },
+  "Flutter": {
+    "terms": "flutter",
+    "text": "Flutter is an open-source UI toolkit from Google for building applications from a single codebase that run on mobile, web, and desktop. It uses the Dart programming language and draws its own interface rather than relying on each platform's native components. Companies use it to build and maintain apps for iOS, Android, and other platforms with one team. It is also paired with other languages such as Rust, and extended into areas like game engines."
+  },
+  "React Native": {
+    "terms": "react native",
+    "text": "React Native is an open-source framework, created by Meta, for building mobile apps for iOS and Android using JavaScript or TypeScript and the React programming model. Developers write one codebase that renders native user interface components, rather than maintaining separate apps for each platform. It is used by companies and teams that want to share code across platforms, and related projects extend it to Windows and to the web."
+  },
+  "SwiftUI": {
+    "terms": "swiftui",
+    "text": "SwiftUI is Apple's declarative user interface framework for building apps across iOS, iPadOS, macOS, watchOS, and tvOS using the Swift programming language. Developers describe what an interface should look like and how it responds to data, and the framework handles rendering and updates. It is used to build native apps for Apple devices and is often compared with the older UIKit and AppKit frameworks."
+  },
+  "Tauri": {
+    "terms": "tauri",
+    "text": "Tauri is an open-source framework for building desktop applications, and more recently mobile apps, using web technologies such as HTML, CSS, and JavaScript for the interface and Rust for the application's backend. It is commonly used as an alternative to Electron, relying on the operating system's built-in web view rather than bundling a full browser, which typically produces smaller application packages. Teams use it to ship a single codebase to Windows, macOS, Linux, and mobile platforms."
+  },
+  "Electron": {
+    "terms": "electron",
+    "text": "Electron is an open-source framework for building desktop applications using web technologies such as JavaScript, HTML, and CSS. It bundles the Chromium browser engine and Node.js so a single codebase can run on Windows, macOS, and Linux. Companies use it to ship cross-platform desktop apps without writing separate native versions, and a surrounding set of tools like Electron Forge and electron-builder handle packaging and distribution. Alternatives such as Tauri and Wails aim to do similar work with smaller footprints."
+  },
+  "GitHub Copilot": {
+    "terms": "copilot",
+    "text": "GitHub Copilot is an AI coding assistant from GitHub and Microsoft that suggests code and answers questions inside editors such as Visual Studio Code. It is built on large language models trained on large amounts of source code, and developers use it to autocomplete code, generate functions, and get help through a chat interface. Discussion around it has also covered questions about copyright, licensing, and the code used to train it."
+  },
+  "Cursor": {
+    "terms": "cursor",
+    "text": "Cursor is an AI-assisted code editor built as a fork of Visual Studio Code. It lets developers write, edit, and refactor code by chatting with large language models or accepting inline suggestions, and it can run AI agents that make changes across a codebase. It also connects to outside tools through protocols such as MCP, and teams customize its behavior with rule files kept in their repositories."
+  },
+  "Claude Code": {
+    "terms": "claude code",
+    "text": "Claude Code is an AI coding assistant from Anthropic that works from the developer's terminal and connected tools. It uses Claude language models to read a codebase, write and edit code, run commands, and carry out multi-step programming tasks on a developer's behalf. Teams also extend it with plugins, configuration files, templates, and integrations such as a GitHub Action and editor or note-taking tools."
+  },
+  "Vibe coding": {
+    "terms": "vibe coding",
+    "text": "Vibe coding is a way of building software in which a person describes what they want in plain language and an AI model, usually a large language model, writes most or all of the code, often with little manual review of the result. It is used by developers and non-programmers to produce prototypes, small apps, and games quickly. It is often contrasted with more disciplined, agent-assisted practices such as agentic engineering, and with writing code by hand."
+  },
+  "GitHub Actions": {
+    "terms": "github actions",
+    "text": "GitHub Actions is a workflow automation and continuous integration and delivery (CI/CD) service built into GitHub. Teams define workflows in configuration files stored alongside their code, and these run automatically when events such as a code push or pull request occur. Common uses include building and testing software, deploying applications, and automating routine repository tasks. Workflows can reuse shared steps published in a marketplace of actions, and they run on GitHub-hosted or self-hosted machines."
+  },
+  "Jenkins": {
+    "terms": "jenkins",
+    "text": "Jenkins is an open-source automation server used to build, test, and deploy software as part of continuous integration and continuous delivery (CI/CD) workflows. Teams define pipelines in code, often in a file called a Jenkinsfile, and extend the server with a large ecosystem of plugins. It is typically self-hosted and is used to automate repetitive engineering tasks such as compiling code, running test suites, and releasing applications."
+  },
+  "Argo CD": {
+    "terms": "argocd, argo cd",
+    "text": "Argo CD is an open-source continuous delivery tool for Kubernetes that follows the GitOps approach. Teams store the desired state of their applications in Git repositories, and Argo CD compares that against what is running in a cluster and syncs the two. It is used to automate and audit application deployments, manage configuration across multiple clusters, and set up things like preview environments. It is part of the Argo project and is often compared with Flux, another GitOps tool."
+  },
+  "Terraform": {
+    "terms": "terraform",
+    "text": "Terraform is an infrastructure-as-code tool from HashiCorp that lets teams define cloud and on-premises resources in configuration files and then create, change, and version them automatically. It is used to provision servers, networks, databases, and other services across providers such as AWS, Azure, and Google Cloud, and it tracks what it has built in a state file. After HashiCorp changed Terraform's license, the community created OpenTofu as an open-source fork, which is also part of the discussion around it."
+  },
+  "Pulumi": {
+    "terms": "pulumi",
+    "text": "Pulumi is an infrastructure-as-code platform that lets teams define and manage cloud resources using general-purpose programming languages such as TypeScript, Python, Go, and C# rather than a custom configuration language. It supports providers including AWS, Azure, Kubernetes, and DigitalOcean, and is often compared with Terraform. Organizations use it to provision, update, and track cloud infrastructure, and its related services cover secrets and configuration management, drift detection, and scheduled deployments."
+  },
+  "Ansible": {
+    "terms": "ansible",
+    "text": "Ansible is an open-source automation tool for configuring servers, deploying software, and managing infrastructure. Users write tasks in YAML files called playbooks, and Ansible runs them over SSH without needing an agent installed on each machine. It is commonly used by IT and DevOps teams for provisioning, security hardening, and repeatable deployments across many systems. It is maintained by Red Hat, with a large ecosystem of community-contributed modules and collections."
+  },
+  "Nix": {
+    "terms": "nix, nixos",
+    "text": "Nix is an open-source package manager and build system that describes software and its dependencies in a declarative way, so builds can be reproduced reliably across machines. NixOS is a Linux distribution built on Nix, where the entire system configuration is defined in code. Teams use them to create consistent developer environments, build container images, manage servers and laptops, and package software with pinned dependencies."
+  },
+  "OpenTelemetry": {
+    "terms": "opentelemetry",
+    "text": "OpenTelemetry is an open-source, vendor-neutral framework for collecting telemetry data from software, including traces, metrics, and logs. It provides APIs, SDKs, and instrumentation libraries for many programming languages, along with a Collector that receives, processes, and exports this data. Engineering teams use it to monitor application performance and diagnose problems, and to send the data to the observability backend of their choice. It is maintained as a project of the Cloud Native Computing Foundation."
+  },
+  "Prometheus": {
+    "terms": "prometheus",
+    "text": "Prometheus is an open-source monitoring and alerting system that collects numeric time-series metrics from servers, applications, and infrastructure and stores them for querying. It uses a query language called PromQL to build dashboards and trigger alerts, and is commonly paired with Grafana for visualization. It is widely used to monitor Kubernetes and cloud-based services, and it has a large ecosystem of exporters, operators, and managed offerings from cloud providers."
+  },
+  "Grafana": {
+    "terms": "grafana",
+    "text": "Grafana is an open source platform for visualizing and analyzing metrics, logs, and traces through configurable dashboards and alerts. Teams commonly pair it with data sources such as Prometheus to monitor servers, applications, and other systems, and to investigate problems when they occur. The company behind it, Grafana Labs, also maintains related tools for log storage (Loki), long-term metrics storage (Mimir), load testing (k6), profiling (Pyroscope), and on-call management."
+  },
+  "Datadog": {
+    "terms": "datadog",
+    "text": "Datadog is a commercial cloud monitoring and observability platform that collects metrics, logs, and application traces from servers, containers, and software services. Teams use it to track system performance, detect and troubleshoot outages, and monitor application health through dashboards and alerts. It works through agents and language-specific tracing libraries, such as those for Python, Java, Go, JavaScript, Ruby, and .NET, that send data to Datadog's hosted service. Several open-source projects position themselves as alternatives to it."
+  },
+  "OAuth": {
+    "terms": "oauth, oauth2",
+    "text": "OAuth, and its current version OAuth 2.0, is an open standard for delegated authorization. It lets a user grant one application limited access to their account on another service, such as signing in with Google or letting an app read data, without sharing their password. Instead, the service issues access tokens that define what the app may do. Companies use it for single sign-on, for securing APIs, and for connecting third-party software to their platforms."
+  },
+  "OpenID Connect": {
+    "terms": "oidc, openid connect",
+    "text": "OpenID Connect (OIDC) is an open standard for logging users in across applications and services. It adds an identity layer on top of the OAuth 2.0 authorization framework, so an app can confirm who a user is through a trusted identity provider and receive basic profile details. Organizations use it for single sign-on to internal and cloud tools, and developers use client and server libraries to add it to web, mobile and self-hosted software."
+  },
+  "SAML/SSO": {
+    "terms": "saml, sso",
+    "text": "SAML (Security Assertion Markup Language) is an XML-based open standard for exchanging authentication and authorization data between an identity provider and an application. It is the basis of many enterprise single sign-on (SSO) setups, where employees log in once through their company's identity system and then access multiple business applications without separate passwords. Related tools include identity servers such as Keycloak, libraries for adding SAML login to applications, and newer protocols like OpenID Connect that serve the same purpose. Security researchers have also published vulnerabilities in some SAML implementations, particularly around XML signature handling."
+  },
+  "Passkeys": {
+    "terms": "passkey, passkeys",
+    "text": "Passkeys are a passwordless login method built on public-key cryptography and the FIDO2/WebAuthn standards. Instead of typing a password, a user proves their identity with a device unlock such as a fingerprint, face scan, or PIN, and a private key stored on the device or in a password manager signs the login request. Websites and apps use them to reduce phishing and credential theft, and major platform vendors like Apple and Google and password managers like Bitwarden support them."
+  },
+  "Zero trust": {
+    "terms": "zero trust",
+    "text": "Zero trust is a network and cybersecurity approach that assumes no user, device, or network location is trusted by default. Instead of relying on a secure internal perimeter, it requires every access request to be verified through identity, device health, and policy checks, and it grants only the minimum access needed. Organizations use it to secure remote access to applications and servers, replace traditional VPNs, and manage workload and user identities across cloud and on-premises systems. Government agencies and vendors such as Cloudflare and Google Cloud publish guidance and offer products built around it."
+  },
+  "Post-quantum cryptography": {
+    "terms": "post quantum, pqc",
+    "text": "Post-quantum cryptography (PQC) is a set of encryption and digital signature methods designed to stay secure even if large quantum computers become able to break today's widely used algorithms such as RSA and elliptic curve cryptography. These new algorithms, including ML-KEM and Falcon, are being standardized by bodies like NIST and the IETF. They are being added to secure messaging, SSH, VPNs, web certificates, and encryption tools such as OpenPGP. Organizations use PQC to protect data and communications that need to remain confidential for many years."
+  },
+  "End-to-end encryption": {
+    "terms": "e2ee, end to end encryption",
+    "text": "End-to-end encryption (E2EE) is a way of protecting data so that only the sender and the intended recipient can read it, while the service carrying it, such as a messaging provider or cloud host, cannot. It is used in chat apps, cloud backups, file storage, and connected devices like security cameras. It relies on keys held on users' own devices, which is why it is also a recurring subject of policy and legal debate over lawful access."
+  },
+  "Fuzzing": {
+    "terms": "fuzzing, fuzzer",
+    "text": "Fuzzing is an automated software testing technique that feeds a program large volumes of random, malformed, or unexpected input to trigger crashes, hangs, and other failures. Teams use it to find bugs and security vulnerabilities in parsers, network protocols, compilers, APIs, and libraries before attackers do. Fuzzers are the tools that generate these inputs and monitor the program's behavior, and some languages such as Go now include fuzzing support in their standard tooling."
+  },
+  "Static analysis": {
+    "terms": "semgrep, codeql, sast",
+    "text": "SAST, or static application security testing, is the practice of scanning source code for security vulnerabilities without running it. Semgrep and CodeQL are two of the main tools for this. Semgrep is an open-source engine that matches code against rules written in a syntax resembling the target language, and it is also offered as a commercial platform. CodeQL, developed by GitHub, turns code into a database that can be queried to find vulnerabilities, and it is commonly run in CI pipelines through GitHub Actions."
+  },
+  "Bitcoin": {
+    "terms": "bitcoin",
+    "text": "Bitcoin is a decentralized digital currency and payment network, introduced in 2009 by the pseudonymous Satoshi Nakamoto. Transactions are recorded on a public ledger called the blockchain, which is maintained by a distributed network of computers rather than a central bank or company. People use it to send and receive payments, to hold or trade as a speculative asset, and to store value outside the traditional banking system. The software that runs the network, such as Bitcoin Core, is open source and has many related libraries and variants."
+  },
+  "Ethereum": {
+    "terms": "ethereum",
+    "text": "Ethereum is a public blockchain network that records transactions and runs programs called smart contracts, with its own cryptocurrency, ether. Developers use it to build decentralized applications, digital tokens, and financial services that run without a central operator. Since 2022 the network has secured itself through proof of stake rather than mining. Additional \"layer 2\" networks such as Optimism are built on top of it to process transactions more cheaply."
+  },
+  "Solana": {
+    "terms": "solana",
+    "text": "Solana is a public blockchain network with its own cryptocurrency, SOL, designed to process transactions quickly and cheaply. Developers use it to build and run smart contracts, decentralized finance (DeFi) applications, NFT marketplaces, and token-based payment systems such as stablecoins. Its open-source software includes the core network client, a JavaScript library for connecting apps, and a shared library of on-chain programs."
+  },
+  "Solidity": {
+    "terms": "solidity",
+    "text": "Solidity is a statically typed programming language for writing smart contracts, which are programs that run on blockchains such as Ethereum and other compatible networks. Developers use it to build things like decentralized finance applications, tokens, and automated agreements that execute without a central operator. It comes with a compiler and a surrounding ecosystem of tools, including code formatters, security analyzers, and editor plugins, and it is also used on networks that support the same virtual machine."
+  },
+  "Zero-knowledge": {
+    "terms": "zero knowledge, zk, zkp",
+    "text": "Zero-knowledge proofs are a cryptographic technique that lets one party prove to another that a statement is true without revealing any of the underlying information. They are used for privacy-preserving identity checks, such as verifying a passport or credential without exposing its details, and for blockchain scaling and payments, where a compact proof shows that many transactions were processed correctly. Variants such as ZK-SNARKs are also being applied to verifiable computation and machine learning. The term is sometimes used more loosely for products that say they cannot read user data, such as private note-taking apps."
+  },
+  "Stablecoins": {
+    "terms": "stablecoin, stablecoins",
+    "text": "A stablecoin is a type of cryptocurrency designed to hold a steady value, usually by being pegged to a currency such as the US dollar. Some are backed by reserves of cash or other assets, while others use crypto collateral or algorithms to try to maintain the peg. People use them to move money across blockchains, trade, lend and borrow in decentralized finance, and hold a dollar-like balance without a bank account."
+  },
+  "DeFi": {
+    "terms": "defi",
+    "text": "DeFi, short for decentralized finance, refers to financial services such as trading, lending, and borrowing that run on blockchain networks through smart contracts instead of banks or brokers. Users interact with these services directly from crypto wallets, and the code, not a central company, carries out the transactions. Projects in this area include decentralized exchanges, stablecoins, and cross-chain bridges, and developers also build supporting software libraries and user interfaces. Because funds are held and moved by software, flaws in the code have led to several large thefts and exploits."
+  }
+}

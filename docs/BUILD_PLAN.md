@@ -136,10 +136,12 @@ Add one AI feature that clearly earns its place, then put the app online.
 
 **Deploy (~6 hours, original Phase 5 minus automation)**
 
-- [ ] Rent a ~2 vCPU / 4 GB server (about $5–10 a month); check current prices at signup
-- [ ] Package with Docker; put Caddy in front for automatic HTTPS
-- [ ] Copy the Parquet files up manually; store the API key as a server environment variable
-- [ ] Buy a custom domain (about $10–15 a year); it reads better than a hosting subdomain
+- [x] Rent a ~2 vCPU / 4 GB server (about $5–10 a month); check current prices at signup. Oct 30: prices have roughly doubled; AWS Lightsail chosen at $12 (2 GB) or $24 (4 GB), sized by a local 2 GB memory test (a search peaks at ~370 MB). Hetzner, the cheap option, was sold out. Steps in `docs/DEPLOY.md` (Nov 3: $12 plan, Ohio)
+- [x] Package with Docker; put Caddy in front for automatic HTTPS (Nov 3; local Docker test passed)
+- [x] Copy the Parquet files up manually; store the API key as a server environment variable (Nov 3)
+- [x] Buy a custom domain (about $10–15 a year); it reads better than a hosting subdomain (Nov 3: buzzvsbuild.com, Porkbun, $11.81/year)
+
+**Launched Nov 3 at https://buzzvsbuild.com**, two days after the Nov 1 target. The page loads in about 0.3 s. A new search takes about 14 s on the server (repeats and Try chips are instant); speeding it up is the next engineering task (`docs/DEPLOY.md`).
 
 **Search logging (~1 hour)**
 
@@ -157,6 +159,24 @@ Package the story so a visitor gets the point in two minutes without clicking an
 - [ ] **Distribution (~1 hour):** share the link and post the case study once
 
 **Done when:** you can walk someone from problem to live demo to trade-offs in 5 minutes.
+
+## UI pass and feature ideas (added Nov 4, after launch)
+
+Ideas from comp research (Google Trends, Exploding Topics, Glimpse, and others), ranked
+for the audience: corporate strategists and investors tracking technology adoption.
+
+- [x] Charts locked against stray clicks and drags; main chart fits phone width (Nov 3)
+- [x] **Our data tab** (rank 1): sources, exclusions, how to read and cite the numbers (Nov 4)
+- [x] **CSV download** (rank 3): each search's monthly numbers (Nov 4)
+- [x] **Time presets** (rank 4): Past 1/2/3/5/10 years, All, Custom dialog; default Past 5 years; the LLM chip uses 3 years (Nov 4)
+- [x] **Categories with top movers** (rank 2): nine categories, topics ranked by 12-month change against the typical topic, calculated ahead of time (Nov 5; `docs/specs/2026-11-04-categories-design.md`)
+- [x] **Editorial redesign** (Nov 5): tagline, story and gap cards, off-white light mode and a dark mode, Fraunces and Inter, logo top left, results restyled (`docs/specs/2026-11-04-editorial-redesign-design.md`)
+- [x] **Taxonomy v2 and data cleansing** (Nov 6): 13 domains, 168 topics (48 rated on GitHub building alone because HN barely covers them), about 795,000 junk repos from test systems and bots removed, and a building-only result view (`docs/specs/2026-11-06-taxonomy-v2-design.md`)
+- [x] **Result page redesign** (Nov 6): three new secondary charts (talk vs. typical, projects building it, who's building it), no verdict card, counts and Thin data flags on the tiles, and a topic overview card (reviewed text for category topics, live AI text for typed searches) (`docs/specs/2026-11-06-result-page-redesign-design.md`)
+- [ ] **Summary card** (rank 5, ~4 h; partly replaced by the topic overview card, Nov 6): an AI summary of what *our data* shows for the search, not a general description of the topic
+- [ ] **Sub-term breakdown** (rank 6, ~5 h): which terms drive a topic (replaces the "topic map" idea)
+- [ ] **Forecast** (rank 7): test first: forecast the last 12 months from earlier data and compare with "stays the same"; build only if it clearly wins (paid-tier candidate)
+- Not now: top searches (rank 8: no log history yet; revisit Feb 2027) and a geography chart (rank 9: neither source has location data)
 
 ## Technical fixes folded in
 
@@ -197,3 +217,4 @@ Pick these up only after launch and only in quieter weeks, in this order.
 4. **Shareable URLs (~2 hours):** search terms and dates in the page URL.
 5. **Insight write-ups (~2 hours each):** for example, revisit your 2024 Edge AI and Robotics calls with 2026 data.
 6. **Ideas from the Oct 14 concept mockups (unscoped):** Compare (two topics side by side), Briefs (an exportable one-page market brief per topic), "Why did it move?" (an AI explanation of a spike from the stories behind it), and per-topic sub-term tables. Scope each one before building.
+7. **Paid version (unscoped; idea Oct 30):** test demand before building anything: ask "would you pay, and how much?" in user tests and watch the search log. Then check whether the Hacker News (Algolia) and GH Archive terms allow commercial use. Building it means login, Stripe payments, terms and privacy pages, and fresh monthly data (needs item 2), about 25–40 hours. The site launches free: a paywall would block the visitors it's for. Working notes: `docs/PAID_TIER.md`.

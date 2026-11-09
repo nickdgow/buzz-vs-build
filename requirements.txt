@@ -1,7 +1,5 @@
-# Exact versions in .venv; the Week 4 server installs these.
-anthropic==1.14.0
-duckdb==1.5.6
+# Exact versions in .venv. The app's packages live in requirements-app.txt;
+# this adds the tools used only on the laptop (BigQuery builds, tests).
+-r requirements-app.txt
 google-cloud-bigquery==3.46.1
-plotly==7.1.0
 pytest==9.1.1
-streamlit==1.65.0
