@@ -23,7 +23,7 @@ def tagline_html() -> str:
     """Home's serif tagline and the one-line explainer."""
     return (f'<div class="bvb-home-hero"><h1 class="bvb-tagline">{TAGLINE[0]}<br>{TAGLINE[1]}</h1>'
             '<p class="bvb-lede">Hacker News shows what the tech world is '
-            '<span class="bvb-talk">talking about</span>. GitHub shows what it\'s actually '
+            '<span class="bvb-talk">talking about</span>.<br>GitHub shows what it\'s actually '
             '<span class="bvb-build">building</span>.</p></div>')
 
 

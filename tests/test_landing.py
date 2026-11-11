@@ -56,3 +56,8 @@ def test_all_topics_row_names_its_category():
 
 def test_thin_rows_are_muted():
     assert "bvb-row-thin" in landing.row_html(topic(signal="Thin data"))
+
+
+def test_lede_breaks_after_talking_about():
+    # Nov 11: the first line ends with "talking about."; GitHub starts the second.
+    assert '<span class="bvb-talk">talking about</span>.<br>GitHub shows' in landing.tagline_html()
