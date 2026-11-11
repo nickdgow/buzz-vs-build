@@ -93,6 +93,12 @@ CSS = f"""<style>
   box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 8px 28px rgba(0, 0, 0, .06); }}
 [class*="st-key-bvb-bar-"] [data-testid="stTextInputRootElement"] {{ border: none; background: transparent; }}
 [class*="st-key-bvb-bar-"] input {{ font-size: 1.05rem; }}
+/* Folded sections (What matched): our card colors, not Streamlit's default. */
+.stApp [data-testid="stExpander"] details {{ background: var(--bvb-card); border-color: var(--bvb-line);
+  border-radius: 14px; }}
+.stApp [data-testid="stExpander"] summary {{ background: transparent; color: var(--bvb-ink); }}
+/* No "Press Enter to apply" hint under or beside text boxes (Nov 10 feedback). */
+[data-testid="InputInstructions"] {{ display: none; }}
 :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stBaseButton-primary"] {{ background: var(--bvb-ink); border-color: var(--bvb-ink);
   color: var(--bvb-page); border-radius: 10px; font-weight: 600; }}
 :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stBaseButton-primary"]:hover {{ opacity: .88; color: var(--bvb-page); }}

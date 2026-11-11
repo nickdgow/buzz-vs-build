@@ -486,6 +486,17 @@ def chart_data(result: SearchResult) -> pd.DataFrame | None:
     return pd.DataFrame(rows)
 
 
+def chart_title(building: bool) -> str:
+    """The main chart's title: what its lines are (Nov 10 feedback: "Buzz vs. code" was vague)."""
+    return "GitHub building" if building else "Hacker News talk vs. GitHub building"
+
+
+def chart_units(first: date, building: bool) -> str:
+    """The main chart's units line, read just above its y-axis."""
+    shares = "all GitHub pushes" if building else "all Hacker News stories and all GitHub pushes"
+    return f"Index ({month_label(first)} = 100) · 3-month average share of {shares}"
+
+
 BUILDING_CHART_CAPTION = ("The line starts at 100. A line at 150 means that share is 50% "
                           "higher than at the start.")
 
@@ -556,22 +567,25 @@ def tile_label(tile: Tile) -> str:
     return tile.label + "".join(f" :orange-badge[{flag}]" for flag in tile.flags)
 
 
+MATCHES_SHOWN = 10        # stories and repos listed under What matched (Nov 10 feedback)
+
+
 def story_list(stories: tuple[StoryMatch, ...]) -> str:
-    """Top stories as a numbered Markdown list linking to each HN discussion."""
+    """The top stories as a numbered Markdown list linking to each HN discussion."""
     if not stories:
         return NO_MATCHES
     return "\n".join(
         f"{i}. [{escape_markdown(s.title)}]({s.hn_url}) · {s.points:,} points · {s.created_at:%b %Y}"
-        for i, s in enumerate(stories, 1))
+        for i, s in enumerate(stories[:MATCHES_SHOWN], 1))
 
 
 def repo_list(repos: tuple[RepoMatch, ...]) -> str:
-    """Top repos as a numbered Markdown list linking to each repo on GitHub."""
+    """The top repos as a numbered Markdown list linking to each repo on GitHub."""
     if not repos:
         return NO_MATCHES
     return "\n".join(
         f"{i}. [{escape_markdown(r.name)}]({r.url}) · {r.pushes:,} pushes"
-        for i, r in enumerate(repos, 1))
+        for i, r in enumerate(repos[:MATCHES_SHOWN], 1))
 
 
 def automated_note(result: SearchResult) -> str | None:

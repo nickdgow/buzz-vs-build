@@ -1001,3 +1001,28 @@ def test_the_same_search_again_from_home_refills_the_page(sample_app):
     assert not at.exception
     assert at.text_input[0].value == "ros"
     assert links(at) == ["← Home"]
+
+
+
+def test_main_chart_has_a_title_and_units_line(sample_app):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    assert "**Hacker News talk vs. GitHub building**" in [md.value for md in at.markdown]
+    assert any(c.value.startswith("Index (Jan 2020 = 100) · 3-month average share") for c in at.caption)
+    assert "**Buzz vs. code**" not in [md.value for md in at.markdown]
+
+
+def test_what_matched_folds_into_an_expander_of_ten(sample_app, monkeypatch):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    assert "What matched: top Hacker News stories and GitHub repos" in [e.label for e in at.expander]
+    stories = next(md.value for md in at.markdown if "news.ycombinator.com" in md.value)
+    assert stories.count("\n") <= 9                                # 10 lines at most
+
+
+def test_suggest_sits_left_of_compare(assist_app):
+    at, _ = assist_app
+    at.run()
+    assert [b.label for b in at.button][:2] == ["✦ Suggest terms", "Compare"]

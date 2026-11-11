@@ -213,12 +213,14 @@ def show_chart(result: SearchResult, building: bool = False) -> bool:
     if chart is None:
         return False
     with st.container(border=True, key="bvbcard-chart"):
-        st.markdown("**Buzz vs. code**")
+        st.markdown(f"**{view.chart_title(building)}**")
         if building:
             st.caption(view.building_only_note(result))
             st.caption(view.BUILDING_CHART_CAPTION)
         else:
-            st.caption(view.CHART_CAPTION)   # says the lines start at 100, so no axis title
+            st.caption(view.CHART_CAPTION)
+        # The y-axis units, left-aligned just above the axis (Nov 10 feedback).
+        st.caption(view.chart_units(chart["month"].min(), building))
         fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
                       labels={"month": "", "index": "", "series": ""})
         fig.add_hline(y=100, line_dash="dash", line_width=1, line_color=NEUTRAL)
@@ -226,8 +228,9 @@ def show_chart(result: SearchResult, building: bool = False) -> bool:
         fig.update_xaxes(range=[chart["month"].min(), chart["month"].max()])
         label_line_ends(fig, chart)
         fig.update_layout(hovermode="x unified",
-                          legend={"orientation": "h", "yanchor": "bottom", "y": 1.0, "x": 0},
-                          margin={"l": 8, "r": 36, "t": 36, "b": 24})
+                          legend={"orientation": "h", "yanchor": "bottom", "y": 1.0,
+                                  "x": 1, "xanchor": "right"},
+                          margin={"l": 8, "r": 36, "t": 28, "b": 24})
         show_figure(fig)
     return True
 
@@ -379,12 +382,12 @@ def show_result(result: SearchResult, typical: float | None,
 
     show_new_charts(result, typical_by_month, building)
 
-    st.subheader("What matched")
-    stories, repos = st.columns(2)
-    stories.markdown("**Top Hacker News stories**")
-    stories.markdown(view.story_list(result.top_stories))
-    repos.markdown("**Top GitHub repos**")
-    repos.markdown(view.repo_list(result.top_repos))
+    with st.expander("What matched: top Hacker News stories and GitHub repos"):
+        stories, repos = st.columns(2)
+        stories.markdown(f"**Top {view.MATCHES_SHOWN} Hacker News stories**")
+        stories.markdown(view.story_list(result.top_stories))
+        repos.markdown(f"**Top {view.MATCHES_SHOWN} GitHub repos**")
+        repos.markdown(view.repo_list(result.top_repos))
     return overview_slot
 
 
@@ -756,15 +759,15 @@ def main() -> None:
 def show_bar(key: str) -> None:
     """The one search bar (Home and the topic page's pop-up): box, Compare, ✦ Suggest terms."""
     with st.container(key=f"bvb-bar-{key}"):
-        columns = st.columns([6, 1.5, 2.3] if assist.available() else [6, 1.5],
+        columns = st.columns([6, 2.3, 1.5] if assist.available() else [6, 1.5],
                              vertical_alignment="center")
         columns[0].text_input("Topic", key=key, placeholder=f"Search a technology, e.g. {EXAMPLE}",
                               label_visibility="collapsed", on_change=compare, args=(key,))
-        columns[1].button("Compare", key=f"compare_{key}", type="primary", on_click=compare,
-                          args=(key,), width="stretch")
-        if assist.available():
-            columns[2].button("✦ Suggest terms", key="suggest", on_click=ask_for_suggestions,
+        if assist.available():         # Suggest left of Compare (Nov 10 feedback)
+            columns[1].button("✦ Suggest terms", key="suggest", on_click=ask_for_suggestions,
                               args=(key,), width="stretch")
+        columns[-1].button("Compare", key=f"compare_{key}", type="primary", on_click=compare,
+                           args=(key,), width="stretch")
     st.caption(HELP_LINE)
 
 

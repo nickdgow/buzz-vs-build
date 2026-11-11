@@ -586,3 +586,26 @@ def test_back_line():
     assert back_line("all", None) == [("← Categories", "categories", None),
                                       ("All topics", "categories", "all")]
     assert back_line("category", None) == [("← Categories", "categories", None)]
+
+
+# Nov 10 feedback: the main chart names what it shows and its units.
+
+def test_chart_title_and_units_name_the_start_month():
+    from app.view import chart_title, chart_units
+    months = (date(2021, 7, 1), date(2021, 8, 1))
+    assert chart_title(False) == "Hacker News talk vs. GitHub building"
+    assert chart_title(True) == "GitHub building"
+    assert chart_units(months[0], False) == ("Index (Jul 2021 = 100) · 3-month average share of all "
+                                             "Hacker News stories and all GitHub pushes")
+    assert chart_units(months[0], True) == ("Index (Jul 2021 = 100) · 3-month average share of all "
+                                            "GitHub pushes")
+
+
+def test_match_lists_show_the_top_10():
+    from app.view import repo_list, story_list
+    stories = tuple(StoryMatch(i, f"Story {i}", datetime(2020, 1, 2), 10, 0, "", f"https://h/{i}")
+                    for i in range(15))
+    repos = tuple(RepoMatch(f"acme/r{i}", 5, f"https://g/{i}") for i in range(15))
+    assert story_list(stories).count("\n") == 9 and "Story 9" in story_list(stories)
+    assert "Story 10" not in story_list(stories)
+    assert repo_list(repos).count("\n") == 9 and "acme/r10" not in repo_list(repos)
