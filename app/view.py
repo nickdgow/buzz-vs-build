@@ -470,6 +470,7 @@ June 2025 mostly cancels out, because every number here is a share.)
 
 Searches are logged (the words, dates, and settings, with the time to the minute)
 to improve the tool. No IP addresses, accounts, or other personal data are kept.
+Searches by the site's owner are labeled so they can be left out.
 """
 
 

@@ -26,7 +26,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
-from app import landing, searchlog, style, view
+from app import landing, owner, searchlog, style, view
 from core.browse import (SORTS, Browse, TopicRow, all_topics, browse_stamp, category_tiles,
                          featured, load_browse, sort_rows)
 from core import assist, overview
@@ -69,6 +69,7 @@ OVERVIEW_STAMPS_KEY = "overview_stamps"  # this visitor's live overview call tim
 AI_QUERY_KEY = "assist_query"         # the search text the panel last wrote
 SOURCE_KEY = "search_source"          # how the current search text got there
 LOGGED_KEY = "logged_search"          # the last search this visit logged
+OWNER_KEY = "is_owner"                # True: this visit is the site owner's (app/owner.py)
 LOG = logging.getLogger(__name__)
 # Categorical slots 1 and 2 of the dataviz reference palette (light mode).
 COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
@@ -480,7 +481,8 @@ def log_search(terms: str, start: date, end: date, include_automated: bool,
         return
     st.session_state[LOGGED_KEY] = key
     record = searchlog.log_line(terms, st.session_state.get(SOURCE_KEY, "typed"), start, end,
-                                include_automated, view_kind, datetime.now(timezone.utc))
+                                include_automated, view_kind, datetime.now(timezone.utc),
+                                "owner" if st.session_state.get(OWNER_KEY) else "visitor")
     searchlog.append(Path(data_dir()) / searchlog.LOG_FILE, record, log_lock())
 
 
@@ -752,9 +754,33 @@ def main() -> None:
     st.set_page_config(page_title="Buzz vs. Build", layout="wide")
     style.inject()
     st.logo("app/static/logo.svg", size="large")
+    check_owner()
     if os.environ.get(WARM_ENV) == "1":
         warm_chips(data_dir())
     st.navigation([HOME, CATEGORIES, OUR_DATA, TOPIC], position="top").run()
+
+
+def check_owner() -> None:
+    """Mark or unmark this browser from ?owner=..., else recognize its cookie (once a visit).
+
+    The code never stays in the address, so a shared link can't carry it.
+    """
+    code = owner.token()
+    asked = st.query_params.get("owner")
+    if asked is not None:
+        st.query_params.pop("owner")
+        if code and asked == owner.OFF:
+            st.html(owner.cookie_script(None), unsafe_allow_javascript=True)
+            st.session_state[OWNER_KEY] = False
+            st.toast("This browser is no longer marked as yours.")
+            return
+        if owner.matches(asked, code):
+            st.html(owner.cookie_script(code), unsafe_allow_javascript=True)
+            st.session_state[OWNER_KEY] = True
+            st.toast("This browser is now marked as yours: your searches are logged as owner.")
+            return
+    if OWNER_KEY not in st.session_state:
+        st.session_state[OWNER_KEY] = owner.matches(owner.cookie_value(), code)
 
 
 def show_bar(key: str) -> None:
