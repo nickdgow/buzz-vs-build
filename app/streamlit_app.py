@@ -794,6 +794,7 @@ def home_page() -> None:
         st.session_state[PENDING_SOURCE_KEY] = "link"
         st.switch_page(TOPIC, query_params=st.query_params.to_dict())
     st.session_state[HERE_KEY] = ("home", None)
+    st.session_state.pop(APPLIED_KEY, None)  # so arriving at the topic page always applies its address
     follow_request(browse)
     st.session_state.setdefault(START_KEY, DEFAULT_START)
     st.session_state.setdefault(END_KEY, LAST_MONTH)
@@ -813,6 +814,7 @@ def categories_page() -> None:
     """Categories (Nov 10): a tile per category, then a category's (or every topic's) table."""
     browse = page_browse(data_dir())
     st.session_state[HERE_KEY] = ("home", None)
+    st.session_state.pop(APPLIED_KEY, None)  # so arriving at the topic page always applies its address
     follow_request(browse)
     if browse is None:
         st.html('<h1 class="bvb-page-title">Categories</h1>')

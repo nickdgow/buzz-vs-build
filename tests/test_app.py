@@ -989,3 +989,15 @@ def test_no_category_file_says_so(sample_app):
     at = open_page(sample_app, "categories")
     assert not at.exception
     assert at.info[0].value == "Categories aren't available right now. Search for a topic from Home."
+
+
+def test_the_same_search_again_from_home_refills_the_page(sample_app):
+    # Self-review (Nov 10): an unchanged address skipped the page's setup, so the ✎ box came
+    # back empty when the same search was opened again from Home.
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    open_page(at, "")
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    assert at.text_input[0].value == "ros"
+    assert links(at) == ["← Home"]
