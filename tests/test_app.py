@@ -529,7 +529,7 @@ def quiet_app(tmp_path, write_parquet, monkeypatch):
 
 RATIO_TITLE = "**Talk vs. building, compared with the typical topic**"   # the old quarterly chart
 VS_TYPICAL_TITLE = "**Talk vs. building, against the typical topic**"
-NEW_TITLES = (VS_TYPICAL_TITLE, "**How many projects are building it**", "**Who's building it**")
+NEW_TITLES = (VS_TYPICAL_TITLE, "**How many projects are building with it**", "**Who's building with it**")
 
 
 def charts(at) -> list[dict]:
@@ -589,7 +589,7 @@ def test_building_only_drops_the_vs_typical_chart(quiet_app):
     at.text_input[0].input("zephyr").run()
     md = markdown_text(at)
     assert VS_TYPICAL_TITLE not in md
-    assert "**How many projects are building it**" in md and "**Who's building it**" in md
+    assert "**How many projects are building with it**" in md and "**Who's building with it**" in md
 
 
 def test_no_yellow_boxes(sample_app):
@@ -612,7 +612,7 @@ def test_shortest_range_draws_the_new_charts(sample_app):
     set_range(at, JAN, JUN)                             # 6 months, the minimum
     at.text_input[0].input("ros").run()
     assert not at.exception
-    assert "**How many projects are building it**" in markdown_text(at)
+    assert "**How many projects are building with it**" in markdown_text(at)
 
 
 def test_no_github_matches_hides_new_charts(sample_app):
@@ -627,7 +627,7 @@ def test_missing_reference_hides_vs_typical_chart(sample_app):
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     md = markdown_text(at)
-    assert VS_TYPICAL_TITLE not in md and "**Who's building it**" in md
+    assert VS_TYPICAL_TITLE not in md and "**Who's building with it**" in md
 
 
 def test_tiles_show_flags(sample_app):
@@ -1026,3 +1026,12 @@ def test_suggest_sits_left_of_compare(assist_app):
     at, _ = assist_app
     at.run()
     assert [b.label for b in at.button][:2] == ["✦ Suggest terms", "Compare"]
+
+
+def test_what_matched_is_keyed_for_its_quieter_style(sample_app):
+    from app.style import CSS
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    assert any(e.label.startswith("What matched") for e in at.expander)
+    assert ".st-key-bvb-matched" in CSS and "**Top 10" not in " ".join(md.value for md in at.markdown)

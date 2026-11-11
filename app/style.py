@@ -97,6 +97,10 @@ CSS = f"""<style>
 .stApp [data-testid="stExpander"] details {{ background: var(--bvb-card); border-color: var(--bvb-line);
   border-radius: 14px; }}
 .stApp [data-testid="stExpander"] summary {{ background: transparent; color: var(--bvb-ink); }}
+/* What matched: secondary text, links included (still underlined), nothing bold. */
+.st-key-bvb-matched, .st-key-bvb-matched :is(p, li, a, a:visited, span, summary) {{
+  color: var(--bvb-muted) !important; font-weight: 400; }}
+.st-key-bvb-matched a {{ text-decoration-color: var(--bvb-line); }}
 /* No "Press Enter to apply" hint under or beside text boxes (Nov 10 feedback). */
 [data-testid="InputInstructions"] {{ display: none; }}
 :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stBaseButton-primary"] {{ background: var(--bvb-ink); border-color: var(--bvb-ink);
@@ -238,7 +242,7 @@ CSS = f"""<style>
   .bvb-ov-toggle:checked ~ .bvb-ov-text, .bvb-ov-short {{ display: block; -webkit-line-clamp: unset; }}
   .bvb-ov-toggle:checked ~ .bvb-ov-more {{ display: none; }}
 }}
-/* Who's building it: each name on its own line above its bar; names never truncate. */
+/* Who's building with it: each name on its own line above its bar; names never truncate. */
 .bvb-who-row {{ margin: 9px 0; font-size: .82rem; }}
 .bvb-who-name {{ overflow-wrap: anywhere; }}
 .bvb-who-name a {{ color: var(--bvb-build-text); text-decoration: none; }}

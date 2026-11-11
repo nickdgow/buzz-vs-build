@@ -285,12 +285,12 @@ def show_vs_typical(result: SearchResult, typical: dict[date, float]) -> bool:
 
 
 def show_projects(result: SearchResult) -> bool:
-    """How many projects are building it: repos with pushes in the past 3 months, monthly."""
+    """How many projects are building with it: repos with pushes in the past 3 months, monthly."""
     data = view.projects_rows(result)
     if data is None:
         return False
     with st.container(border=True, key="bvbcard-projects"):
-        st.markdown("**How many projects are building it**")
+        st.markdown("**How many projects are building with it**")
         st.caption(view.projects_caption(result))
         fig = go.Figure()
         fig.add_scatter(x=data["month"], y=data["repos"], mode="lines", fill="tozeroy",
@@ -307,12 +307,12 @@ def show_projects(result: SearchResult) -> bool:
 
 
 def show_whos_building(result: SearchResult) -> bool:
-    """Who's building it: the top repos' shares of matched pushes, then everyone else."""
+    """Who's building with it: the top repos' shares of matched pushes, then everyone else."""
     rows = view.whos_building(result)
     if not rows:
         return False
     with st.container(border=True, key="bvbcard-who"):
-        st.markdown("**Who's building it**")
+        st.markdown("**Who's building with it**")
         st.caption(view.who_caption(result, rows))
         st.html(view.whos_building_html(rows))
     return True
@@ -382,11 +382,12 @@ def show_result(result: SearchResult, typical: float | None,
 
     show_new_charts(result, typical_by_month, building)
 
-    with st.expander("What matched: top Hacker News stories and GitHub repos"):
+    # Quieter than the charts: secondary text, no bold (Nov 10 feedback; styled by key).
+    with st.expander("What matched: top Hacker News stories and GitHub repos", key="bvb-matched"):
         stories, repos = st.columns(2)
-        stories.markdown(f"**Top {view.MATCHES_SHOWN} Hacker News stories**")
+        stories.markdown(f"Top {view.MATCHES_SHOWN} Hacker News stories")
         stories.markdown(view.story_list(result.top_stories))
-        repos.markdown(f"**Top {view.MATCHES_SHOWN} GitHub repos**")
+        repos.markdown(f"Top {view.MATCHES_SHOWN} GitHub repos")
         repos.markdown(view.repo_list(result.top_repos))
     return overview_slot
 

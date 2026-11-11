@@ -696,7 +696,7 @@ def projects_caption(result: SearchResult) -> str:
 
 @dataclass(frozen=True)
 class WhoRow:
-    """One bar in "Who's building it": a repo (url set) or everyone else (url None)."""
+    """One bar in "Who's building with it": a repo (url set) or everyone else (url None)."""
 
     name: str
     url: str | None
@@ -717,7 +717,7 @@ def whos_building(result: SearchResult, top: int = WHO_TOP) -> tuple[WhoRow, ...
 
 
 def who_caption(result: SearchResult, rows: tuple[WhoRow, ...]) -> str:
-    """The "Who's building it" caption: the range, and the shown repos' combined share."""
+    """The "Who's building with it" caption: the range, and the shown repos' combined share."""
     shown = [r for r in rows if r.url is not None]
     return WHO_CAPTION.format(start=month_label(result.start), end=month_label(result.end),
                               k=len(shown), n=f"{max(result.gh_range_repos, len(shown)):,}",
