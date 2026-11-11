@@ -77,11 +77,10 @@ docs/       BUILD_PLAN.md
   everyday tech terms (the talk-vs-building tile and the talk-vs-typical chart),
   built by `python -m pipeline.build_reference` after any data rebuild (it
   records the HN and GitHub build IDs; stale hides the talk-vs-typical chart).
-- `category_topics.parquet`: the Browse by category tables and the landing
-  view's story and gap cards: 168 topics in 13 domains (`pipeline/categories.py`),
+- `category_topics.parquet`: the Categories tab's tiles and tables: 168 topics in 13 domains (`pipeline/categories.py`),
   each with its 12-month change, label, `quiet` flag (building only), and best
   time range, built by `python -m pipeline.build_categories` after any data
-  rebuild (records the HN and GitHub build IDs; stale means the Try chips show).
+  rebuild (records the HN and GitHub build IDs; stale empties the Categories tab).
   Rebuild order: build_gh_names → build_reference → build_categories.
 - `search_log.jsonl`: one line per new search (UTC minute, search text, source,
   dates, automated toggle, view shown: normal, building_only, or invalid;
@@ -152,4 +151,12 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   the tagline "Hype is noise. Code is signal." Topics open on Past 5 years unless
   their data starts later. Deployed Nov 6. Next: the launch kit, the 3-person user
   test, and speeding up new searches.
+- **Nov 10: Home, Categories, and topic page split**
+  (`docs/specs/2026-11-10-home-categories-topic-design.md`,
+  `docs/plans/2026-11-10-home-categories-topic.md`): tabs Home (tagline and one
+  search bar, no charts), Categories (a tile per category, sortable tables, all
+  topics), and Our data; results open on a hidden topic page (`/topic?q=...&range=5y`)
+  with a compact header (back line, topic name, terms chip, range). The story and
+  gap cards are retired. Next: the launch kit, the 3-person user test, and
+  speeding up new searches.
 - Update this section at the end of each week.

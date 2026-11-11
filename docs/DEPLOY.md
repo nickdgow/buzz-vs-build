@@ -147,8 +147,7 @@ after every deploy or restart; the log says `Warmed 3 Try chips`
 
   Then `rsync` the changed files; the app checks build IDs on every search, so a
   half-copied set shows an error instead of wrong numbers, and a stale category
-  file hides the landing view's cards and category tables (the Try chips stand
-  in). Then `docker compose restart app` to clear the cache.
+  file empties the Categories tab (it says so; searches from Home still work). Then `docker compose restart app` to clear the cache.
 - **Code and data together:** when new code reads a new data column (Nov 6:
   the `excluded` column in `gh_automated_month.parquet`), copy the data first,
   then the code, then rebuild the app. Old code reads new files; new code can't
