@@ -448,7 +448,7 @@ def write_categories(folder, rows):
     write_category_file(open_data(folder), folder / "category_topics.parquet", full, cuts, cuts)
 
 
-FEATURED = [("Agentic AI", "ROS", "ros", -0.42, 2.24, "Building outpacing", "Past 2 years (chart only)"),
+FEATURED = [("Agentic AI", "ROS", "ros", -0.42, 2.24, "Building outpacing", "Past 2 years"),
             ("AI Models", "SLAM", "slam", 4.9, 19.9, "Outpacing on both", "Past 3 years"),
             ("Cyber Security", "Nav", "navigation", 0.29, -0.47, "Talk outpacing", "Past 5 years"),
             ("Robotics & hardware", "Lidar", "lidar", 0.2, 1.2, "Building outpacing", "Past 10 years")]
@@ -468,7 +468,7 @@ def html_text(at) -> str:
 
 
 TABLE = [("Data & databases", "Mild", "ros", 0.1, 0.0, "Typical", "Past 5 years", 0.6, 0.5),
-         ("Data & databases", "Thin", "slam", 0.9, 0.9, "Thin data", "Past year (chart only)", 1.0, 1.0),
+         ("Data & databases", "Thin", "slam", 0.9, 0.9, "Thin data", "Past year", 1.0, 1.0),
          ("Data & databases", "Strong", "navigation", -0.4, 2.0, "Building outpacing", "Past 3 years",
           0.2, 1.0)]
 
@@ -795,7 +795,7 @@ def test_how_this_works_opens_from_the_topic_header(sample_app):
 def test_a_preset_updates_the_range_and_the_address(sample_app):
     at = sample_app.run()
     at.text_input[0].input("ros").run()
-    at.selectbox(key="range_preset").set_value("Past year (chart only)").run()
+    at.selectbox(key="range_preset").set_value("Past year").run()
     assert (at.session_state["start"], at.session_state["end"]) == (date(2025, 6, 1), date(2026, 5, 1))
     assert at.query_params["range"] == "1y"
     at.selectbox(key="range_preset").set_value("All (since 2015)").run()
@@ -889,7 +889,7 @@ def test_server_warms_the_try_chips_without_logging_them(sample_app, monkeypatch
 
 
 TABLE = [("Data & databases", "Mild", "ros", 0.1, 0.0, "Typical", "Past 5 years", 0.6, 0.5),
-         ("Data & databases", "Thin", "slam", 0.9, 0.9, "Thin data", "Past year (chart only)", 1.0, 1.0),
+         ("Data & databases", "Thin", "slam", 0.9, 0.9, "Thin data", "Past year", 1.0, 1.0),
          ("Data & databases", "Strong", "navigation", -0.4, 2.0, "Building outpacing", "Past 3 years",
           0.2, 1.0)]
 
@@ -976,7 +976,7 @@ def test_an_all_topics_row_logs_all_topics(table_app):
 def test_home_search_for_a_category_topic_opens_its_best_range(table_app):
     at = table_app.run()
     at.text_input[0].input("ROS").run()                            # ROS's best range: 2 years
-    assert at.selectbox(key="range_preset").value == "Past 2 years (chart only)"
+    assert at.selectbox(key="range_preset").value == "Past 2 years"
     assert '<h1 class="bvb-topic">ROS</h1>' in html_text(at)
 
 

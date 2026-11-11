@@ -16,6 +16,8 @@ from core.momentum import Cuts, gap_size, strength
 
 CATEGORY_FILE = "category_topics.parquet"
 UNLABELED = ("New this year", "Thin data")
+# Preset names before Nov 11, still in category files built earlier; read as today's names.
+OLD_PRESETS = {"Past year (chart only)": "Past year", "Past 2 years (chart only)": "Past 2 years"}
 MIN_FEATURED = 100      # stories and repos in the last 12 months for a story or gap card
 
 
@@ -69,8 +71,8 @@ def load_browse(con: duckdb.DuckDBPyConnection, data_dir: Path) -> Browse | None
                             float(meta[f"{side}_high"])) for side in ("talk", "build"))
     except (duckdb.Error, KeyError, ValueError):
         return None
-    return Browse(tuple(TopicRow(*r[:11], tuple(r[11]), tuple(r[12]), bool(r[13])) for r in rows),
-                  talk, build)
+    return Browse(tuple(TopicRow(*r[:10], OLD_PRESETS.get(r[10], r[10]), tuple(r[11]),
+                                 tuple(r[12]), bool(r[13])) for r in rows), talk, build)
 
 
 def browse_stamp(data_dir: Path) -> int | None:

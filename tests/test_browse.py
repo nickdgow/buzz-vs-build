@@ -96,7 +96,7 @@ def test_build_then_load_round_trip(built):
     assert ros.stories_12m == sum(ros_stories(i) for i in range(len(MONTHS) - 12, len(MONTHS)))
     assert ros.repos_12m == 35
     assert ros.talk is not None and ros.talk > 0        # its share grew
-    assert ros.best_preset == "Past 2 years (chart only)"   # data starts mid-2018
+    assert ros.best_preset == "Past 2 years"   # data starts mid-2018
     assert isinstance(browse.talk, Cuts) and isinstance(browse.build, Cuts)
 
 
@@ -217,7 +217,7 @@ def test_build_marks_quiet_and_thin_by_the_rules(tmp_path, write_parquet):
     assert (rows["ROS"].quiet, rows["ROS"].signal != "Thin data") == (False, True)
     assert rows["Zephyr"].quiet and rows["Zephyr"].signal != "Thin data"
     assert rows["Zephyr"].repos_12m == 210 and rows["Zephyr"].stories_12m == 12
-    assert rows["Zephyr"].best_preset == rows["ROS"].best_preset == "Past 2 years (chart only)"
+    assert rows["Zephyr"].best_preset == rows["ROS"].best_preset == "Past 2 years"
     assert (rows["Mono"].quiet, rows["Mono"].signal) == (False, "Thin data")
     assert (rows["Few"].quiet, rows["Few"].signal) == (False, "Thin data")
 
@@ -254,7 +254,7 @@ def test_topics_open_on_five_years_unless_their_data_starts_later(tmp_path, writ
                 tmp_path / "gh_name_month.parquet")
     con = open_data(tmp_path)
     assert bc.best_preset(con, "arduino", END) == "Past 5 years"
-    assert bc.best_preset(con, "newtool", END) == "Past year (chart only)"   # starts Jan 2019
+    assert bc.best_preset(con, "newtool", END) == "Past year"   # starts Jan 2019
     # Thin at every range but present for years (Zero trust, htmx): the default, not Past year.
     assert bc.best_preset(con, "fewrepos", END) == "Past 5 years"
 
@@ -296,3 +296,16 @@ def test_all_topics_spans_categories():
     from core.browse import all_topics
     rows = (ranked("a", "A", 0.1, 0.1), replace(ranked("b", "B", 0.1, 2.0), build_pct=1.0))
     assert [r.label for r in all_topics(Browse(rows, CUTS, CUTS))] == ["b", "a"]
+
+
+def test_files_built_before_the_rename_load_with_the_new_preset_names(built):
+    # Nov 11: "(chart only)" left the preset names; files built earlier still say it.
+    from core.browse import CATEGORY_FILE
+    path = built / CATEGORY_FILE
+    con = open_data(built)
+    meta = con.execute("SELECT decode(key), decode(value) FROM parquet_kv_metadata(?)", [str(path)]).fetchall()
+    kv = ", ".join(f"'{k}': '{v}'" for k, v in meta)
+    con.execute(f"COPY (SELECT * REPLACE ('Past 2 years (chart only)' AS best_preset) "
+                f"FROM read_parquet('{path}')) TO '{path}.tmp' (FORMAT parquet, KV_METADATA {{{kv}}})")
+    Path(f"{path}.tmp").replace(path)
+    assert {r.best_preset for r in load_browse(open_data(built), built).rows} == {"Past 2 years"}

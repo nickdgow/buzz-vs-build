@@ -35,8 +35,8 @@ TRY_CHIPS = (("Blockchain", "blockchain", "Past 5 years"),
              ("Python", "python", "Past 5 years"),
              ("LLM", "llm, large language model", "Past 3 years"))
 # Time-range presets (Nov 4), counted back from the last month of data; None = all
-# of it. "Chart only" dates from the verdict (removed Nov 6), which needed 3 years.
-RANGE_PRESETS = {"Past year (chart only)": 12, "Past 2 years (chart only)": 24,
+# of it. "(chart only)" left the short ones' names on Nov 11 (the verdict went Nov 6).
+RANGE_PRESETS = {"Past year": 12, "Past 2 years": 24,
                  "Past 3 years": 36, "Past 5 years": 60, "Past 10 years": 120,
                  "All (since 2015)": None}
 CUSTOM = "Custom…"
@@ -138,7 +138,7 @@ def preset_range(preset: str, first: date, last: date) -> tuple[date, date]:
 
 
 # The topic page's address (Nov 10): presets as short slugs, custom ranges as months.
-RANGE_SLUGS = {"Past year (chart only)": "1y", "Past 2 years (chart only)": "2y",
+RANGE_SLUGS = {"Past year": "1y", "Past 2 years": "2y",
                "Past 3 years": "3y", "Past 5 years": "5y", "Past 10 years": "10y",
                "All (since 2015)": "all"}
 
