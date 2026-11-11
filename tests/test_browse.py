@@ -257,3 +257,42 @@ def test_topics_open_on_five_years_unless_their_data_starts_later(tmp_path, writ
     assert bc.best_preset(con, "newtool", END) == "Past year (chart only)"   # starts Jan 2019
     # Thin at every range but present for years (Zero trust, htmx): the default, not Past year.
     assert bc.best_preset(con, "fewrepos", END) == "Past 5 years"
+
+
+# Home / Categories / topic page split (Nov 10): the Categories grid and the tables' sorting.
+
+def test_category_tiles_pick_the_biggest_gap_per_category():
+    from core.browse import category_tiles
+    rows = (ranked("mild", "A", 0.1, 0.3), ranked("big", "A", -0.4, 2.0),
+            replace(ranked("quiet", "A", -0.9, 9.0), quiet=True),
+            ranked("thin", "A", -0.9, 9.0, signal="Thin data"),
+            ranked("only", "B", 0.5, -0.2))
+    tiles = category_tiles(Browse(rows, CUTS, CUTS))
+    assert [(t.category, t.topics, t.gap.label) for t in tiles] == [("A", 4, "big"), ("B", 1, "only")]
+
+
+def test_category_with_no_labeled_rows_has_no_gap():
+    from core.browse import category_tiles
+    rows = (ranked("new", "A", None, 1.0, signal="New this year"),
+            replace(ranked("quiet", "A", -0.9, 9.0), quiet=True))
+    assert category_tiles(Browse(rows, CUTS, CUTS))[0].gap is None
+
+
+def test_sort_rows_orders():
+    from core.browse import SORTS, sort_rows
+    rows = [replace(ranked("a", "A", 0.5, -0.1, stories=10), talk_pct=0.9),
+            replace(ranked("b", "A", -0.2, 0.8, stories=300), build_pct=1.0),
+            replace(ranked("q", "A", 3.0, 0.1, stories=50), quiet=True),
+            replace(ranked("n", "A", None, 0.3, stories=5), signal="New this year")]
+    labels = lambda how: [r.label for r in sort_rows(rows, how)]
+    assert SORTS == ("Biggest movers", "Talk", "Building", "Stories")
+    assert labels("Biggest movers") == ["b", "a", "q", "n"]
+    assert labels("Talk") == ["a", "b", "q", "n"]              # quiet and missing talk go last
+    assert labels("Building") == ["b", "n", "q", "a"]
+    assert labels("Stories") == ["b", "q", "a", "n"]
+
+
+def test_all_topics_spans_categories():
+    from core.browse import all_topics
+    rows = (ranked("a", "A", 0.1, 0.1), replace(ranked("b", "B", 0.1, 2.0), build_pct=1.0))
+    assert [r.label for r in all_topics(Browse(rows, CUTS, CUTS))] == ["b", "a"]

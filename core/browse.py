@@ -1,4 +1,4 @@
-"""Load the prebuilt category momentum file, and pick each table's order and the featured topics.
+"""Load the prebuilt category momentum file; pick each table's order, the grid tiles, and the featured topics.
 
 The file comes from `python -m pipeline.build_categories` and carries the HN and
 GitHub build IDs it was made from. A missing, unreadable, or stale file returns
@@ -84,10 +84,58 @@ def _group(row: TopicRow) -> int:
     return UNLABELED.index(row.signal) + 1 if row.signal in UNLABELED else 0
 
 
+def _movers(rows) -> list[TopicRow]:
+    """Strongest movers first, then New this year, then Thin data."""
+    return sorted(rows, key=lambda r: (_group(r), -strength(r.talk_pct, r.build_pct)))
+
+
 def table(browse: Browse, category: str) -> list[TopicRow]:
     """A category's rows: strongest movers first, then New this year, then Thin data."""
-    rows = [r for r in browse.rows if r.category == category]
-    return sorted(rows, key=lambda r: (_group(r), -strength(r.talk_pct, r.build_pct)))
+    return _movers(r for r in browse.rows if r.category == category)
+
+
+def all_topics(browse: Browse) -> list[TopicRow]:
+    """Every topic in one table (the Categories grid's last tile), strongest movers first."""
+    return _movers(browse.rows)
+
+
+SORTS = ("Biggest movers", "Talk", "Building", "Stories")
+
+
+def sort_rows(rows, how: str) -> list[TopicRow]:
+    """A table's rows in one of SORTS' orders. Quiet talk and missing changes go last."""
+    movers = _movers(rows)
+    if how == "Talk":
+        return sorted(movers, key=lambda r: (r.quiet or r.talk is None, -(r.talk or 0.0)))
+    if how == "Building":
+        return sorted(movers, key=lambda r: (r.build is None, -(r.build or 0.0)))
+    if how == "Stories":
+        return sorted(movers, key=lambda r: -r.stories_12m)
+    return movers
+
+
+@dataclass(frozen=True)
+class CategoryTile:
+    """One Categories grid tile: the category, its topic count, and its biggest-gap topic."""
+
+    category: str
+    topics: int
+    gap: TopicRow | None
+
+
+def category_tiles(browse: Browse) -> list[CategoryTile]:
+    """A tile per category in file order; the gap is the labeled, non-quiet topic whose talk
+    and building pull apart most (the same measure as the featured topics)."""
+    tiles: dict[str, list[TopicRow]] = {}
+    for r in browse.rows:
+        tiles.setdefault(r.category, []).append(r)
+    out = []
+    for category, rows in tiles.items():
+        labeled = [r for r in rows if r.signal not in UNLABELED and not r.quiet
+                   and r.talk is not None and r.build is not None]
+        gap = max(labeled, key=lambda r: gap_size(r.talk, r.build)) if labeled else None
+        out.append(CategoryTile(category, len(rows), gap))
+    return out
 
 
 def featured(browse: Browse) -> tuple[TopicRow | None, list[TopicRow]]:
