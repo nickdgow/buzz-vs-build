@@ -537,3 +537,61 @@ def test_one_repo_caption_escapes_markdown_in_the_name():
                      top_repos=(RepoMatch(name="acme/zero_trust_project", pushes=62,
                                           url="https://github.com/acme/zero_trust_project"),))
     assert r"acme/zero\_trust\_project" in tiles(result)[1].caption
+
+
+# Home / Categories / topic page split (Nov 10): the address carries the search.
+
+FIRST, LAST = date(2015, 1, 1), date(2026, 5, 1)
+
+
+@pytest.mark.parametrize("preset", ["Past year (chart only)", "Past 2 years (chart only)",
+                                    "Past 3 years", "Past 5 years", "Past 10 years",
+                                    "All (since 2015)"])
+def test_presets_round_trip_through_the_address(preset):
+    from app.view import preset_range, range_from_params, range_params
+    start, end = preset_range(preset, FIRST, LAST)
+    params = range_params(start, end, FIRST, LAST)
+    assert set(params) == {"range"}
+    assert range_from_params(params, FIRST, LAST) == (preset, start, end)
+
+
+def test_custom_range_round_trips_as_months():
+    from app.view import CUSTOM, range_from_params, range_params
+    params = range_params(date(2020, 1, 1), date(2020, 6, 1), FIRST, LAST)
+    assert params == {"start": "2020-01", "end": "2020-06"}
+    assert range_from_params(params, FIRST, LAST) == (CUSTOM, date(2020, 1, 1), date(2020, 6, 1))
+
+
+@pytest.mark.parametrize("params", [{}, {"range": "zz"}, {"start": "2020-13", "end": "2020-06"},
+                                    {"start": "2020-01"}, {"start": "2010-01", "end": "2011-01"},
+                                    {"start": "2020-06", "end": "2020-01"},
+                                    {"start": "2020-01", "end": "2020-03"}])
+def test_malformed_address_falls_back_to_5_years(params):
+    from app.view import preset_range, range_from_params
+    assert range_from_params(params, FIRST, LAST) == ("Past 5 years",
+                                                      *preset_range("Past 5 years", FIRST, LAST))
+
+
+def test_preset_for_names_the_matching_preset():
+    from app.view import CUSTOM, preset_for
+    assert preset_for(date(2021, 6, 1), LAST, FIRST, LAST) == "Past 5 years"
+    assert preset_for(date(2020, 1, 1), date(2020, 6, 1), FIRST, LAST) == CUSTOM
+
+
+def test_topic_title():
+    from app.view import topic_title
+    labels = {parse_query("c++, cpp"): "C++"}
+    assert topic_title("C++, CPP", labels) == "C++"               # same parsed terms
+    assert topic_title("zephyr, zephyrproject", labels) == "Zephyr"
+    assert topic_title("-ros", labels) == "-ros"                   # can't parse: as typed
+
+
+def test_back_line():
+    from app.view import back_line
+    assert back_line("home", None) == [("← Home", "home", None)]
+    assert back_line(None, None) == [("← Home", "home", None)]
+    assert back_line("category", "Databases") == [("← Categories", "categories", None),
+                                                  ("Databases", "categories", "Databases")]
+    assert back_line("all", None) == [("← Categories", "categories", None),
+                                      ("All topics", "categories", "all")]
+    assert back_line("category", None) == [("← Categories", "categories", None)]
