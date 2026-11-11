@@ -282,22 +282,23 @@ def test_about_text_says_searches_are_logged_anonymously():
     assert "logged without IP addresses or personal data" in " ".join(about_text(87).split())
 
 
+def test_preset_names_carry_no_verdict_notes():
+    # Nov 11: the verdict is gone (Nov 6), so no preset says "(chart only)" any more.
+    from app.view import RANGE_PRESETS
+    assert list(RANGE_PRESETS) == ["Past year", "Past 2 years", "Past 3 years", "Past 5 years",
+                                   "Past 10 years", "All (since 2015)"]
+
+
 def test_presets_count_back_from_the_last_month():
     from app.view import preset_range
     first, last = date(2015, 1, 1), date(2026, 5, 1)
-    assert preset_range("Past year (chart only)", first, last) == (date(2025, 6, 1), last)
+    assert preset_range("Past year", first, last) == (date(2025, 6, 1), last)
     assert preset_range("Past 3 years", first, last) == (date(2023, 6, 1), last)
     assert preset_range("Past 5 years", first, last) == (date(2021, 6, 1), last)
     assert preset_range("All (since 2015)", first, last) == (first, last)
     # Never before the first month of data.
     assert preset_range("Past 10 years", date(2018, 1, 1), last) == (date(2018, 1, 1), last)
 
-
-def test_every_verdict_preset_is_long_enough_for_a_verdict():
-    # The verdict needs 3 years (core.verdict); only presets marked "chart only" are shorter.
-    from app.view import RANGE_PRESETS
-    for label, months in RANGE_PRESETS.items():
-        assert (months is None or months >= 36) != ("chart only" in label)
 
 
 def test_range_problem_catches_backwards_and_short_ranges():
@@ -352,15 +353,6 @@ def test_sparkline_svg_has_two_lines_scaled_to_their_own_peaks():
     assert 'stroke="#EB6834"' in svg and 'stroke="#2A78D6"' in svg   # an <img> can't read CSS vars
     assert 'points="0,96 150,50 300,4"' in svg            # talk reaches the top at its peak
     assert 'points="0,96 150,96 300,96"' in svg           # a flat zero line stays at the bottom
-
-
-def test_story_sentences():
-    from app.view import story_sentence
-    assert story_sentence(-0.42, 2.24) == "The talk cooled while developers kept building."
-    assert story_sentence(0.29, -0.47) == "The buzz grew while building slowed."
-    assert story_sentence(4.9, 19.9) == "Building is growing even faster than the talk."
-    assert story_sentence(7.4, 1.2) == "The talk is running ahead of the building."
-    assert story_sentence(-0.3, -0.4) == "Both talk and building are cooling."
 
 
 def test_window_label():
@@ -537,3 +529,84 @@ def test_one_repo_caption_escapes_markdown_in_the_name():
                      top_repos=(RepoMatch(name="acme/zero_trust_project", pushes=62,
                                           url="https://github.com/acme/zero_trust_project"),))
     assert r"acme/zero\_trust\_project" in tiles(result)[1].caption
+
+
+# Home / Categories / topic page split (Nov 10): the address carries the search.
+
+FIRST, LAST = date(2015, 1, 1), date(2026, 5, 1)
+
+
+@pytest.mark.parametrize("preset", ["Past year", "Past 2 years",
+                                    "Past 3 years", "Past 5 years", "Past 10 years",
+                                    "All (since 2015)"])
+def test_presets_round_trip_through_the_address(preset):
+    from app.view import preset_range, range_from_params, range_params
+    start, end = preset_range(preset, FIRST, LAST)
+    params = range_params(start, end, FIRST, LAST)
+    assert set(params) == {"range"}
+    assert range_from_params(params, FIRST, LAST) == (preset, start, end)
+
+
+def test_custom_range_round_trips_as_months():
+    from app.view import CUSTOM, range_from_params, range_params
+    params = range_params(date(2020, 1, 1), date(2020, 6, 1), FIRST, LAST)
+    assert params == {"start": "2020-01", "end": "2020-06"}
+    assert range_from_params(params, FIRST, LAST) == (CUSTOM, date(2020, 1, 1), date(2020, 6, 1))
+
+
+@pytest.mark.parametrize("params", [{}, {"range": "zz"}, {"start": "2020-13", "end": "2020-06"},
+                                    {"start": "2020-01"}, {"start": "2010-01", "end": "2011-01"},
+                                    {"start": "2020-06", "end": "2020-01"},
+                                    {"start": "2020-01", "end": "2020-03"}])
+def test_malformed_address_falls_back_to_5_years(params):
+    from app.view import preset_range, range_from_params
+    assert range_from_params(params, FIRST, LAST) == ("Past 5 years",
+                                                      *preset_range("Past 5 years", FIRST, LAST))
+
+
+def test_preset_for_names_the_matching_preset():
+    from app.view import CUSTOM, preset_for
+    assert preset_for(date(2021, 6, 1), LAST, FIRST, LAST) == "Past 5 years"
+    assert preset_for(date(2020, 1, 1), date(2020, 6, 1), FIRST, LAST) == CUSTOM
+
+
+def test_topic_title():
+    from app.view import topic_title
+    labels = {parse_query("c++, cpp"): "C++"}
+    assert topic_title("C++, CPP", labels) == "C++"               # same parsed terms
+    assert topic_title("zephyr, zephyrproject", labels) == "Zephyr"
+    assert topic_title("-ros", labels) == "-ros"                   # can't parse: as typed
+
+
+def test_back_line():
+    from app.view import back_line
+    assert back_line("home", None) == [("← Home", "home", None)]
+    assert back_line(None, None) == [("← Home", "home", None)]
+    assert back_line("category", "Databases") == [("← Categories", "categories", None),
+                                                  ("Databases", "categories", "Databases")]
+    assert back_line("all", None) == [("← Categories", "categories", None),
+                                      ("All topics", "categories", "all")]
+    assert back_line("category", None) == [("← Categories", "categories", None)]
+
+
+# Nov 10 feedback: the main chart names what it shows and its units.
+
+def test_chart_title_and_units_name_the_start_month():
+    from app.view import chart_title, chart_units
+    months = (date(2021, 7, 1), date(2021, 8, 1))
+    assert chart_title(False) == "Hacker News talk vs. GitHub building"
+    assert chart_title(True) == "GitHub building"
+    assert chart_units(months[0], False) == ("Index (Jul 2021 = 100) · 3-month average share of all "
+                                             "Hacker News stories and all GitHub pushes")
+    assert chart_units(months[0], True) == ("Index (Jul 2021 = 100) · 3-month average share of all "
+                                            "GitHub pushes")
+
+
+def test_match_lists_show_the_top_10():
+    from app.view import repo_list, story_list
+    stories = tuple(StoryMatch(i, f"Story {i}", datetime(2020, 1, 2), 10, 0, "", f"https://h/{i}")
+                    for i in range(15))
+    repos = tuple(RepoMatch(f"acme/r{i}", 5, f"https://g/{i}") for i in range(15))
+    assert story_list(stories).count("\n") == 9 and "Story 9" in story_list(stories)
+    assert "Story 10" not in story_list(stories)
+    assert repo_list(repos).count("\n") == 9 and "acme/r10" not in repo_list(repos)

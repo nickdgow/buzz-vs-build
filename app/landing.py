@@ -1,8 +1,7 @@
-"""The editorial landing view (redesign, Nov 5): tagline, story card, and gap cards.
+"""Home's hero, the Categories grid, and the topic tables (Nov 10 split).
 
-Shown only while the search box is empty. The story and gap cards come from the
-prebuilt category file, so they load instantly. Every word on these cards comes
-from our own constants and data file, and is escaped anyway.
+HTML builders plus the Streamlit blocks that place them. Every word comes from our
+own constants and the category file, and is escaped anyway.
 """
 
 from __future__ import annotations
@@ -13,92 +12,90 @@ from html import escape
 import streamlit as st
 
 from app import view
-from core.browse import TopicRow
-from core.search import LAST_MONTH
+from core.browse import CategoryTile, TopicRow
 
 TAGLINE = ("Hype is noise.", "Code is signal.")
 QUIET = "Quiet"      # a building-only topic's Talk cell
-OnOpen = Callable[[TopicRow, str], None]
+GRID_COLUMNS = 3
 
 
-def show_tagline() -> None:
-    """The two-line serif tagline and the one-line explainer."""
-    st.html(f'<div class="bvb-hero"><h1 class="bvb-tagline">{TAGLINE[0]}<br>{TAGLINE[1]}</h1>'
+def tagline_html() -> str:
+    """Home's serif tagline and the one-line explainer."""
+    return (f'<div class="bvb-home-hero"><h1 class="bvb-tagline">{TAGLINE[0]}<br>{TAGLINE[1]}</h1>'
             '<p class="bvb-lede">Hacker News shows what the tech world is '
-            '<span class="bvb-talk">talking about</span>. GitHub shows what it\'s actually '
+            '<span class="bvb-talk">talking about</span>.<br>GitHub shows what it\'s actually '
             '<span class="bvb-build">building</span>.</p></div>')
 
 
-def _numbers(row: TopicRow) -> str:
-    """The two 12-month changes, talk then building."""
-    return (f'<span class="bvb-talk">{view.format_momentum(row.talk)}</span> talk · '
-            f'<span class="bvb-build">{view.format_momentum(row.build)}</span> building')
+def _changes(row: TopicRow) -> str:
+    """The two 12-month changes, talk then building, in their colors."""
+    return (f'<span class="bvb-talk">{view.format_momentum(row.talk)}</span> '
+            f'<span class="bvb-build">{view.format_momentum(row.build)}</span>')
 
 
-def show_story(row: TopicRow, on_open: OnOpen) -> None:
-    """'This year's sharpest split': the topic, its two-year lines, both changes, one sentence."""
-    with st.container(key="bvbtap-story"):
-        st.html(
-            '<div class="bvb-card bvb-story">'
-            "<div class=\"bvb-label\">This year's sharpest split</div>"
-            f'<h3 class="bvb-story-title">{escape(row.label)}</h3>'
-            f"{view.sparkline_img(row.talk_series, row.build_series, 520, 120, row.label)}"
-            '<div class="bvb-nums">'
-            f'<div><b class="bvb-talk">{view.format_momentum(row.talk)}</b>talk</div>'
-            f'<div><b class="bvb-build">{view.format_momentum(row.build)}</b>building</div></div>'
-            f'<p class="bvb-story-line">{view.story_sentence(row.talk, row.build)} '
-            '<span class="bvb-more">See why →</span></p>'
-            f'<div class="bvb-note">12-month change in share, {view.window_label(LAST_MONTH)}'
-            "</div></div>")
-        st.button(f"Open {row.label}", key="story_open", on_click=on_open,
-                  args=(row, "featured"))
+def category_tile_html(tile: CategoryTile) -> str:
+    """A grid tile: the category, its topic count, and its biggest-gap topic's lines and changes."""
+    head = (f'<div class="bvb-ctile-name">{escape(tile.category)}</div>'
+            f'<div class="bvb-ctile-count">{tile.topics} topics</div>')
+    if tile.gap is None:
+        return f'<div class="bvb-card bvb-ctile"><div class="bvb-ctile-head"><div>{head}</div></div></div>'
+    gap = tile.gap
+    lines = view.sparkline_img(gap.talk_series, gap.build_series, 96, 36, gap.label,
+                               css_class="bvb-ctile-spark")
+    return (f'<div class="bvb-card bvb-ctile"><div class="bvb-ctile-head"><div>{head}</div>{lines}</div>'
+            f'<div class="bvb-ctile-gap"><span class="bvb-muted">Biggest gap:</span> '
+            f'{escape(gap.label)} {_changes(gap)}</div></div>')
 
 
-def show_gap_cards(rows: list[TopicRow], on_open: OnOpen) -> None:
-    """Up to three more big talk-vs-building gaps, one card each."""
-    for i, (column, row) in enumerate(zip(st.columns(3), rows)):
-        with column.container(key=f"bvbtap-gap-{i}"):
-            st.html(f'<div class="bvb-card bvb-gap"><div class="bvb-label">'
-                    f"{escape(row.category)}</div><strong>{escape(row.label)}</strong>"
-                    f"<div>{_numbers(row)}</div></div>")
-            st.button(f"Open {row.label}", key=f"gap_open_{i}", on_click=on_open,
-                      args=(row, "featured"))
+def all_topics_tile_html(count: int) -> str:
+    """The grid's last tile: every topic in one table."""
+    return (f'<div class="bvb-card bvb-ctile bvb-ctile-all"><div class="bvb-ctile-name">'
+            f'Browse all {count} topics →</div><div class="bvb-ctile-count">'
+            "One table, sortable by talk, building, or stories.</div></div>")
 
 
-def show_category_chips(names: list[str], key: str, on_change: Callable[[], None]) -> str | None:
-    """The 'Browse by category' chips; returns the chosen category, or None."""
-    return st.pills("Browse by category", names, key=key, on_change=on_change)
+def head_html() -> str:
+    """The table's column names."""
+    cells = ("Topic", "2 years", "Talk", "Building", "Signal")
+    return ('<div class="bvb-row bvb-row-head">' + "".join(f"<span>{c}</span>" for c in cells)
+            + '<span class="bvb-row-stories">Stories</span></div>')
 
 
-def _row_html(row: TopicRow | None) -> str:
-    """One table line: Topic · Talk · Building · Signal · Stories (or the header when None)."""
-    if row is None:
-        cells = ("Topic", "Talk", "Building", "Signal", "Stories")
-        return ('<div class="bvb-row bvb-row-head">'
-                + "".join(f"<span>{c}</span>" for c in cells[:4])
-                + f'<span class="bvb-row-stories">{cells[4]}</span></div>')
+def row_html(row: TopicRow, show_category: bool = False) -> str:
+    """One table line: Topic (and its category) · 2-year lines · Talk · Building · Signal · Stories."""
     muted = " bvb-row-thin" if row.signal == "Thin data" else ""
-    return (f'<div class="bvb-row{muted}"><span class="bvb-row-topic">{escape(row.label)}</span>'
+    category = (f'<span class="bvb-row-cat">{escape(row.category)}</span>' if show_category else "")
+    lines = view.sparkline_img(row.talk_series, row.build_series, 72, 24, row.label,
+                               css_class="bvb-row-spark")
+    return (f'<div class="bvb-row{muted}"><span class="bvb-row-topic">{escape(row.label)}{category}</span>'
+            f'<span class="bvb-row-lines">{lines}</span>'
             f'<span class="bvb-talk">{QUIET if row.quiet else view.format_momentum(row.talk)}</span>'
             f'<span class="bvb-build">{view.format_momentum(row.build)}</span>'
             f'<span class="bvb-signal">{escape(row.signal)}</span>'
             f'<span class="bvb-row-stories">{row.stories_12m:,}</span></div>')
 
 
-def show_category_table(category: str, rows: list[TopicRow], talk_median: float,
-                        build_median: float, on_open: OnOpen) -> None:
-    """A category's topics, strongest movers first; each row opens its full search."""
-    st.html(f'<div class="bvb-table-head"><h3 class="bvb-table-title">{escape(category)}</h3>'
-            f'<p class="bvb-note">Change in share over 12 months '
-            f"({view.window_label(LAST_MONTH)}). Typical topic: talk "
-            f"{view.format_momentum(talk_median)}, building "
-            f"{view.format_momentum(build_median)}.</p></div>")
+def show_grid(tiles: list[CategoryTile], total: int, on_open: Callable[[str], None]) -> None:
+    """The Categories grid: a tile per category, then the all-topics tile; whole tiles click."""
+    cells = [(category_tile_html(t), t.category, f"Open {t.category}") for t in tiles]
+    cells.append((all_topics_tile_html(total), "all", "Browse all topics"))
+    with st.container(key="bvb-grid"):
+        for start in range(0, len(cells), GRID_COLUMNS):
+            for i, column in enumerate(st.columns(GRID_COLUMNS), start):
+                if i >= len(cells):
+                    break
+                html, target, label = cells[i]
+                with column.container(key=f"bvbtap-cat-{i}"):
+                    st.html(html)
+                    st.button(label, key=f"cat_open_{i}", on_click=on_open, args=(target,))
+
+
+def show_table(rows: list[TopicRow], show_category: bool,
+               on_open: Callable[[TopicRow], None]) -> None:
+    """A table of topics; each row opens its topic page."""
     with st.container(key="bvb-table"):
-        st.html(_row_html(None))
+        st.html(head_html())
         for i, row in enumerate(rows):
             with st.container(key=f"bvbtap-row-{i}"):
-                st.html(_row_html(row))
-                st.button(f"Open {row.label}", key=f"row_open_{i}", on_click=on_open,
-                          args=(row, "category"))
-    st.html('<p class="bvb-note">Click a topic to see its full chart. '
-            '<a href="/our-data" target="_self">About these numbers →</a></p>')
+                st.html(row_html(row, show_category))
+                st.button(f"Open {row.label}", key=f"row_open_{i}", on_click=on_open, args=(row,))

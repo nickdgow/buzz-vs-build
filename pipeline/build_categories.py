@@ -28,8 +28,7 @@ from pipeline.categories import CATEGORIES
 CATEGORY_PATH = DATA_DIR / CATEGORY_FILE
 # A topic opens on Past 5 years, or, when its data starts later, on the longest
 # shorter range where its lines start (user decision, Nov 6).
-PRESET_ORDER = ("Past 5 years", "Past 3 years", "Past 2 years (chart only)",
-                "Past year (chart only)")
+PRESET_ORDER = ("Past 5 years", "Past 3 years", "Past 2 years", "Past year")
 MIN_EVIDENCE = 50          # stories and repos in the last 12 months for a label
 MIN_QUIET_REPOS = 200      # repos for a building-only (quiet) topic with fewer stories
 MAX_TOP_REPO_SHARE = 0.5   # one repo above this share of matched pushes: thin data

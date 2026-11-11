@@ -14,11 +14,12 @@ import math
 import re
 from urllib.parse import quote
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 
 from core.metrics import add_months
+from core.query import parse_query
 from core.search import (CONCENTRATION, MIN_MONTHS, MIN_REPOS, MIN_STORIES, RepoMatch,
                          SearchResult, StoryMatch)
 from core.verdict import evidence_reasons
@@ -34,8 +35,8 @@ TRY_CHIPS = (("Blockchain", "blockchain", "Past 5 years"),
              ("Python", "python", "Past 5 years"),
              ("LLM", "llm, large language model", "Past 3 years"))
 # Time-range presets (Nov 4), counted back from the last month of data; None = all
-# of it. "Chart only" dates from the verdict (removed Nov 6), which needed 3 years.
-RANGE_PRESETS = {"Past year (chart only)": 12, "Past 2 years (chart only)": 24,
+# of it. "(chart only)" left the short ones' names on Nov 11 (the verdict went Nov 6).
+RANGE_PRESETS = {"Past year": 12, "Past 2 years": 24,
                  "Past 3 years": 36, "Past 5 years": 60, "Past 10 years": 120,
                  "All (since 2015)": None}
 CUSTOM = "Custom…"
@@ -115,24 +116,11 @@ def sparkline_svg(talk: tuple[float, ...], build: tuple[float, ...], width: int,
 
 
 def sparkline_img(talk: tuple[float, ...], build: tuple[float, ...], width: int, height: int,
-                  label: str) -> str:
+                  label: str, css_class: str = "bvb-spark") -> str:
     """The sparkline as an <img> (st.html strips inline <svg>); label is our own topic name."""
     encoded = base64.b64encode(sparkline_svg(talk, build, width, height).encode()).decode()
-    return (f'<img class="bvb-spark" src="data:image/svg+xml;base64,{encoded}" '
+    return (f'<img class="{css_class}" src="data:image/svg+xml;base64,{encoded}" '
             f'alt="{html.escape(label)}: talk and building over two years">')
-
-
-def story_sentence(talk: float, build: float) -> str:
-    """One plain sentence for a featured topic's 12-month talk and building changes."""
-    if talk < 0 < build:
-        return "The talk cooled while developers kept building."
-    if build < 0 < talk:
-        return "The buzz grew while building slowed."
-    if talk < 0 and build < 0:
-        return "Both talk and building are cooling."
-    if build > talk:
-        return "Building is growing even faster than the talk."
-    return "The talk is running ahead of the building."
 
 
 def window_label(end: date) -> str:
@@ -147,6 +135,70 @@ def preset_range(preset: str, first: date, last: date) -> tuple[date, date]:
     months = RANGE_PRESETS[preset]
     start = first if months is None else max(first, add_months(last, -(months - 1)))
     return start, last
+
+
+# The topic page's address (Nov 10): presets as short slugs, custom ranges as months.
+RANGE_SLUGS = {"Past year": "1y", "Past 2 years": "2y",
+               "Past 3 years": "3y", "Past 5 years": "5y", "Past 10 years": "10y",
+               "All (since 2015)": "all"}
+
+
+def preset_for(start: date, end: date, first: date, last: date) -> str:
+    """The preset whose range is exactly start..end, or CUSTOM."""
+    return next((p for p in RANGE_PRESETS if preset_range(p, first, last) == (start, end)), CUSTOM)
+
+
+def range_params(start: date, end: date, first: date, last: date) -> dict[str, str]:
+    """A range for the address: {"range": slug} for a preset, else start and end months."""
+    preset = preset_for(start, end, first, last)
+    if preset != CUSTOM:
+        return {"range": RANGE_SLUGS[preset]}
+    return {"start": f"{start:%Y-%m}", "end": f"{end:%Y-%m}"}
+
+
+def _month_param(text: str | None) -> date | None:
+    """'2020-01' as date(2020, 1, 1), or None if it isn't a month."""
+    try:
+        return datetime.strptime(text or "", "%Y-%m").date().replace(day=1)
+    except ValueError:
+        return None
+
+
+def range_from_params(params, first: date, last: date) -> tuple[str, date, date]:
+    """The address's range as (preset, start, end); anything malformed or outside the data
+    falls back to DEFAULT_PRESET, so a bad link still opens."""
+    slug = params.get("range")
+    preset = next((p for p, s in RANGE_SLUGS.items() if s == slug), None)
+    if preset is not None:
+        return (preset, *preset_range(preset, first, last))
+    start, end = _month_param(params.get("start")), _month_param(params.get("end"))
+    if (start and end and first <= start and end <= last
+            and range_problem(start, end) is None):
+        return preset_for(start, end, first, last), start, end
+    return (DEFAULT_PRESET, *preset_range(DEFAULT_PRESET, first, last))
+
+
+def topic_title(text: str, labels: dict) -> str:
+    """The topic page's heading: the category topic's label when the parsed terms match one,
+    else the first term with a capital, else the text as typed (it doesn't parse)."""
+    try:
+        query = parse_query(text)
+    except ValueError:
+        return text.strip()
+    if query in labels:
+        return labels[query]
+    first = query.include[0]
+    return first[:1].upper() + first[1:]
+
+
+def back_line(source: str | None, category: str | None) -> list[tuple[str, str, str | None]]:
+    """The topic page's back links as (label, page, cat): where the visitor came from."""
+    if source == "category":
+        line = [("← Categories", "categories", None)]
+        return line + [(category, "categories", category)] if category else line
+    if source == "all":
+        return [("← Categories", "categories", None), ("All topics", "categories", "all")]
+    return [("← Home", "home", None)]
 
 
 def range_label(start: date, end: date) -> str:
@@ -434,6 +486,17 @@ def chart_data(result: SearchResult) -> pd.DataFrame | None:
     return pd.DataFrame(rows)
 
 
+def chart_title(building: bool) -> str:
+    """The main chart's title: what its lines are (Nov 10 feedback: "Buzz vs. code" was vague)."""
+    return "GitHub building" if building else "Hacker News talk vs. GitHub building"
+
+
+def chart_units(first: date, building: bool) -> str:
+    """The main chart's units line, read just above its y-axis."""
+    shares = "all GitHub pushes" if building else "all Hacker News stories and all GitHub pushes"
+    return f"Index ({month_label(first)} = 100) · 3-month average share of {shares}"
+
+
 BUILDING_CHART_CAPTION = ("The line starts at 100. A line at 150 means that share is 50% "
                           "higher than at the start.")
 
@@ -504,22 +567,25 @@ def tile_label(tile: Tile) -> str:
     return tile.label + "".join(f" :orange-badge[{flag}]" for flag in tile.flags)
 
 
+MATCHES_SHOWN = 10        # stories and repos listed under What matched (Nov 10 feedback)
+
+
 def story_list(stories: tuple[StoryMatch, ...]) -> str:
-    """Top stories as a numbered Markdown list linking to each HN discussion."""
+    """The top stories as a numbered Markdown list linking to each HN discussion."""
     if not stories:
         return NO_MATCHES
     return "\n".join(
         f"{i}. [{escape_markdown(s.title)}]({s.hn_url}) · {s.points:,} points · {s.created_at:%b %Y}"
-        for i, s in enumerate(stories, 1))
+        for i, s in enumerate(stories[:MATCHES_SHOWN], 1))
 
 
 def repo_list(repos: tuple[RepoMatch, ...]) -> str:
-    """Top repos as a numbered Markdown list linking to each repo on GitHub."""
+    """The top repos as a numbered Markdown list linking to each repo on GitHub."""
     if not repos:
         return NO_MATCHES
     return "\n".join(
         f"{i}. [{escape_markdown(r.name)}]({r.url}) · {r.pushes:,} pushes"
-        for i, r in enumerate(repos, 1))
+        for i, r in enumerate(repos[:MATCHES_SHOWN], 1))
 
 
 def automated_note(result: SearchResult) -> str | None:
@@ -630,7 +696,7 @@ def projects_caption(result: SearchResult) -> str:
 
 @dataclass(frozen=True)
 class WhoRow:
-    """One bar in "Who's building it": a repo (url set) or everyone else (url None)."""
+    """One bar in "Who's building with it": a repo (url set) or everyone else (url None)."""
 
     name: str
     url: str | None
@@ -651,7 +717,7 @@ def whos_building(result: SearchResult, top: int = WHO_TOP) -> tuple[WhoRow, ...
 
 
 def who_caption(result: SearchResult, rows: tuple[WhoRow, ...]) -> str:
-    """The "Who's building it" caption: the range, and the shown repos' combined share."""
+    """The "Who's building with it" caption: the range, and the shown repos' combined share."""
     shown = [r for r in rows if r.url is not None]
     return WHO_CAPTION.format(start=month_label(result.start), end=month_label(result.end),
                               k=len(shown), n=f"{max(result.gh_range_repos, len(shown)):,}",
