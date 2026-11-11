@@ -616,6 +616,31 @@ def test_typing_a_search_hides_the_table(table_app):
     assert "Change in share" not in html_text(at)
 
 
+def _slot_holding(at, button_key: str) -> int | None:
+    """The top-level page slot whose content holds the button with this key."""
+    from streamlit.testing.v1.element_tree import Block
+    for index, child in at.main.children.items():
+        if isinstance(child, Block) and any(b.key == button_key for b in child.button):
+            return index
+    return None
+
+
+def test_search_empties_the_landing_slot(table_app):
+    # Nov 10 bug: while a new search ran (15 s on the server), the category table's
+    # leftover rows showed faded and piled up inside the result's side-by-side row.
+    # The landing content and the result never share a slot: a search sends an empty
+    # element to the landing slot first, which wipes the old table at once.
+    from streamlit.testing.v1.element_tree import Block
+    at = table_app.run()
+    at.button_group(key="category").set_value("Data & databases").run()
+    slot = _slot_holding(at, "row_open_0")
+    assert slot is not None
+    at.text_input[0].input("ros").run()
+    assert not isinstance(at.main.children[slot], Block)
+    at.button(key="back_home").click().run()                      # and back: the result slot empties
+    assert _slot_holding(at, "gap_open_0") == slot or _slot_holding(at, "row_open_0") == slot
+
+
 def test_choosing_a_chip_clears_the_search(table_app):
     at = table_app.run()
     at.text_input[0].input("ros").run()

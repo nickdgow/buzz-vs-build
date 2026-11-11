@@ -733,26 +733,51 @@ def search_page() -> None:
     landing_view = not st.session_state.get(TERMS_KEY, "").strip()
     browse = page_browse(data_dir())
     story, gaps = featured(browse) if browse else (None, [])
-    if landing_view:
-        hero, side = st.columns([5, 4], gap="large")
-        with hero:
-            landing.show_tagline()
+    with st.container():            # one slot in both views, so the slots below line up
+        if landing_view:
+            hero, side = st.columns([5, 4], gap="large")
+            with hero:
+                landing.show_tagline()
+                terms = show_search_row(months)
+            if story:
+                with side:
+                    landing.show_story(story, choose_topic)
+        else:                       # the slim header: back to the landing view, then search
+            st.button("← Back", key="back_home", on_click=go_home, type="tertiary")
             terms = show_search_row(months)
-        if story:
-            with side:
-                landing.show_story(story, choose_topic)
-    else:                           # the slim header: back to the landing view, then search
-        st.button("← Back", key="back_home", on_click=go_home, type="tertiary")
-        terms = show_search_row(months)
     start, end = st.session_state[START_KEY], st.session_state[END_KEY]
+    category = None
     if browse is not None:          # the chips stay with a result too: one click to a table
         names = list(dict.fromkeys(row.category for row in browse.rows))
         category = landing.show_category_chips(names, CATEGORY_KEY, browse_category)
-        if landing_view and category:
-            landing.show_category_table(category, table(browse, category), browse.talk.median,
-                                        browse.build.median, choose_topic)
-        elif landing_view and gaps:
-            landing.show_gap_cards(gaps, choose_topic)
+    # Nov 10 bug: Streamlit keeps the last run's elements on screen, faded, until this
+    # run draws over them. The landing content and the result get separate slots, and
+    # the unused one gets an empty element, so switching views wipes the old content
+    # at once instead of piling it into the new layout during a 15-second search.
+    if landing_view:
+        with st.container():
+            if browse is not None and category:
+                landing.show_category_table(category, table(browse, category),
+                                            browse.talk.median, browse.build.median,
+                                            choose_topic)
+            elif gaps:
+                landing.show_gap_cards(gaps, choose_topic)
+            message = show_extras(terms, start, end, browse)
+            if browse is None:
+                message.info(f"Type a topic, or try one above. Commas mean OR; a leading minus "
+                             "leaves a word out, as in `ros, -minecraft`.")
+        st.empty()                  # the result slot: clears a result from the last run
+        return
+    st.empty()                      # the landing slot: clears its table before the search
+    with st.container():
+        show_search_result(terms, start, end, browse)
+
+
+def show_extras(terms: str, start: date, end: date, browse: Browse | None):
+    """The Try chips (no category file), How this works, and the ✦ suggestion panel.
+
+    Returns a two-thirds column for a message before any result.
+    """
     chips_col, about_col = st.columns([2, 1])  # "How this works" stays with a result too
     if browse is None:                          # no category file: the Try chips stand in
         with chips_col:
@@ -780,13 +805,12 @@ def search_page() -> None:
                 st.caption(view.ASSIST_FAILED)
 
     # Messages before a result sit in a two-thirds column, like the rest of the page.
-    message = st.columns([2, 1])[0]
-    if not terms.strip():
-        if browse is None:
-            message.info(f"Type a topic, or try one above. Commas mean OR; a leading minus "
-                         "leaves a word out, as in `ros, -minecraft`.")
-        return
+    return st.columns([2, 1])[0]
 
+
+def show_search_result(terms: str, start: date, end: date, browse: Browse | None) -> None:
+    """Search the terms and draw the result (or say why there's none)."""
+    message = show_extras(terms, start, end, browse)
     folder = data_dir()
     include_automated = st.session_state.get(INCLUDE_KEY, False)   # the toggle, from the last run
     try:
