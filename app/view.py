@@ -116,24 +116,11 @@ def sparkline_svg(talk: tuple[float, ...], build: tuple[float, ...], width: int,
 
 
 def sparkline_img(talk: tuple[float, ...], build: tuple[float, ...], width: int, height: int,
-                  label: str) -> str:
+                  label: str, css_class: str = "bvb-spark") -> str:
     """The sparkline as an <img> (st.html strips inline <svg>); label is our own topic name."""
     encoded = base64.b64encode(sparkline_svg(talk, build, width, height).encode()).decode()
-    return (f'<img class="bvb-spark" src="data:image/svg+xml;base64,{encoded}" '
+    return (f'<img class="{css_class}" src="data:image/svg+xml;base64,{encoded}" '
             f'alt="{html.escape(label)}: talk and building over two years">')
-
-
-def story_sentence(talk: float, build: float) -> str:
-    """One plain sentence for a featured topic's 12-month talk and building changes."""
-    if talk < 0 < build:
-        return "The talk cooled while developers kept building."
-    if build < 0 < talk:
-        return "The buzz grew while building slowed."
-    if talk < 0 and build < 0:
-        return "Both talk and building are cooling."
-    if build > talk:
-        return "Building is growing even faster than the talk."
-    return "The talk is running ahead of the building."
 
 
 def window_label(end: date) -> str:

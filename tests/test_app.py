@@ -37,6 +37,42 @@ def set_range(at, start, end):
     at.run()
 
 
+def page_hash(at, url_path: str) -> str:
+    """The registered page with this url_path ("" is Home, the default)."""
+    if not url_path:
+        return ""
+    return next(h for h, info in at._registered_pages.items() if info.get("url_pathname") == url_path)
+
+
+def follow_pages(at):
+    """Make the test app keep its page like a browser does.
+
+    AppTest reruns the default page after an st.switch_page; a browser stays on
+    /topic. After any run whose address carries a search (only the topic page keeps
+    q), the next run stays on the topic page. Uses AppTest internals (_run,
+    _page_hash, _registered_pages): test-only, recheck on a Streamlit upgrade.
+    """
+    inner = at._run
+
+    def run(widget_state=None, timeout=None):
+        result = inner(widget_state, timeout)
+        if at.query_params.get("q"):
+            at._page_hash = page_hash(at, "topic")
+        return result
+    at._run = run
+    return at
+
+
+def open_page(at, url_path: str, **params):
+    """Open a page by its address, as typing it in the browser would."""
+    if not at._registered_pages:
+        at.run()
+    at.query_params.clear()
+    at.query_params.update(params)
+    at._page_hash = page_hash(at, url_path)
+    return at.run()
+
+
 @pytest.fixture
 def sample_app(tmp_path, write_parquet, monkeypatch):
     """The page, pointed at sample ROS stories and repos for Nov 2019 – Jun 2020."""
@@ -57,14 +93,7 @@ def sample_app(tmp_path, write_parquet, monkeypatch):
                 tmp_path / "gh_name_month.parquet")
     monkeypatch.setenv("BUZZ_VS_BUILD_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)   # no suggest button, no real calls
-    return AppTest.from_file(APP, default_timeout=30)
-
-
-def test_hint_before_first_search(sample_app):
-    at = sample_app.run()
-    assert not at.exception
-    assert len(at.info) == 1
-    assert not at.metric
+    return follow_pages(AppTest.from_file(APP, default_timeout=30))
 
 
 def test_search_shows_tiles_chart_and_lists(sample_app):
@@ -87,17 +116,9 @@ def test_bad_term_shows_warning(sample_app):
     assert "at least one topic" in at.warning[0].value
 
 
-def test_short_range_shows_warning(sample_app):
-    at = sample_app.run()
-    set_range(at, JAN, MAR)
-    at.text_input[0].input("ros").run()
-    assert not at.exception
-    assert "at least 6 months" in at.warning[0].value
-
-
 def test_missing_data_shows_error(tmp_path, monkeypatch):
     monkeypatch.setenv("BUZZ_VS_BUILD_DATA_DIR", str(tmp_path / "empty"))
-    at = AppTest.from_file(APP, default_timeout=30).run()
+    at = follow_pages(AppTest.from_file(APP, default_timeout=30)).run()
     at.text_input[0].input("ros").run()
     assert not at.exception
     assert at.error[0].value == DATA_ERROR
@@ -134,24 +155,6 @@ def test_toggle_stays_on_across_searches_without_automated_repos(sample_app):
     assert automated_caption(at).startswith("Including 1 automated repo")
 
 
-def test_how_this_works_shows_before_a_search(sample_app):
-    at = sample_app.run()
-    assert not at.exception
-    assert [e.label for e in at.expander] == ["How this works"]
-
-
-def test_try_chips_fill_the_search_and_run_it(sample_app):
-    at = sample_app.run()
-    assert [b.label for b in at.button] == ["Blockchain", "Python", "LLM"]
-    at.button[2].click().run()
-    assert not at.exception
-    assert at.text_input[0].value == "llm, large language model"
-    assert at.selectbox(key="range_preset").value == "Past 3 years"     # the chip's own range
-    assert at.session_state["start"] == date(2023, 6, 1)
-    assert [base_label(m) for m in at.metric] == ["Hacker News growth", "GitHub growth",
-                                            "Talk vs. building"]
-
-
 def test_no_chart_puts_the_notes_where_the_chart_goes(sample_app):
     at = sample_app.run()
     at.text_input[0].input("zzzz").run()        # matches nothing in the sample
@@ -169,48 +172,6 @@ def test_automated_toggle_sits_under_the_chart(sample_app):
     chart_column = next(column for column in at.columns if column.get("plotly_chart"))
     assert chart_column.get("toggle")
     assert any(c.value.startswith("Left out 1 automated repo") for c in chart_column.caption)
-
-
-def test_time_range_opens_on_the_past_5_years(sample_app):
-    # Nov 4 design change: presets like Google Trends replace the From and To dropdowns.
-    at = sample_app.run()
-    assert [box.label for box in at.selectbox] == ["Time range"]
-    assert at.selectbox(key="range_preset").value == "Past 5 years"
-    assert (at.session_state["start"], at.session_state["end"]) == (
-        date(2021, 6, 1), date(2026, 5, 1))
-    assert any(c.value == "Jun 2021 – May 2026" for c in at.caption)
-
-
-def test_a_preset_sets_the_range(sample_app):
-    at = sample_app.run()
-    at.selectbox(key="range_preset").set_value("Past year (chart only)").run()
-    assert (at.session_state["start"], at.session_state["end"]) == (
-        date(2025, 6, 1), date(2026, 5, 1))
-    at.selectbox(key="range_preset").set_value("All (since 2015)").run()
-    assert at.session_state["start"] == date(2015, 1, 1)
-
-
-def test_custom_opens_a_dialog_that_sets_the_range(sample_app):
-    at = sample_app.run()
-    at.selectbox(key="range_preset").set_value("Custom…").run()
-    assert not at.exception
-    assert [box.label for box in at.selectbox] == ["Time range", "From", "To"]
-    at.selectbox[1].set_value(JAN)
-    at.selectbox[2].set_value(JUN)
-    next(b for b in at.button if b.label == "Apply").click().run()
-    assert not at.exception
-    assert (at.session_state["start"], at.session_state["end"]) == (JAN, JUN)
-    assert [box.label for box in at.selectbox] == ["Time range"]       # the dialog closed
-    assert at.button(key="edit_range").label == "Jan 2020 – Jun 2020"
-
-
-def test_custom_dialog_blocks_a_range_under_6_months(sample_app):
-    at = sample_app.run()
-    at.selectbox(key="range_preset").set_value("Custom…").run()
-    at.selectbox[1].set_value(JAN)
-    at.selectbox[2].set_value(MAR).run()
-    assert next(b for b in at.button if b.label == "Apply").disabled
-    assert any(c.value == "Pick a range of at least 6 months." for c in at.caption)
 
 
 def test_charts_cannot_be_zoomed_dragged_or_toggled(sample_app):
@@ -337,7 +298,6 @@ def test_panel_closes_when_the_topic_changes(assist_app):
     assert not at.checkbox
 
 
-
 def test_a_topic_over_100_characters_is_not_sent(assist_app):
     # Found by the final review: an unbounded topic makes each paid call far costlier.
     at, calls = assist_app
@@ -368,7 +328,6 @@ def test_reasons_in_tooltips_are_escaped(assist_app):
     at.text_input[0].input("robots that see").run()
     at.button(key="suggest").click().run()
     assert at.checkbox[0].help == r"the \*core\* term"
-
 
 
 def test_terms_coined_after_the_start_come_unchecked_with_a_fix(assist_app):
@@ -416,14 +375,6 @@ def test_each_new_search_is_logged_once(sample_app):
     assert entries[0]["start"] == "2021-06" and entries[0]["end"] == "2026-05"
 
 
-def test_chip_and_invalid_searches_are_logged_with_their_source(sample_app):
-    at = sample_app.run()
-    at.button[1].click().run()                    # the Python chip
-    at.text_input[0].input("-ros").run()          # not a valid search
-    assert [(e["terms"], e["source"], e["view"]) for e in logged()] == [
-        ("python", "chip", "normal"), ("-ros", "typed", "invalid")]
-
-
 def test_assist_searches_are_logged_as_assist(assist_app):
     at, _ = assist_app
     at.run()
@@ -437,21 +388,6 @@ def warm_threads() -> list:
     """Running Try-chip warm-up threads (named in app/streamlit_app.py)."""
     import threading
     return [t for t in threading.enumerate() if t.name == "warm-chips"]
-
-
-def test_server_warms_the_try_chips_without_logging_them(sample_app, monkeypatch, capsys):
-    monkeypatch.setenv("BUZZ_VS_BUILD_WARM_CHIPS", "1")
-    at = sample_app.run()
-    for thread in warm_threads():
-        thread.join(timeout=30)
-    assert not at.exception
-    assert not warm_threads()
-    assert "Warmed 3 Try chips" in capsys.readouterr().out
-    assert logged() == []                       # a warm-up isn't a visitor's search
-    at.button[1].click().run()                  # the Python chip, now from the cache
-    assert not at.exception
-    assert [base_label(m) for m in at.metric] == ["Hacker News growth", "GitHub growth",
-                                            "Talk vs. building"]
 
 
 def test_no_warm_up_unless_switched_on(sample_app, monkeypatch):
@@ -531,42 +467,6 @@ def html_text(at) -> str:
     return " ".join(h.proto.body for h in at.get("html"))
 
 
-def test_landing_shows_tagline_story_and_gaps(browse_app):
-    at = browse_app.run()
-    assert not at.exception
-    page = html_text(at)
-    assert "Hype is noise." in page and "Code is signal." in page
-    assert "This year's sharpest split" in page and "ROS" in page and "−42%" in page
-    assert "data:image/svg+xml;base64," in page                     # the story's chart
-    assert all(label in page for label in ("SLAM", "Nav", "Lidar"))
-    assert "Blockchain" not in [b.label for b in at.button]          # gap cards replace Try chips
-
-
-def test_story_click_runs_its_search_with_its_best_preset(browse_app):
-    at = browse_app.run()
-    set_range(at, JAN, JUN)                                          # a Custom range first
-    at.button(key="story_open").click().run()
-    assert not at.exception
-    assert at.text_input[0].value == "ros"
-    assert at.selectbox(key="range_preset").value == "Past 2 years (chart only)"
-    assert at.session_state["start"] == date(2024, 6, 1)
-    assert logged()[-1]["source"] == "featured"
-    assert "Hype is noise." not in html_text(at)                     # the landing view stepped aside
-
-
-def test_gap_card_click_logs_featured(browse_app):
-    at = browse_app.run()
-    at.button(key="gap_open_0").click().run()
-    assert at.text_input[0].value == "slam" and logged()[-1]["source"] == "featured"
-
-
-def test_no_category_file_falls_back_to_try_chips(sample_app):
-    at = sample_app.run()
-    assert "Hype is noise." in html_text(at)
-    assert "This year's sharpest split" not in html_text(at)
-    assert [b.label for b in at.button] == ["Blockchain", "Python", "LLM"]
-
-
 TABLE = [("Data & databases", "Mild", "ros", 0.1, 0.0, "Typical", "Past 5 years", 0.6, 0.5),
          ("Data & databases", "Thin", "slam", 0.9, 0.9, "Thin data", "Past year (chart only)", 1.0, 1.0),
          ("Data & databases", "Strong", "navigation", -0.4, 2.0, "Building outpacing", "Past 3 years",
@@ -581,114 +481,12 @@ def table_app(sample_app):
     return sample_app
 
 
-def test_choosing_a_category_shows_its_table_in_strength_order(table_app):
-    at = table_app.run()
-    assert at.button_group(key="category").value is None
-    at.button_group(key="category").set_value("Data & databases").run()
-    assert not at.exception
-    page = html_text(at)
-    assert page.index("Strong") < page.index("Mild") < page.index(">Thin<")
-    assert "bvb-row-thin" in page                                  # Thin data rows are muted
-    assert "SLAM" not in page.split("Change in share")[1]          # gap cards gave way
-
-
-def test_table_caption_names_the_window_and_typical(table_app):
-    at = table_app.run()
-    at.button_group(key="category").set_value("Data & databases").run()
-    assert ("Change in share over 12 months (Mar–May 2026 vs a year earlier). "
-            "Typical topic: talk −17%, building −17%.") in html_text(at)
-    assert 'href="/our-data"' in html_text(at)
-
-
-def test_row_click_searches_and_logs_category(table_app):
-    at = table_app.run()
-    at.button_group(key="category").set_value("Data & databases").run()
-    at.button(key="row_open_0").click().run()                      # Strong, the top row
-    assert at.text_input[0].value == "navigation"
-    assert at.selectbox(key="range_preset").value == "Past 3 years"
-    assert logged()[-1]["source"] == "category"
-
-
-def test_typing_a_search_hides_the_table(table_app):
-    at = table_app.run()
-    at.button_group(key="category").set_value("Data & databases").run()
-    at.text_input[0].input("ros").run()
-    assert "Change in share" not in html_text(at)
-
-
-def _slot_holding(at, button_key: str) -> int | None:
-    """The top-level page slot whose content holds the button with this key."""
-    from streamlit.testing.v1.element_tree import Block
-    for index, child in at.main.children.items():
-        if isinstance(child, Block) and any(b.key == button_key for b in child.button):
-            return index
-    return None
-
-
-def test_search_empties_the_landing_slot(table_app):
-    # Nov 10 bug: while a new search ran (15 s on the server), the category table's
-    # leftover rows showed faded and piled up inside the result's side-by-side row.
-    # The landing content and the result never share a slot: a search sends an empty
-    # element to the landing slot first, which wipes the old table at once.
-    from streamlit.testing.v1.element_tree import Block
-    at = table_app.run()
-    at.button_group(key="category").set_value("Data & databases").run()
-    slot = _slot_holding(at, "row_open_0")
-    assert slot is not None
-    at.text_input[0].input("ros").run()
-    assert not isinstance(at.main.children[slot], Block)
-    at.button(key="back_home").click().run()                      # and back: the result slot empties
-    assert _slot_holding(at, "gap_open_0") == slot or _slot_holding(at, "row_open_0") == slot
-
-
-def test_choosing_a_chip_clears_the_search(table_app):
-    at = table_app.run()
-    at.text_input[0].input("ros").run()
-    at.button_group(key="category").set_value("Data & databases").run()
-    assert at.text_input[0].value == ""
-    assert "Change in share" in html_text(at)
-
-
 def test_search_hides_the_hero(sample_app):
     # Nov 5 redesign: a search steps the landing view aside; the result takes the page.
     at = sample_app.run()
     at.text_input[0].input("ros").run()
     assert "Hype is noise." not in html_text(at)
     assert not at.title                                     # no big page title above results
-
-
-def test_back_link_clears_the_search(sample_app):
-    at = sample_app.run()
-    at.text_input[0].input("ros").run()
-    at.button(key="back_home").click().run()
-    assert not at.exception
-    assert at.text_input[0].value == ""
-    assert "Hype is noise." in html_text(at)
-
-
-def test_no_back_link_on_the_landing_view(sample_app):
-    at = sample_app.run()
-    assert "back_home" not in [b.key for b in at.button]
-
-
-def test_how_this_works_stays_with_a_result(browse_app):
-    # Final review: the redesign keeps "How this works" folded, not gone, after a search.
-    at = browse_app.run()
-    at.text_input[0].input("ros").run()
-    assert [e.label for e in at.expander] == ["How this works"]
-
-
-def test_quiet_row_reads_Quiet():
-    # Taxonomy v2: a building-only topic's Talk cell says Quiet, not a percentage.
-    from core.browse import TopicRow
-    from app.landing import _row_html
-    quiet = TopicRow(category="Chips & Accelerators", label="Zephyr", terms="zephyr", talk=-0.6,
-                     build=0.3, talk_pct=0.1, build_pct=0.9, stories_12m=15, repos_12m=856,
-                     signal="Building outpacing", best_preset="Past 5 years",
-                     talk_series=(0.0,) * 24, build_series=(0.1,) * 24, quiet=True)
-    html = _row_html(quiet)
-    assert '<span class="bvb-talk">Quiet</span>' in html
-    assert "−60%" not in html and "+30%" in html
 
 
 @pytest.fixture
@@ -726,7 +524,7 @@ def quiet_app(tmp_path, write_parquet, monkeypatch):
                     tmp_path / "reference_month.parquet", JAN, JUN)
     monkeypatch.setenv("BUZZ_VS_BUILD_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    return AppTest.from_file(APP, default_timeout=30)
+    return follow_pages(AppTest.from_file(APP, default_timeout=30))
 
 
 RATIO_TITLE = "**Talk vs. building, compared with the typical topic**"   # the old quarterly chart
@@ -767,7 +565,6 @@ def test_normal_search_unchanged(quiet_app):
                                             "Talk vs. building"]
     assert not any("rated on GitHub building" in c.value for c in at.caption)
     assert VS_TYPICAL_TITLE in [md.value for md in at.markdown]
-
 
 
 # Result page redesign (Nov 6): the new charts, flags instead of yellow boxes.
@@ -838,7 +635,6 @@ def test_tiles_show_flags(sample_app):
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     assert all("Thin data" in m.label for m in at.metric)   # the raw label carries the badge
-
 
 
 # Result page redesign (Nov 6): no verdict anywhere on the result page or its help text.
@@ -916,7 +712,6 @@ def test_category_topic_uses_its_written_overview(quiet_app, monkeypatch, tmp_pa
     assert "Busy is a test topic." in page and "Written for Buzz vs. Build." in page
 
 
-
 def test_unusable_overview_is_remembered_so_reruns_do_not_pay_again(quiet_app, monkeypatch):
     import streamlit as st
     st.cache_resource.clear()            # the overview cache outlives one AppTest
@@ -945,3 +740,252 @@ def test_search_with_no_matches_makes_no_overview_call(quiet_app, monkeypatch):
     set_range(at, JAN, JUN)
     at.text_input[0].input("xyzzyqqq").run()
     assert not at.exception and calls == []
+
+
+
+# Nov 10 split: Home asks, Categories browses, the hidden topic page answers.
+
+def links(at) -> list[str]:
+    """Every st.page_link's label, in page order."""
+    return [link.proto.label for link in at.get("page_link")]
+
+
+def test_home_has_one_bar_and_no_charts(sample_app):
+    at = sample_app.run()
+    assert not at.exception
+    assert "Hype is noise." in html_text(at) and "Hacker News shows what the tech world" in html_text(at)
+    assert not at.metric and not at.get("plotly_chart") and not at.selectbox
+    assert not at.get("button_group")                              # no category chips
+    assert [b.label for b in at.button] == ["Compare"]             # no key: no ✦ Suggest
+    assert links(at) == ["Browse categories →"]                    # no category file here
+
+
+def test_home_search_opens_the_topic_page_with_its_address(sample_app):
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    assert dict(at.query_params) == {"q": "ros", "range": "5y", "from": "home"}
+    assert [box.label for box in at.selectbox] == ["Time range"]
+    assert at.selectbox(key="range_preset").value == "Past 5 years"
+    assert any(c.value == "Jun 2021 – May 2026" for c in at.caption)
+    assert links(at) == ["← Home"] and "back_home" not in [b.key for b in at.button]
+    assert not at.get("button_group")                              # the chips are gone
+
+
+def test_compare_with_an_empty_box_asks_for_a_topic(sample_app):
+    at = sample_app.run()
+    at.button(key="compare_home_terms").click().run()
+    assert not at.query_params.get("q")
+    assert any(c.value == "Type a technology first." for c in at.caption)
+
+
+def test_topic_title_is_the_first_term(sample_app):
+    at = sample_app.run()
+    at.text_input[0].input("zephyr, zephyrproject").run()
+    assert '<h1 class="bvb-topic">Zephyr</h1>' in html_text(at)
+
+
+def test_how_this_works_opens_from_the_topic_header(sample_app):
+    from app.view import about_text
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    assert about_text(87).strip() in [md.value for md in at.markdown]
+
+
+def test_a_preset_updates_the_range_and_the_address(sample_app):
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    at.selectbox(key="range_preset").set_value("Past year (chart only)").run()
+    assert (at.session_state["start"], at.session_state["end"]) == (date(2025, 6, 1), date(2026, 5, 1))
+    assert at.query_params["range"] == "1y"
+    at.selectbox(key="range_preset").set_value("All (since 2015)").run()
+    assert at.session_state["start"] == date(2015, 1, 1) and at.query_params["range"] == "all"
+
+
+def test_custom_opens_a_dialog_that_sets_the_range(sample_app):
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    at.selectbox(key="range_preset").set_value("Custom…").run()
+    assert not at.exception
+    assert [box.label for box in at.selectbox] == ["Time range", "From", "To"]
+    at.selectbox[1].set_value(JAN)
+    at.selectbox[2].set_value(JUN)
+    next(b for b in at.button if b.label == "Apply").click().run()
+    assert not at.exception
+    assert (at.session_state["start"], at.session_state["end"]) == (JAN, JUN)
+    assert [box.label for box in at.selectbox] == ["Time range"]       # the dialog closed
+    assert at.button(key="edit_range").label == "Jan 2020 – Jun 2020"
+    assert (at.query_params["start"], at.query_params["end"]) == ("2020-01", "2020-06")
+
+
+def test_custom_dialog_blocks_a_range_under_6_months(sample_app):
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    at.selectbox(key="range_preset").set_value("Custom…").run()
+    at.selectbox[1].set_value(JAN)
+    at.selectbox[2].set_value(MAR).run()
+    assert next(b for b in at.button if b.label == "Apply").disabled
+    assert any(c.value == "Pick a range of at least 6 months." for c in at.caption)
+
+
+def test_a_shared_address_opens_the_same_search(sample_app):
+    at = open_page(sample_app, "topic", q="ros", start="2020-01", end="2020-06", **{"from": "home"})
+    assert not at.exception
+    assert (at.session_state["start"], at.session_state["end"]) == (JAN, JUN)
+    assert at.selectbox(key="range_preset").value == "Custom…"
+    assert [base_label(m) for m in at.metric] == ["Hacker News growth", "GitHub growth", "Talk vs. building"]
+    assert logged()[-1]["source"] == "link"
+
+
+def test_an_old_style_link_on_home_forwards(sample_app):
+    at = open_page(sample_app, "", q="ros", start="2020-01", end="2020-06")
+    assert not at.exception and at.metric and at.query_params["from"] == "home"
+
+
+@pytest.mark.parametrize("params", [{"range": "zz"}, {"start": "2020-01", "end": "2020-03"},
+                                    {"start": "2020-13", "end": "2021-01"}])
+def test_a_malformed_address_falls_back_to_5_years(sample_app, params):
+    at = open_page(sample_app, "topic", q="ros", **params)
+    assert not at.exception
+    assert at.selectbox(key="range_preset").value == "Past 5 years"
+    assert at.query_params["range"] == "5y"
+
+
+def test_topic_page_without_a_search_points_home(sample_app):
+    at = open_page(sample_app, "topic")
+    assert not at.exception and not at.metric
+    assert "Search for a technology from Home, or browse Categories." in [md.value for md in at.markdown]
+
+
+def test_editing_the_terms_searches_again_and_updates_the_address(sample_app):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    at.text_input[0].input("ros2").run()                           # the ✎ pop-up's box
+    assert not at.exception
+    assert at.query_params["q"] == "ros2" and at.query_params["start"] == "2020-01"
+    assert [(e["terms"], e["source"]) for e in logged()] == [("ros", "typed"), ("ros2", "typed")]
+
+
+def test_invalid_searches_are_logged(sample_app):
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    at.text_input[0].input("-ros").run()
+    assert [(e["terms"], e["source"], e["view"]) for e in logged()] == [
+        ("ros", "typed", "normal"), ("-ros", "typed", "invalid")]
+
+
+def test_server_warms_the_try_chips_without_logging_them(sample_app, monkeypatch, capsys):
+    monkeypatch.setenv("BUZZ_VS_BUILD_WARM_CHIPS", "1")
+    at = sample_app.run()
+    for thread in warm_threads():
+        thread.join(timeout=30)
+    assert not at.exception
+    assert not warm_threads()
+    assert "Warmed 3 Try chips" in capsys.readouterr().out
+    assert logged() == []                       # a warm-up isn't a visitor's search
+    at.text_input[0].input("python").run()      # a chip's search, now from the cache
+    assert not at.exception and at.metric
+
+
+TABLE = [("Data & databases", "Mild", "ros", 0.1, 0.0, "Typical", "Past 5 years", 0.6, 0.5),
+         ("Data & databases", "Thin", "slam", 0.9, 0.9, "Thin data", "Past year (chart only)", 1.0, 1.0),
+         ("Data & databases", "Strong", "navigation", -0.4, 2.0, "Building outpacing", "Past 3 years",
+          0.2, 1.0)]
+
+
+@pytest.fixture
+def table_app(sample_app):
+    """The sample page with a category file: four one-topic categories and Data & databases."""
+    import os
+    write_categories(Path(os.environ["BUZZ_VS_BUILD_DATA_DIR"]), FEATURED + TABLE)
+    return sample_app
+
+
+def open_tile(at, category: str):
+    """Click a grid tile by its category name."""
+    label = "Browse all topics" if category == "all" else f"Open {category}"
+    button = next(b for b in at.button if b.label == label)
+    return button.click().run()
+
+
+def test_home_links_to_categories_with_counts(table_app):
+    at = table_app.run()
+    assert links(at) == ["Or browse 7 topics in 5 categories →"]
+
+
+def test_grid_shows_a_tile_per_category_and_all_topics(table_app):
+    at = open_page(table_app, "categories")
+    assert not at.exception
+    page = html_text(at)
+    assert all(name in page for name in ("Agentic AI", "AI Models", "Data &amp; databases"))
+    assert "Biggest gap:" in page and "Browse all 7 topics →" in page
+    assert "data:image/svg+xml;base64," in page                     # each tile's lines
+    assert [b.label for b in at.button][-1] == "Browse all topics"
+    assert not at.metric and not at.get("plotly_chart")
+
+
+def test_a_tile_opens_its_table_in_strength_order(table_app):
+    at = open_tile(open_page(table_app, "categories"), "Data & databases")
+    assert not at.exception and at.query_params["cat"] == "Data & databases"
+    page = html_text(at)
+    assert page.index("Strong") < page.index("Mild") < page.index(">Thin<")
+    assert "bvb-row-thin" in page
+    assert ("Change in share over 12 months (Mar–May 2026 vs a year earlier). "
+            "Typical topic: talk −17%, building −17%.") in page
+    assert 'href="/our-data"' in page
+    at.button(key="all_categories").click().run()
+    assert "cat" not in at.query_params and "Browse all 7 topics →" in html_text(at)
+
+
+def test_sorting_a_table(table_app):
+    at = open_page(table_app, "categories", cat="Data & databases")
+    at.segmented_control(key="table_sort").set_value("Talk").run()
+    page = html_text(at)
+    assert page.index(">Thin<") < page.index("Mild") < page.index("Strong")
+
+
+def test_all_topics_lists_every_topic_with_its_category(table_app):
+    at = open_tile(open_page(table_app, "categories"), "all")
+    page = html_text(at)
+    assert at.query_params["cat"] == "all" and "All topics" in page
+    assert all(label in page for label in ("ROS", "SLAM", "Nav", "Lidar", "Mild", "Strong"))
+    assert "bvb-row-cat" in page
+
+
+def test_a_row_opens_its_topic_page_over_its_best_range(table_app):
+    at = open_page(table_app, "categories", cat="Data & databases")
+    at.button(key="row_open_0").click().run()                      # Strong, the top row
+    assert not at.exception
+    assert at.text_input[0].value == "navigation"
+    assert at.selectbox(key="range_preset").value == "Past 3 years"
+    assert dict(at.query_params) == {"q": "navigation", "range": "3y", "from": "category",
+                                     "cat": "Data & databases"}
+    assert links(at) == ["← Categories", "Data & databases"]
+    assert '<h1 class="bvb-topic">Strong</h1>' in html_text(at)      # the category topic's label
+    assert logged()[-1]["source"] == "category"
+
+
+def test_an_all_topics_row_logs_all_topics(table_app):
+    at = open_page(table_app, "categories", cat="all")
+    at.button(key="row_open_0").click().run()
+    assert links(at) == ["← Categories", "All topics"]
+    assert logged()[-1]["source"] == "all_topics"
+
+
+def test_home_search_for_a_category_topic_opens_its_best_range(table_app):
+    at = table_app.run()
+    at.text_input[0].input("ROS").run()                            # ROS's best range: 2 years
+    assert at.selectbox(key="range_preset").value == "Past 2 years (chart only)"
+    assert '<h1 class="bvb-topic">ROS</h1>' in html_text(at)
+
+
+def test_unknown_category_shows_the_grid(table_app):
+    at = open_page(table_app, "categories", cat="Nope")
+    assert not at.exception and "Browse all 7 topics →" in html_text(at)
+
+
+def test_no_category_file_says_so(sample_app):
+    at = open_page(sample_app, "categories")
+    assert not at.exception
+    assert at.info[0].value == "Categories aren't available right now. Search for a topic from Home."

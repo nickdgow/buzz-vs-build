@@ -354,15 +354,6 @@ def test_sparkline_svg_has_two_lines_scaled_to_their_own_peaks():
     assert 'points="0,96 150,96 300,96"' in svg           # a flat zero line stays at the bottom
 
 
-def test_story_sentences():
-    from app.view import story_sentence
-    assert story_sentence(-0.42, 2.24) == "The talk cooled while developers kept building."
-    assert story_sentence(0.29, -0.47) == "The buzz grew while building slowed."
-    assert story_sentence(4.9, 19.9) == "Building is growing even faster than the talk."
-    assert story_sentence(7.4, 1.2) == "The talk is running ahead of the building."
-    assert story_sentence(-0.3, -0.4) == "Both talk and building are cooling."
-
-
 def test_window_label():
     from app.view import window_label
     assert window_label(date(2026, 5, 1)) == "Mar–May 2026 vs a year earlier"

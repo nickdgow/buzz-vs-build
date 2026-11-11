@@ -1,6 +1,8 @@
-"""Streamlit prototype: one topic's Hacker News talk vs GitHub code, month by month.
+"""Buzz vs. Build: one topic's Hacker News talk vs GitHub code, month by month.
 
-Spec: docs/specs/2026-10-07-streamlit-prototype-design.md. Run from the repo
+Pages (Nov 10, docs/specs/2026-11-10-home-categories-topic-design.md): Home, Categories,
+Our data, and a hidden topic page whose address carries the search. First spec:
+docs/specs/2026-10-07-streamlit-prototype-design.md. Run from the repo
 root with `python -m streamlit run app/streamlit_app.py`; `python -m` puts the
 repo root on the import path, so `core` and `app` import.
 """
@@ -13,6 +15,7 @@ import os
 import threading
 import time
 from datetime import date, datetime, timezone
+from html import escape
 from pathlib import Path
 
 import anthropic
@@ -24,9 +27,11 @@ import streamlit as st
 from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
 from app import landing, searchlog, style, view
-from core.browse import Browse, TopicRow, browse_stamp, featured, load_browse, table
+from core.browse import (SORTS, Browse, TopicRow, all_topics, browse_stamp, category_tiles,
+                         featured, load_browse, sort_rows)
 from core import assist, overview
 from core.metrics import month_range
+from core.query import parse_query
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
                          term_counts, term_history)
 from core.verdict import (Reference, load_reference, reference_stamp, typical_building_growth,
@@ -45,7 +50,18 @@ TOGGLE_KEY = "include_automated_toggle"
 TERMS_KEY = "terms"
 START_KEY, END_KEY = "start", "end"   # the range searched, set by a preset or Custom
 PRESET_KEY = "range_preset"           # the time-range dropdown
-CATEGORY_KEY = "category"            # the Browse by category chips
+HOME_TERMS_KEY = "home_terms"         # Home's search box
+EDIT_KEY = "edit_terms"               # the topic page's search box, in the ✎ pop-up
+NAV_KEY = "nav_request"               # a pending switch to the topic page
+HERE_KEY = "here"                     # (from, cat) of the page the visitor is on
+ORIGIN_KEY = "topic_origin"           # (from, cat) the topic page's back line uses
+ORIGINS = ("home", "category", "all")
+APPLIED_KEY = "applied_address"       # the topic page's address it last applied or wrote
+PENDING_SOURCE_KEY = "pending_source"  # the log source of the search being opened
+SORT_KEY = "table_sort"               # the tables' Sort by control
+TYPE_FIRST = "Type a technology first."
+HELP_LINE = "Commas mean OR · a minus leaves a word out"
+CATEGORIES_MISSING = "Categories aren't available right now. Search for a topic from Home."
 DIALOG_KEY = "range_dialog"           # True: open the Custom dates dialog on this run
 ASSIST_KEY, ASSIST_NOTE_KEY = "assist_topic", "assist_note"   # the suggestion panel
 STAMPS_KEY = "assist_stamps"          # this visitor's uncached suggestion times
@@ -372,42 +388,78 @@ def show_result(result: SearchResult, typical: float | None,
     return overview_slot
 
 
-def choose(terms: str, preset: str) -> None:
-    """A Try chip's click: put its search and time range in place; the rerun searches it."""
-    st.session_state[TERMS_KEY] = terms
-    st.session_state[SOURCE_KEY] = "chip"
-    st.session_state[PRESET_KEY] = preset
-    st.session_state[START_KEY], st.session_state[END_KEY] = view.preset_range(
-        preset, FIRST_MONTH, LAST_MONTH)
+def request_topic(terms: str, source: str, preset: str | None = None,
+                  origin: tuple[str, str | None] | None = None) -> None:
+    """Ask for the topic page: the page body turns this into a page switch (a callback can't).
 
-
-def choose_topic(row: TopicRow, source: str) -> None:
-    """A story card, gap card, or category row click: search the topic over its best range.
-
-    The range is the topic's own (redesign call 2), so a new topic never opens on
-    years before it existed; the dropdown shows it and the visitor can change it.
+    preset None means: a category topic's best range, else the range in use. origin is
+    (from, cat) for the back line; None keeps where the visitor is now.
     """
-    st.session_state[TERMS_KEY] = row.terms
-    st.session_state[SOURCE_KEY] = source
-    st.session_state[PRESET_KEY] = row.best_preset
-    st.session_state[START_KEY], st.session_state[END_KEY] = view.preset_range(
-        row.best_preset, FIRST_MONTH, LAST_MONTH)
+    st.session_state[NAV_KEY] = {"terms": terms.strip(), "source": source, "preset": preset,
+                                 "origin": origin or st.session_state.get(HERE_KEY, ("home", None))}
 
 
-def go_home() -> None:
-    """The slim header's back click: clear the search so the landing view returns."""
-    st.session_state[TERMS_KEY] = ""
+def compare(key: str) -> None:
+    """Enter in a search box or its Compare click: open the topic page for the typed terms."""
+    terms = st.session_state.get(key, "").strip()
+    if not terms:
+        st.session_state[ASSIST_NOTE_KEY] = TYPE_FIRST
+        return
+    request_topic(terms, "typed")
 
 
-def browse_category() -> None:
-    """A category chip chosen: clear the search box so its table shows in the landing view."""
-    if st.session_state.get(CATEGORY_KEY):
-        st.session_state[TERMS_KEY] = ""
+def topic_rows(browse: Browse | None, prefer: str | None = None) -> dict:
+    """The category topics by parsed terms, to name a search and pick its range. When two
+    topics share terms, one in the `prefer` category wins (the table the visitor came from)."""
+    rows = {}
+    ordered = sorted(browse.rows, key=lambda r: r.category != prefer) if browse else ()
+    for row in ordered:
+        try:
+            rows.setdefault(parse_query(row.terms), row)
+        except ValueError:
+            continue
+    return rows
 
 
-def typed() -> None:
-    """The search box changed by hand: the search is the visitor's own."""
-    st.session_state[SOURCE_KEY] = "typed"
+def follow_request(browse: Browse | None) -> None:
+    """Turn a pending topic request into a switch to the topic page, its search in the address."""
+    request = st.session_state.pop(NAV_KEY, None)
+    if not request or not request["terms"]:
+        return
+    preset = request["preset"]
+    if preset is None:
+        try:
+            match = topic_rows(browse).get(parse_query(request["terms"]))
+        except ValueError:
+            match = None
+        preset = match.best_preset if match else None
+    if preset in view.RANGE_PRESETS:
+        start, end = view.preset_range(preset, FIRST_MONTH, LAST_MONTH)
+    else:
+        start = st.session_state.get(START_KEY, DEFAULT_START)
+        end = st.session_state.get(END_KEY, LAST_MONTH)
+    origin, cat = request["origin"]
+    params = {"q": request["terms"], **view.range_params(start, end, FIRST_MONTH, LAST_MONTH),
+              "from": origin, **({"cat": cat} if cat else {})}
+    st.session_state[PENDING_SOURCE_KEY] = request["source"]
+    st.switch_page(TOPIC, query_params=params)
+
+
+def open_category(target: str) -> None:
+    """A grid tile's click: show that category's table ("all": every topic)."""
+    st.query_params["cat"] = target
+
+
+def all_categories() -> None:
+    """The table's "← All categories" click: back to the grid."""
+    st.query_params.pop("cat", None)
+
+
+def open_row(row: TopicRow) -> None:
+    """A table row's click: the topic page over the topic's best range."""
+    cat = st.query_params.get("cat")
+    origin = ("all", None) if cat == "all" else ("category", row.category)
+    request_topic(row.terms, "all_topics" if cat == "all" else "category", row.best_preset, origin)
 
 
 @st.cache_resource
@@ -533,9 +585,14 @@ def show_overview(slot, result: SearchResult, terms: str) -> None:
         st.html(view.overview_html(card))
 
 
-def ask_for_suggestions() -> None:
-    """The ✦ Suggest terms click: remember which topic the panel is for."""
-    topic = view.topic_key(st.session_state.get(TERMS_KEY, ""))
+def ask_for_suggestions(key: str) -> None:
+    """The ✦ Suggest terms click: remember which topic the panel is for.
+
+    Clicking it right after typing also fires the box's Enter callback; the panel wins,
+    so the visitor sees suggestions instead of a search they didn't ask for yet.
+    """
+    st.session_state.pop(NAV_KEY, None)
+    topic = view.topic_key(st.session_state.get(key, ""))
     if len(topic) > view.MAX_TOPIC:
         st.session_state[ASSIST_KEY] = None
         st.session_state[ASSIST_NOTE_KEY] = view.ASSIST_TOO_LONG
@@ -549,10 +606,9 @@ def search_with(include: list[str], exclude: list[str], start: date) -> None:
     chosen = [t for t in include if st.session_state.get(f"assist_in::{start}::{t}")]
     dropped = [t for t in exclude if st.session_state.get(f"assist_ex::{start}::{t}")]
     query = view.suggestion_query(chosen, dropped)
-    st.session_state[TERMS_KEY] = query
     st.session_state[AI_QUERY_KEY] = query     # so the result can say its terms came from AI
-    st.session_state[SOURCE_KEY] = "assist"
     st.session_state[ASSIST_KEY] = None
+    request_topic(query, "assist")
 
 
 def set_start(month: date) -> None:
@@ -688,105 +744,33 @@ def cached_counts(terms: tuple[str, ...], start: date, end: date, folder: str,
 
 
 def main() -> None:
-    """Both tabs; Streamlit reruns this on every input change."""
+    """The tabs (Home, Categories, Our data) plus the hidden topic page; reruns on every input."""
     st.set_page_config(page_title="Buzz vs. Build", layout="wide")
     style.inject()
     st.logo("app/static/logo.svg", size="large")
     if os.environ.get(WARM_ENV) == "1":
         warm_chips(data_dir())
-    page = st.navigation([st.Page(search_page, title="Search", icon=":material/search:",
-                                  default=True),
-                          st.Page("our_data.py", title="Our data", icon=":material/info:",
-                                  url_path="our-data")],
-                         position="top")
-    page.run()
+    st.navigation([HOME, CATEGORIES, OUR_DATA, TOPIC], position="top").run()
 
 
-def show_search_row(months: list[date]) -> str:
-    """The search box, ✦ Suggest terms (when available), and the time-range dropdown."""
-    if assist.available():
-        # Suggest gets room for its full label in the narrow landing hero (Nov 5).
-        search_col, suggest_col, range_col = st.columns([4, 2.8, 3])
-        suggest_col.button("✦ Suggest terms", key="suggest", on_click=ask_for_suggestions,
-                           width="stretch")
-    else:
-        search_col, range_col = st.columns([5, 3])
-    terms = search_col.text_input("Topic", placeholder=f"Search a technology, e.g. {EXAMPLE}",
-                                  key=TERMS_KEY, label_visibility="collapsed", on_change=typed)
-    with range_col:
-        show_range_picker(months)
-    return terms
+def show_bar(key: str) -> None:
+    """The one search bar (Home and the topic page's pop-up): box, Compare, ✦ Suggest terms."""
+    with st.container(key=f"bvb-bar-{key}"):
+        columns = st.columns([6, 1.5, 2.3] if assist.available() else [6, 1.5],
+                             vertical_alignment="center")
+        columns[0].text_input("Topic", key=key, placeholder=f"Search a technology, e.g. {EXAMPLE}",
+                              label_visibility="collapsed", on_change=compare, args=(key,))
+        columns[1].button("Compare", key=f"compare_{key}", type="primary", on_click=compare,
+                          args=(key,), width="stretch")
+        if assist.available():
+            columns[2].button("✦ Suggest terms", key="suggest", on_click=ask_for_suggestions,
+                              args=(key,), width="stretch")
+    st.caption(HELP_LINE)
 
 
-def search_page() -> None:
-    """The search tab; Streamlit reruns this on every input change.
-
-    With an empty search box it's the editorial landing view (tagline, story card,
-    gap cards); a search steps the hero aside for the result (redesign, Nov 5).
-    """
-    # The time-range dropdown sits beside the search box (Nov 4: presets like
-    # Google Trends, plus Custom, replacing the From and To dropdowns of Oct 13).
-    st.session_state.setdefault(PRESET_KEY, view.DEFAULT_PRESET)
-    st.session_state.setdefault(START_KEY, DEFAULT_START)
-    st.session_state.setdefault(END_KEY, LAST_MONTH)
-    months = month_range(FIRST_MONTH, LAST_MONTH)
-    landing_view = not st.session_state.get(TERMS_KEY, "").strip()
-    browse = page_browse(data_dir())
-    story, gaps = featured(browse) if browse else (None, [])
-    with st.container():            # one slot in both views, so the slots below line up
-        if landing_view:
-            hero, side = st.columns([5, 4], gap="large")
-            with hero:
-                landing.show_tagline()
-                terms = show_search_row(months)
-            if story:
-                with side:
-                    landing.show_story(story, choose_topic)
-        else:                       # the slim header: back to the landing view, then search
-            st.button("← Back", key="back_home", on_click=go_home, type="tertiary")
-            terms = show_search_row(months)
-    start, end = st.session_state[START_KEY], st.session_state[END_KEY]
-    category = None
-    if browse is not None:          # the chips stay with a result too: one click to a table
-        names = list(dict.fromkeys(row.category for row in browse.rows))
-        category = landing.show_category_chips(names, CATEGORY_KEY, browse_category)
-    # Nov 10 bug: Streamlit keeps the last run's elements on screen, faded, until this
-    # run draws over them. The landing content and the result get separate slots, and
-    # the unused one gets an empty element, so switching views wipes the old content
-    # at once instead of piling it into the new layout during a 15-second search.
-    if landing_view:
-        with st.container():
-            if browse is not None and category:
-                landing.show_category_table(category, table(browse, category),
-                                            browse.talk.median, browse.build.median,
-                                            choose_topic)
-            elif gaps:
-                landing.show_gap_cards(gaps, choose_topic)
-            message = show_extras(terms, start, end, browse)
-            if browse is None:
-                message.info(f"Type a topic, or try one above. Commas mean OR; a leading minus "
-                             "leaves a word out, as in `ros, -minecraft`.")
-        st.empty()                  # the result slot: clears a result from the last run
-        return
-    st.empty()                      # the landing slot: clears its table before the search
-    with st.container():
-        show_search_result(terms, start, end, browse)
-
-
-def show_extras(terms: str, start: date, end: date, browse: Browse | None):
-    """The Try chips (no category file), How this works, and the ✦ suggestion panel.
-
-    Returns a two-thirds column for a message before any result.
-    """
-    chips_col, about_col = st.columns([2, 1])  # "How this works" stays with a result too
-    if browse is None:                          # no category file: the Try chips stand in
-        with chips_col:
-            st.caption("Try:")
-            for column, (label, chip_terms, preset) in zip(st.columns(len(view.TRY_CHIPS)),
-                                                           view.TRY_CHIPS):
-                column.button(label, on_click=choose, args=(chip_terms, preset))
-    with about_col.expander("How this works"):
-        st.markdown(view.about_text(len(REFERENCE_TERMS)))
+def show_assist(key: str, start: date, end: date) -> None:
+    """A note for the bar (asked with an empty box, say), or the ✦ suggestion panel."""
+    terms = st.session_state.get(key, "")
     note = st.session_state.get(ASSIST_NOTE_KEY)
     panel_topic = st.session_state.get(ASSIST_KEY)
     if panel_topic and panel_topic != view.topic_key(terms):
@@ -794,23 +778,145 @@ def show_extras(terms: str, start: date, end: date, browse: Browse | None):
         # never reopens it (or makes a paid call nobody clicked for).
         st.session_state[ASSIST_KEY] = panel_topic = None
     if note:
-        st.columns([2, 1])[0].caption(note)
+        st.caption(note)
         st.session_state[ASSIST_NOTE_KEY] = None
-    elif panel_topic and panel_topic == view.topic_key(terms) and assist.available():
-        with st.columns([2, 1])[0]:
-            try:
-                show_suggestions(panel_topic, start, end, data_dir(),
-                                 build_ids(connection(data_dir())))
-            except (duckdb.Error, RuntimeError):   # data unreadable; the search below says why
-                st.caption(view.ASSIST_FAILED)
-
-    # Messages before a result sit in a two-thirds column, like the rest of the page.
-    return st.columns([2, 1])[0]
+    elif panel_topic and assist.available():
+        try:
+            show_suggestions(panel_topic, start, end, data_dir(), build_ids(connection(data_dir())))
+        except (duckdb.Error, RuntimeError):   # data unreadable; a search would say why
+            st.caption(view.ASSIST_FAILED)
 
 
-def show_search_result(terms: str, start: date, end: date, browse: Browse | None) -> None:
+def home_page() -> None:
+    """Home (Nov 10): the tagline, one search bar, and a link to Categories. No charts."""
+    browse = page_browse(data_dir())
+    if st.query_params.get("q"):             # an old-style link (/?q=...): open its topic page
+        st.session_state[PENDING_SOURCE_KEY] = "link"
+        st.switch_page(TOPIC, query_params=st.query_params.to_dict())
+    st.session_state[HERE_KEY] = ("home", None)
+    follow_request(browse)
+    st.session_state.setdefault(START_KEY, DEFAULT_START)
+    st.session_state.setdefault(END_KEY, LAST_MONTH)
+    with st.container(key="bvb-home"):
+        st.html(landing.tagline_html())
+        show_bar(HOME_TERMS_KEY)
+        show_assist(HOME_TERMS_KEY, st.session_state[START_KEY], st.session_state[END_KEY])
+        if browse is not None:
+            count = len({row.category for row in browse.rows})
+            label = f"Or browse {len(browse.rows)} topics in {count} categories →"
+        else:
+            label = "Browse categories →"
+        st.page_link(CATEGORIES, label=label)
+
+
+def categories_page() -> None:
+    """Categories (Nov 10): a tile per category, then a category's (or every topic's) table."""
+    browse = page_browse(data_dir())
+    st.session_state[HERE_KEY] = ("home", None)
+    follow_request(browse)
+    if browse is None:
+        st.html('<h1 class="bvb-page-title">Categories</h1>')
+        st.info(CATEGORIES_MISSING)
+        return
+    tiles = category_tiles(browse)
+    window = view.window_label(LAST_MONTH)
+    cat = st.query_params.get("cat")
+    if cat != "all" and cat not in {tile.category for tile in tiles}:
+        st.html('<h1 class="bvb-page-title">Categories</h1>'
+                f'<p class="bvb-note">{len(browse.rows)} topics in {len(tiles)} categories. '
+                f"Change in share over 12 months ({window}). Lines: "
+                '<span class="bvb-talk">talk</span> and <span class="bvb-build">building</span> '
+                "for each category's biggest gap, past two years.</p>")
+        landing.show_grid(tiles, len(browse.rows), open_category)
+        return
+    st.button("← All categories", key="all_categories", type="tertiary", on_click=all_categories)
+    rows = all_topics(browse) if cat == "all" else [r for r in browse.rows if r.category == cat]
+    st.html(f'<h1 class="bvb-page-title">{escape("All topics" if cat == "all" else cat)}</h1>'
+            f'<p class="bvb-note">Change in share over 12 months ({window}). Typical topic: talk '
+            f"{view.format_momentum(browse.talk.median)}, building "
+            f"{view.format_momentum(browse.build.median)}.</p>")
+    how = st.segmented_control("Sort by", SORTS, default=SORTS[0], key=SORT_KEY, required=True)
+    landing.show_table(sort_rows(rows, how or SORTS[0]), cat == "all", open_row)
+    st.html('<p class="bvb-note">Click a topic to see its full chart. '
+            '<a href="/our-data" target="_self">About these numbers →</a></p>')
+
+
+def apply_address() -> None:
+    """Put the address's search into session state when the address changed since this page
+    last wrote it: a new link, a page switch, or the browser's back button."""
+    params = st.query_params.to_dict()
+    if params == st.session_state.get(APPLIED_KEY):
+        return
+    terms = params.get("q", "").strip()
+    preset, start, end = view.range_from_params(params, FIRST_MONTH, LAST_MONTH)
+    origin = params.get("from") if params.get("from") in ORIGINS else "home"
+    st.session_state.update({TERMS_KEY: terms, EDIT_KEY: terms, PRESET_KEY: preset,
+                             START_KEY: start, END_KEY: end, DIALOG_KEY: False, ASSIST_KEY: None,
+                             ORIGIN_KEY: (origin, params.get("cat"))})
+    st.session_state[SOURCE_KEY] = st.session_state.pop(PENDING_SOURCE_KEY, "link")
+    st.session_state[APPLIED_KEY] = params
+
+
+def write_address(terms: str) -> None:
+    """Write the search and range now in use back to the address, so it can be shared."""
+    origin, cat = st.session_state.get(ORIGIN_KEY, ("home", None))
+    params = {"q": terms, **view.range_params(st.session_state[START_KEY], st.session_state[END_KEY],
+                                              FIRST_MONTH, LAST_MONTH),
+              "from": origin, **({"cat": cat} if cat else {})}
+    if st.query_params.to_dict() != params:
+        st.query_params.from_dict(params)
+    st.session_state[APPLIED_KEY] = params
+
+
+def show_topic_header(terms: str, browse: Browse | None, months: list[date]) -> None:
+    """The back line, the topic's name with "?", the terms chip (✎ opens the bar), the range."""
+    origin, cat = st.session_state.get(ORIGIN_KEY, ("home", None))
+    labels = {query: row.label for query, row in topic_rows(browse, cat).items()}
+    title = view.topic_title(terms, labels)
+    with st.container(key="bvb-topichead"):
+        with st.container(horizontal=True, gap="small", key="bvb-crumbs"):
+            for label, page, link_cat in view.back_line(origin, cat):
+                st.page_link(HOME if page == "home" else CATEGORIES, label=label,
+                             query_params={"cat": link_cat} if link_cat else None)
+        name, controls = st.columns([3, 2], vertical_alignment="bottom")
+        with name, st.container(horizontal=True, vertical_alignment="center", key="bvb-titlerow"):
+            st.html(f'<h1 class="bvb-topic">{escape(title)}</h1>', width="content")
+            with st.popover("?", key="how_this_works", help="How this works"):
+                st.markdown(view.about_text(len(REFERENCE_TERMS)))
+        with controls, st.container(horizontal=True, horizontal_alignment="right",
+                                     key="bvb-controls"):
+            with st.popover(f"{view.escape_markdown(terms)} ✎", key="edit_search"):
+                show_bar(EDIT_KEY)
+            show_range_picker(months)
+
+
+def topic_page() -> None:
+    """The topic page (Nov 10): hidden from the tabs; its address carries the search."""
+    browse = page_browse(data_dir())
+    follow_request(browse)
+    apply_address()
+    st.session_state[HERE_KEY] = st.session_state.get(ORIGIN_KEY, ("home", None))
+    st.session_state.setdefault(START_KEY, DEFAULT_START)
+    st.session_state.setdefault(END_KEY, LAST_MONTH)
+    st.session_state.setdefault(PRESET_KEY, view.preset_for(
+        st.session_state[START_KEY], st.session_state[END_KEY], FIRST_MONTH, LAST_MONTH))
+    terms = st.session_state.get(TERMS_KEY, "")
+    if not terms:
+        st.markdown("Search for a technology from Home, or browse Categories.")
+        st.page_link(HOME, label="← Home")
+        st.page_link(CATEGORIES, label="Categories →")
+        return
+    show_topic_header(terms, browse, month_range(FIRST_MONTH, LAST_MONTH))
+    write_address(terms)
+    start, end = st.session_state[START_KEY], st.session_state[END_KEY]
+    with st.columns([2, 1])[0]:
+        show_assist(EDIT_KEY, start, end)
+    show_search_result(terms, start, end)
+
+
+def show_search_result(terms: str, start: date, end: date) -> None:
     """Search the terms and draw the result (or say why there's none)."""
-    message = show_extras(terms, start, end, browse)
+    message = st.columns([2, 1])[0]   # messages before a result sit in two-thirds of the width
     folder = data_dir()
     include_automated = st.session_state.get(INCLUDE_KEY, False)   # the toggle, from the last run
     try:
@@ -837,4 +943,9 @@ def show_search_result(terms: str, start: date, end: date, browse: Browse | None
     show_overview(overview_slot, result, terms)     # last, so it never delays the chart
 
 
+HOME = st.Page(home_page, title="Home", icon=":material/home:", default=True)
+CATEGORIES = st.Page(categories_page, title="Categories", icon=":material/grid_view:",
+                     url_path="categories")
+OUR_DATA = st.Page("our_data.py", title="Our data", icon=":material/info:", url_path="our-data")
+TOPIC = st.Page(topic_page, title="Topic", url_path="topic", visibility="hidden")
 main()
