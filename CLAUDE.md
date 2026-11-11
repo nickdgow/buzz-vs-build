@@ -83,8 +83,9 @@ docs/       BUILD_PLAN.md
   rebuild (records the HN and GitHub build IDs; stale empties the Categories tab).
   Rebuild order: build_gh_names → build_reference → build_categories.
 - `search_log.jsonl`: one line per new search (UTC minute, search text, source,
-  dates, automated toggle, view shown: normal, building_only, or invalid;
-  before Nov 6 the last field was `verdict`); no IP addresses or personal data
+  dates, automated toggle, view shown: normal, building_only, or invalid; before
+  Nov 6 that field was `verdict`; from Nov 11, `who`: owner or visitor, set by the
+  owner link in `app/owner.py`); no IP addresses or personal data
   (`app/searchlog.py`). On the server it must live on a persistent disk.
 - `app/topic_overviews.json` (committed, not in `data/`): the reviewed topic
   overview for each category topic, drafted once by `python -m

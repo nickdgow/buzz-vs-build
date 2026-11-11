@@ -152,6 +152,15 @@ after every deploy or restart; the log says `Warmed 3 Try chips`
   the `excluded` column in `gh_automated_month.parquet`), copy the data first,
   then the code, then rebuild the app. Old code reads new files; new code can't
   read old ones.
+- **Owner link** (Nov 11, `app/owner.py`): your own searches are logged with
+  `"who": "owner"`, everyone else's with `"who": "visitor"`. One-time setup:
+  1. On the server, `nano ~/buzz-vs-build/.env` and add a line
+     `OWNER_TOKEN=<code>`, where the code is 16+ letters, digits, `-` or `_`
+     (`openssl rand -hex 16` on your laptop makes one). Keep it private like a password.
+  2. `cd ~/buzz-vs-build && docker compose up -d app` so the app reads it.
+  3. In each browser you use, open `https://buzzvsbuild.com/?owner=<code>` once.
+     A note confirms "This browser is now marked as yours". `?owner=off` unmarks a
+     browser; clearing cookies also unmarks it.
 - **Search log:** `rsync -e "ssh -i $KEY" $SERVER:~/buzz-vs-build/data/search_log.jsonl data/server_search_log.jsonl`
 
 ## Useful commands (on the server)
