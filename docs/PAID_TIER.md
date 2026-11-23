@@ -40,6 +40,11 @@ for. Hosting ($12–24/month on Lightsail) is treated as a project cost.
 
 Compare, briefs, and alerts come from the Oct 14 concept mockups (backlog item 6).
 
+Match quality (backlog item 8, Nov 23): the badge itself should stay free
+because it's a trust feature. A paid add-on could be "fix my search", where ✦
+Suggest terms is tuned to raise a Weak match to Strong. Scope:
+`docs/specs/2026-11-23-match-quality-idea.md`.
+
 ## Economics (known numbers)
 
 - AI suggestion: about $0.008 each (Sonnet 5.5, measured Oct 14).
