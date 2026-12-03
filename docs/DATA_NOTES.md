@@ -38,7 +38,40 @@ contributors in a month (350–450K) show only normal seasonal variation.
 
 **Possible later fix:** rebuild the index (about $4.50) counting contributors
 from pushes only, and extend the window once GH Archive's PR coverage is
-understood.
+understood. See the causes below first: extending past mid-2026 may not be
+possible from GH Archive at all.
+
+## Why GH Archive lost events (researched Dec 3, 2026)
+
+GitHub's own reports show pull requests growing (43.2M merged a month in 2025,
+up 23%; higher again in 2026), so the drops above are in the recording, not in
+developer activity. GH Archive saves GitHub's public events feed by polling it.
+The likely causes come from an outside analysis on GH Archive's issue tracker
+(issue #326, Oct 30, 2026, by a CNCF DevStats engineer). The maintainer and
+GitHub have not responded, but it matches every step we measured:
+
+| When | Change | Effect |
+| --- | --- | --- |
+| May 24, 2025 | A GH Archive crawler change (its last commit) reportedly disabled its missed-events check | All event types down about 28%: our June 2025 step |
+| Oct 7, 2025 | GitHub trimmed feed payloads to cut cost: most PR fields, plus push commit lists and counts ([changelog](https://github.blog/changelog/2025-08-08-upcoming-changes-to-github-events-api-payloads/)) | PR records lose detail; we don't read payloads, so no effect on us |
+| Feb–Mar 2026 on | Non-push events reach the feed 30 s to 6 h late; the crawler reads only the newest page | PRs, issues, and stars collapse; pushes survive because they arrive at once |
+| Aug 2026 on | Volume falls further; by late Oct 2026 hourly files hold only a few percent of normal, pushes included | Months after mid-2026 are unusable |
+
+**What it means for us:** the site's data (pushes only, through May 2026) is
+sound, and the June 2025 step hits every repo at once, so it mostly cancels in
+shares. But a monthly refresh from GH Archive (backlog item 2) won't work
+unless the crawler is fixed. Options to check before relying on any: the
+alternative mirror mentioned in issue #326, or running our own collector.
+Sources: [issue #326](https://github.com/igrigorik/gharchive.org/issues/326),
+[CodePulse analysis](https://codepulsehq.com/research/github-archive-payload-cliff)
+(a vendor, sampled hours).
+
+**BigQuery copies are gone (found Dec 3, 2026).** The `gh_index` dataset is
+empty: `repo_month_raw` (untrimmed), `repo_month`, and `totals` no longer exist.
+The cause is unconfirmed; the likeliest is BigQuery's free sandbox deleting tables
+after 60 days. The local Parquet files are the only copy of the index; any
+question about the trimmed-out repos means re-reading GH Archive (about $2.50
+for 2015 – May 2026).
 
 ## GitHub repo names before 2015 lack the owner (found Oct 7, 2026)
 

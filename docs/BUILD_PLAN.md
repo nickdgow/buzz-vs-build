@@ -214,7 +214,7 @@ The AI assist's output passes through the same escaping and parameterized querie
 Pick these up only after launch and only in quieter weeks, in this order.
 
 1. **Lead/lag metric (~4 hours):** correlation at ±12-month offsets, shown only above a minimum volume and labeled as correlation, not cause. Compare each r with unrelated topic pairs before showing it: same-month r on the trend lines is spurious (see `docs/DATA_NOTES.md`, Oct 13). This replaces the r tile requested Oct 13.
-2. **Monthly auto-refresh (~5 hours):** the GitHub Actions job from the original Phase 5, with a byte cap, sanity checks, and email on failure.
+2. **Monthly auto-refresh (~5 hours):** the GitHub Actions job from the original Phase 5, with a byte cap, sanity checks, and email on failure. **Blocked (Dec 3):** GH Archive has recorded only a few percent of events since about Aug 2026, so it needs a new data source first (`docs/DATA_NOTES.md`, "Why GH Archive lost events").
 3. **Repo metadata upgrade (~12 hours):** the original Phase 6: descriptions, topic tags, language filter, related-term suggestions, and the 50-match precision check.
 4. **Shareable URLs (~2 hours):** search terms and dates in the page URL.
 5. **Insight write-ups (~2 hours each):** for example, revisit your 2024 Edge AI and Robotics calls with 2026 data.

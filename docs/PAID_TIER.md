@@ -26,6 +26,10 @@ for. Hosting ($12–24/month on Lightsail) is treated as a project cost.
 3. **Fresh data.** GitHub data ends May 2026 (`docs/DATA_NOTES.md`). Paying
    users would expect monthly updates: rebuild the index with push-only
    contributor counts, then backlog item 2 (monthly auto-refresh).
+   **Blocker found Dec 3, 2026:** GH Archive has recorded only a few percent of
+   GitHub events since about Aug 2026, pushes included (`docs/DATA_NOTES.md`,
+   "Why GH Archive lost events"). Fresh data needs a fixed GH Archive, another
+   mirror, or our own collector.
 
 ## Candidate tiers (draft)
 
