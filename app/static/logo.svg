@@ -3,7 +3,7 @@
     .word { fill: #1D1D1B; font: 800 19px Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; letter-spacing: -0.2px; }
     @media (prefers-color-scheme: dark) { .word { fill: #F2F0EA; } }
   </style>
-  <circle cx="11" cy="16" r="9" fill="#EB6834"/>
-  <circle cx="22" cy="16" r="9" fill="#2A78D6" fill-opacity="0.92"/>
+  <circle cx="11" cy="16" r="9" fill="#D37E01"/>
+  <circle cx="22" cy="16" r="9" fill="#6263E4" fill-opacity="0.92"/>
   <text class="word" x="40" y="22.5">Buzz vs. Build</text>
 </svg>

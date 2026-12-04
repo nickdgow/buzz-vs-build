@@ -21,10 +21,30 @@ def contrast(a: str, b: str) -> float:
 
 
 def test_light_mode_uses_the_approved_colors():
-    # Dec 3: a lighter page (#FFFFF9, was #FAF9F6); orange and blue kept.
+    # Dec 3: a lighter page (#FFFFF9, was #FAF9F6), then amber talk and indigo building
+    # (were orange #EB6834 and blue #2A78D6), chosen for the best colorblind separation.
     assert LIGHT["page"] == "#FFFFF9" and LIGHT["card"] == "#FFFFFF" and LIGHT["ink"] == "#1D1D1B"
     assert LIGHT["muted"] == "#6B6A66" and LIGHT["line"] == "#E3E1DA"
-    assert LIGHT["talk"] == "#EB6834" and LIGHT["build"] == "#2A78D6"
+    assert LIGHT["talk"] == "#D37E01" and LIGHT["build"] == "#6263E4"
+
+
+@pytest.mark.parametrize("line", ["talk", "build"])
+def test_chart_colors_read_in_both_modes(line):
+    # Charts, sparklines, and the logo use the light line colors in both modes (they can't
+    # read CSS), so each must show on the light card and the dark card (3:1 for marks).
+    assert contrast(LIGHT[line], LIGHT["card"]) >= 3
+    assert contrast(LIGHT[line], DARK["card"]) >= 3
+
+
+def test_rgba_makes_a_see_through_fill_from_a_line_color():
+    from app.style import rgba
+    assert rgba("#D37E01", 0.3) == "rgba(211,126,1,0.3)"
+
+
+def test_logo_uses_the_line_colors():
+    from pathlib import Path
+    svg = Path(__file__).resolve().parents[1].joinpath("app", "static", "logo.svg").read_text()
+    assert f'fill="{LIGHT["talk"]}"' in svg and f'fill="{LIGHT["build"]}"' in svg
 
 
 def test_colors_follow_the_settings_menu_theme():

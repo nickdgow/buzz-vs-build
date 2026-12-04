@@ -18,6 +18,7 @@ from datetime import date, datetime
 
 import pandas as pd
 
+from app.style import LIGHT
 from core.metrics import add_months
 from core.query import parse_query
 from core.search import (CONCENTRATION, MIN_MONTHS, MIN_REPOS, MIN_STORIES, RepoMatch,
@@ -91,7 +92,7 @@ def format_momentum(value: float | None) -> str:
     return f"{value:+.0%}".replace("-", "−")
 
 
-SPARK_TALK, SPARK_BUILD = "#EB6834", "#2A78D6"
+SPARK_TALK, SPARK_BUILD = LIGHT["talk"], LIGHT["build"]   # an <img> can't read CSS colors
 
 
 def _points(values: tuple[float, ...], width: int, height: int) -> str:

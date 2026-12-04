@@ -231,6 +231,17 @@ def test_buzz_chart_legend_names_what_is_measured(sample_app):
     assert [trace["name"] for trace in data] == ["Hacker News stories", "GitHub pushes"]
 
 
+def test_charts_use_the_site_line_colors(sample_app):
+    # Dec 3: amber talk, indigo building; the charts take them from app/style.py.
+    import json
+    from app.style import LIGHT
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    data = json.loads(at.get("plotly_chart")[0].proto.spec)["data"]
+    assert [trace["line"]["color"].upper() for trace in data] == [LIGHT["talk"], LIGHT["build"]]
+
+
 from core import assist  # noqa: E402  (kept beside the tests that patch it)
 from core.assist import SuggestedTerm, Suggestion  # noqa: E402
 

@@ -350,7 +350,8 @@ def test_sparkline_svg_has_two_lines_scaled_to_their_own_peaks():
     from app.view import sparkline_svg
     svg = sparkline_svg((0.0, 0.5, 1.0), (0.0, 0.0, 0.0), 300, 100)
     assert svg.startswith("<svg") and svg.count("<polyline") == 2
-    assert 'stroke="#EB6834"' in svg and 'stroke="#2A78D6"' in svg   # an <img> can't read CSS vars
+    from app.style import LIGHT                           # an <img> can't read CSS vars
+    assert f'stroke="{LIGHT["talk"]}"' in svg and f'stroke="{LIGHT["build"]}"' in svg
     assert 'points="0,96 150,50 300,4"' in svg            # talk reaches the top at its peak
     assert 'points="0,96 150,96 300,96"' in svg           # a flat zero line stays at the bottom
 

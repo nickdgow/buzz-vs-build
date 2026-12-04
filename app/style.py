@@ -12,16 +12,25 @@ from __future__ import annotations
 import streamlit as st
 
 # Text colors pass 4.5:1 on both backgrounds (tests/test_style.py). talk and build
-# are the chart-line colors; talk_text and build_text are the deeper shades for words.
+# are the line colors; talk_text and build_text are the shades for words. Charts,
+# sparklines, and the logo use LIGHT's line colors in both modes, so those read on
+# both cards. Amber talk and indigo building (Dec 3): the best colorblind separation
+# of the pairs prototyped.
 LIGHT = {"page": "#FFFFF9", "card": "#FFFFFF", "ink": "#1D1D1B", "muted": "#6B6A66",
-         "line": "#E3E1DA", "talk": "#EB6834", "build": "#2A78D6",
-         "talk_text": "#B54A1A", "build_text": "#1F66BC", "chip": "#F0EEE8"}
+         "line": "#E3E1DA", "talk": "#D37E01", "build": "#6263E4",
+         "talk_text": "#A86302", "build_text": "#4943C1", "chip": "#F0EEE8"}
 DARK = {"page": "#1A1917", "card": "#24231F", "ink": "#F2F0EA", "muted": "#A9A69E",
-        "line": "#34322E", "talk": "#F07A45", "build": "#4F93E6",
-        "talk_text": "#F08A57", "build_text": "#6AA6F0", "chip": "#2E2D29"}
+        "line": "#34322E", "talk": "#D37E01", "build": "#7575E9",
+        "talk_text": "#D37E01", "build_text": "#7D7EF3", "chip": "#2E2D29"}
 PLOT_FONT = "Inter, sans-serif"
 SERIF = "Fraunces, Georgia, serif"
 SANS = "Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+
+
+def rgba(hex_color: str, alpha: float) -> str:
+    """A see-through version of a #RRGGBB color, for chart fills: rgba(r,g,b,alpha)."""
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({r},{g},{b},{alpha})"
 
 
 def _variables() -> str:

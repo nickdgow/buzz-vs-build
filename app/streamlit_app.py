@@ -71,8 +71,8 @@ SOURCE_KEY = "search_source"          # how the current search text got there
 LOGGED_KEY = "logged_search"          # the last search this visit logged
 OWNER_KEY = "is_owner"                # True: this visit is the site owner's (app/owner.py)
 LOG = logging.getLogger(__name__)
-# Categorical slots 1 and 2 of the dataviz reference palette (light mode).
-COLORS = {view.GH: "#2a78d6", view.HN: "#eb6834"}
+# The site's line colors (app/style.py); they read on light and dark cards alike.
+COLORS = {view.GH: style.LIGHT["build"], view.HN: style.LIGHT["talk"]}
 NEUTRAL = "#898781"          # reference lines: start = 100, the typical topic
 
 
@@ -237,7 +237,7 @@ def show_chart(result: SearchResult, building: bool = False) -> bool:
     return True
 
 
-TALK_FILL, BUILD_FILL = "rgba(235,104,52,0.30)", "rgba(42,120,214,0.30)"
+TALK_FILL, BUILD_FILL = style.rgba(COLORS[view.HN], 0.30), style.rgba(COLORS[view.GH], 0.30)
 NEW_CHART_HEIGHT = 210
 
 
@@ -297,7 +297,7 @@ def show_projects(result: SearchResult) -> bool:
         fig = go.Figure()
         fig.add_scatter(x=data["month"], y=data["repos"], mode="lines", fill="tozeroy",
                         line={"color": COLORS[view.GH], "width": 2},
-                        fillcolor="rgba(42,120,214,0.15)",
+                        fillcolor=style.rgba(COLORS[view.GH], 0.15),
                         hovertemplate="%{x|%b %Y}: %{y:,} repos<extra></extra>")
         last = data["repos"].iloc[-1]
         fig.add_annotation(xref="paper", x=1, y=last, text=f"{last:,}", xanchor="left", xshift=4,
