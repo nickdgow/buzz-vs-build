@@ -162,5 +162,7 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   speeding up new searches.
 - **Dec 3: colors follow Streamlit's Light/Dark menu** (CSS `light-dark()`, plus a
   small script in `app/style.py` so pop-ups match), the light page is #FFFFF9, and
-  the chart legend reads "Hacker News stories" / "GitHub pushes". Orange and blue kept.
+  the chart legend reads "Hacker News stories" / "GitHub pushes". Line colors are now
+  amber (talk) and indigo (building), set once in `app/style.py`; Our data has thin
+  lines between sections.
 - Update this section at the end of each week.
