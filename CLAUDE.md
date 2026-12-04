@@ -160,4 +160,7 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   with a compact header (back line, topic name, terms chip, range). The story and
   gap cards are retired. Next: the launch kit, the 3-person user test, and
   speeding up new searches.
+- **Dec 3: colors follow Streamlit's Light/Dark menu** (CSS `light-dark()`, plus a
+  small script in `app/style.py` so pop-ups match), the light page is #FFFFF9, and
+  the chart legend reads "Hacker News stories" / "GitHub pushes". Orange and blue kept.
 - Update this section at the end of each week.
