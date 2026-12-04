@@ -386,7 +386,8 @@ included.
 - **Automated repos are left out by default.** Some repos are updated by scripts,
   not people: package indexes, mirrors, status feeds. A repo is treated as automated
   when its typical month has more than 300 pushes per contributor. They are 0.02% of
-  repos but 16% of pushes. A switch under each chart puts them back in.
+  repos but 16% of pushes. The **Include automated repos** switch under the main chart
+  puts them back in.
 - **Nothing before 2015.** Older GitHub records lack the project owner's name, which
   would make matches jump in January 2015 for reasons that have nothing to do with
   the topic.
@@ -414,14 +415,16 @@ included.
 
 ### Categories and 12-month change
 
-The **Browse by category** chips group 168 topics into 13 domains, each a
-technology developers build with. Each table ranks its topics by **12-month
-change**: the topic's share (3-month average) for the latest months of data
-against the same months a year earlier, on each platform.
+The **Categories** tab groups 168 topics into 13 domains, each a technology
+developers build with. Each domain has a tile that opens its table, and the last
+tile opens all 168 topics in one table. Tables show each topic's **12-month
+change**: its share (3-month average) for the latest months of data against the
+same months a year earlier, on each platform. They open with the biggest movers
+first and can be sorted by talk, building, or stories.
 
 - **Compared with the typical topic.** Over the past year the typical topic's
-  share fell on both sites, as AI took a bigger slice of each; each table's
-  caption shows by how much. A side reads **outpacing** when it beats 4 in 5
+  share fell on both sites, as AI took a bigger slice of each; the note above
+  each table shows by how much. A side reads **outpacing** when it beats 4 in 5
   typical topics, and **lagging** when it trails 4 in 5. So a small rise can be
   outpacing, and a small fall can be typical.
 - **Quiet:** Hacker News barely covers some technologies, hardware and
@@ -434,10 +437,10 @@ against the same months a year earlier, on each platform.
   one repo with more than half the matched pushes, so no label.
 - **New this year:** no talk or no building a year earlier, so there's no change
   to measure yet.
-- **The cards on the Search page** show the topics where talk and building pull
-  apart the most, among those with at least 100 stories and 100 repos in the year
-  (never a quiet topic).
-- Clicking a topic opens its full chart over the longest range its data supports.
+- **Biggest gap:** each category's tile names the topic whose talk and building
+  pull apart the most (never a quiet or unlabeled topic).
+- Clicking a topic opens its full chart over the past 5 years, or a shorter range
+  when its data starts later.
 
 ### Using it in a decision
 
@@ -462,12 +465,15 @@ monthly numbers behind the chart.
 
 ### Why GitHub data ends in May 2026
 
-In mid-2025, GH Archive's record of pull requests began collapsing (from about
-345,000 a day to about 7,000 by July 2026), and our 2-contributor rule partly
-depends on them. After May 2026, too many real projects drop out for the numbers to
-be trusted. Push records continue, and a fix that counts contributors from pushes
-alone is planned. (A separate one-time drop of about 28% in all GitHub events in
-June 2025 mostly cancels out, because every number here is a share.)
+GH Archive, our GitHub source, saves GitHub's public activity feed by checking it
+every few minutes. From mid-2025 it began missing events: about 28% of everything
+from June 2025 (this mostly cancels out, because every number here is a share),
+then most pull requests (from about 345,000 a day to about 7,000 by July 2026),
+and from about August 2026 most pushes too. GitHub's own reports show activity
+growing over that time, so this is a gap in the recording, not a real decline. Our
+2-contributor rule partly depends on pull requests, so after May 2026 too many real
+projects drop out for the numbers to be trusted. Later months need another source
+for GitHub activity.
 
 ### Privacy
 

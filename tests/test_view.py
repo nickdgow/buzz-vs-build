@@ -413,6 +413,20 @@ def test_our_data_explains_cleansing_and_quiet_topics():
     assert "nine domains" not in text
 
 
+def test_our_data_describes_the_current_site():
+    # Dec 3: the Nov 10 split retired the category chips and the Search page's cards; topics
+    # open on Past 5 years; and GH Archive's gaps are a recording problem, not a decline.
+    from app.view import our_data_text
+    text = our_data_text(87)
+    for gone in ("Browse by category", "Search page", "under each chart", "longest range",
+                 "a fix that counts contributors from pushes alone is planned"):
+        assert gone not in text, gone
+    for phrase in ("**Categories** tab", "Biggest gap", "sorted by talk, building, or stories",
+                   "past 5 years", "Include automated repos", "a gap in the recording",
+                   "most pushes too"):
+        assert phrase in text, phrase
+
+
 def year_of(stories_per_month: int) -> tuple[MonthRow, ...]:
     """Twelve months, each with the same number of matched stories."""
     return tuple(replace(row(m), hn_stories=stories_per_month) for m in month_range(JAN, date(2020, 12, 1)))
