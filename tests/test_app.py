@@ -417,7 +417,9 @@ def test_page_carries_the_style_and_logo(sample_app, monkeypatch):
     at = sample_app.run()
     assert not at.exception
     css = " ".join(h.proto.body for h in at.get("html"))
-    assert "--bvb-page: #FAF9F6" in css and "prefers-color-scheme: dark" in css
+    # Dec 3: one set of colors that follows the Settings menu theme, plus the pop-up script.
+    assert "--bvb-page: light-dark(#FAF9F6, #1A1917)" in css and "prefers-color-scheme" not in css
+    assert "bvbScheme" in css
     assert "/app/static/fonts/Inter-Variable.ttf" in css and "Fraunces" in css
     assert logos and logos[0][0] == "app/static/logo.svg"
 
@@ -1044,8 +1046,9 @@ OWNER_CODE = "0123456789abcdef0123456789abcdef"
 
 
 def scripts(at) -> str:
-    """Every st.html body that carries a script."""
-    return " ".join(h.proto.body for h in at.get("html") if "<script>" in h.proto.body)
+    """Every st.html body that carries an owner-cookie script (the theme script is always there)."""
+    return " ".join(h.proto.body for h in at.get("html")
+                    if "<script>" in h.proto.body and "bvb_owner" in h.proto.body)
 
 
 def test_searches_are_logged_as_visitor_by_default(sample_app):

@@ -1,8 +1,10 @@
 """The site's look (editorial redesign, Nov 5): colors per mode, self-hosted fonts, card styles.
 
-Streamlit keeps choosing light or dark from the visitor's device; this CSS sets our
-colors for each. Nothing goes in config.toml's [theme]: any setting there turns
-off the automatic dark mode (checked Nov 5).
+Streamlit picks light or dark from the visitor's device, or from its Settings menu when
+the visitor chooses there, and marks its page with CSS color-scheme. Our colors use
+light-dark(), which reads that mark, so they always match Streamlit's own parts (Dec 3;
+they used to follow the device only). Nothing goes in config.toml's [theme]: any
+setting there turns off the automatic dark mode (checked Nov 5).
 """
 
 from __future__ import annotations
@@ -22,9 +24,25 @@ SERIF = "Fraunces, Georgia, serif"
 SANS = "Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
 
-def _variables(colors: dict[str, str]) -> str:
-    """CSS custom properties, one per color: --bvb-page, --bvb-ink, ..."""
-    return " ".join(f"--bvb-{name.replace('_', '-')}: {value};" for name, value in colors.items())
+def _variables() -> str:
+    """CSS custom properties, one per color, each light-dark(light, dark): --bvb-page, ..."""
+    return " ".join(f"--bvb-{name.replace('_', '-')}: light-dark({LIGHT[name]}, {DARK[name]});"
+                    for name in LIGHT)
+
+
+# Pop-ups render outside the page Streamlit marks, so light-dark() there would always pick
+# light. This copies the mark onto <html> (data-bvb-scheme) whenever the theme changes.
+THEME_SYNC = """<script id="bvb-theme-sync">(() => {
+  const app = document.querySelector('.stApp');
+  if (!app) return;
+  const sync = () => { document.documentElement.dataset.bvbScheme =
+    getComputedStyle(app).colorScheme.includes('dark') ? 'dark' : 'light'; };
+  sync();
+  if (window.bvbSchemeApp !== app) {
+    window.bvbSchemeApp = app;
+    new MutationObserver(sync).observe(app, {attributes: true, attributeFilter: ['class']});
+  }
+})();</script>"""
 
 
 CSS = f"""<style>
@@ -32,8 +50,13 @@ CSS = f"""<style>
   font-weight: 100 900; font-display: swap; }}
 @font-face {{ font-family: "Fraunces"; src: url("/app/static/fonts/Fraunces-Variable.ttf") format("truetype");
   font-weight: 100 900; font-display: swap; }}
-:root {{ {_variables(LIGHT)} }}
-@media (prefers-color-scheme: dark) {{ :root {{ {_variables(DARK)} }} }}
+:root {{ {_variables()} }}
+/* Pop-ups: the device's choice until THEME_SYNC reports the page's. */
+[data-testid="stPopoverBody"] {{ color-scheme: light dark; }}
+html[data-bvb-scheme="light"] [data-testid="stPopoverBody"] {{ color-scheme: light; }}
+html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark; }}
+/* The script's empty slot would still take a row gap; it has run by the time this applies. */
+.stElementContainer:has(#bvb-theme-sync) {{ display: none; }}
 
 .stApp, [data-testid="stHeader"] {{ background: var(--bvb-page); color: var(--bvb-ink); }}
 :is(.stApp, [data-testid="stPopoverBody"]) :is(p, li, label, input, textarea, button, td, th, small),
@@ -254,5 +277,6 @@ CSS = f"""<style>
 
 
 def inject() -> None:
-    """Add the site's CSS to the page (once per run; renders nothing visible)."""
+    """Add the site's CSS and the theme script to the page (once per run; renders nothing visible)."""
     st.html(CSS)
+    st.html(THEME_SYNC, unsafe_allow_javascript=True)

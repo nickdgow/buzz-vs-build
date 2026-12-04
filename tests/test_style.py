@@ -26,6 +26,28 @@ def test_light_mode_uses_the_approved_colors():
     assert LIGHT["talk"] == "#EB6834" and LIGHT["build"] == "#2A78D6"
 
 
+def test_colors_follow_the_settings_menu_theme():
+    # Dec 3: colors followed the device only, so choosing Dark in Streamlit's Settings menu on
+    # a light device left a light page with white chart labels. light-dark() reads the theme
+    # Streamlit marks on the page (CSS color-scheme), so the menu choice wins.
+    from app.style import CSS
+    for name in LIGHT:
+        var = name.replace("_", "-")
+        assert f"--bvb-{var}: light-dark({LIGHT[name]}, {DARK[name]});" in CSS
+    assert "prefers-color-scheme" not in CSS
+
+
+def test_popups_follow_the_settings_menu_theme():
+    # Pop-ups render outside the page Streamlit marks, so a script copies the mark onto <html>.
+    from app.style import CSS, THEME_SYNC
+    assert 'html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] { color-scheme: dark; }' in CSS
+    assert 'html[data-bvb-scheme="light"] [data-testid="stPopoverBody"] { color-scheme: light; }' in CSS
+    assert "colorScheme" in THEME_SYNC and "bvbScheme" in THEME_SYNC and "MutationObserver" in THEME_SYNC
+    # Its empty slot would still take a row gap (16 px above Home's tagline), so it's hidden.
+    assert '<script id="bvb-theme-sync">' in THEME_SYNC
+    assert ".stElementContainer:has(#bvb-theme-sync) { display: none; }" in CSS
+
+
 @pytest.mark.parametrize("mode", [LIGHT, DARK], ids=["light", "dark"])
 @pytest.mark.parametrize("text", ["ink", "muted", "talk_text", "build_text"])
 @pytest.mark.parametrize("background", ["page", "card"])
