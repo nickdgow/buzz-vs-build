@@ -13,7 +13,7 @@ import streamlit as st
 
 # Text colors pass 4.5:1 on both backgrounds (tests/test_style.py). talk and build
 # are the chart-line colors; talk_text and build_text are the deeper shades for words.
-LIGHT = {"page": "#FAF9F6", "card": "#FFFFFF", "ink": "#1D1D1B", "muted": "#6B6A66",
+LIGHT = {"page": "#FFFFF9", "card": "#FFFFFF", "ink": "#1D1D1B", "muted": "#6B6A66",
          "line": "#E3E1DA", "talk": "#EB6834", "build": "#2A78D6",
          "talk_text": "#B54A1A", "build_text": "#1F66BC", "chip": "#F0EEE8"}
 DARK = {"page": "#1A1917", "card": "#24231F", "ink": "#F2F0EA", "muted": "#A9A69E",

@@ -21,7 +21,8 @@ def contrast(a: str, b: str) -> float:
 
 
 def test_light_mode_uses_the_approved_colors():
-    assert LIGHT["page"] == "#FAF9F6" and LIGHT["card"] == "#FFFFFF" and LIGHT["ink"] == "#1D1D1B"
+    # Dec 3: a lighter page (#FFFFF9, was #FAF9F6); orange and blue kept.
+    assert LIGHT["page"] == "#FFFFF9" and LIGHT["card"] == "#FFFFFF" and LIGHT["ink"] == "#1D1D1B"
     assert LIGHT["muted"] == "#6B6A66" and LIGHT["line"] == "#E3E1DA"
     assert LIGHT["talk"] == "#EB6834" and LIGHT["build"] == "#2A78D6"
 

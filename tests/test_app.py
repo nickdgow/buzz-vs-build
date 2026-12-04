@@ -418,7 +418,7 @@ def test_page_carries_the_style_and_logo(sample_app, monkeypatch):
     assert not at.exception
     css = " ".join(h.proto.body for h in at.get("html"))
     # Dec 3: one set of colors that follows the Settings menu theme, plus the pop-up script.
-    assert "--bvb-page: light-dark(#FAF9F6, #1A1917)" in css and "prefers-color-scheme" not in css
+    assert "--bvb-page: light-dark(#FFFFF9, #1A1917)" in css and "prefers-color-scheme" not in css
     assert "bvbScheme" in css
     assert "/app/static/fonts/Inter-Variable.ttf" in css and "Fraunces" in css
     assert logos and logos[0][0] == "app/static/logo.svg"
