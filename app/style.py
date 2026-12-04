@@ -1,8 +1,10 @@
 """The site's look (editorial redesign, Nov 5): colors per mode, self-hosted fonts, card styles.
 
-Streamlit keeps choosing light or dark from the visitor's device; this CSS sets our
-colors for each. Nothing goes in config.toml's [theme]: any setting there turns
-off the automatic dark mode (checked Nov 5).
+Streamlit picks light or dark from the visitor's device, or from its Settings menu when
+the visitor chooses there, and marks its page with CSS color-scheme. Our colors use
+light-dark(), which reads that mark, so they always match Streamlit's own parts (Dec 3;
+they used to follow the device only). Nothing goes in config.toml's [theme]: any
+setting there turns off the automatic dark mode (checked Nov 5).
 """
 
 from __future__ import annotations
@@ -10,21 +12,46 @@ from __future__ import annotations
 import streamlit as st
 
 # Text colors pass 4.5:1 on both backgrounds (tests/test_style.py). talk and build
-# are the chart-line colors; talk_text and build_text are the deeper shades for words.
-LIGHT = {"page": "#FAF9F6", "card": "#FFFFFF", "ink": "#1D1D1B", "muted": "#6B6A66",
-         "line": "#E3E1DA", "talk": "#EB6834", "build": "#2A78D6",
-         "talk_text": "#B54A1A", "build_text": "#1F66BC", "chip": "#F0EEE8"}
+# are the line colors; talk_text and build_text are the shades for words. Charts,
+# sparklines, and the logo use LIGHT's line colors in both modes, so those read on
+# both cards. Amber talk and indigo building (Dec 3): the best colorblind separation
+# of the pairs prototyped.
+LIGHT = {"page": "#FFFFF9", "card": "#FFFFFF", "ink": "#1D1D1B", "muted": "#6B6A66",
+         "line": "#E3E1DA", "talk": "#D37E01", "build": "#6263E4",
+         "talk_text": "#A86302", "build_text": "#4943C1", "chip": "#F0EEE8"}
 DARK = {"page": "#1A1917", "card": "#24231F", "ink": "#F2F0EA", "muted": "#A9A69E",
-        "line": "#34322E", "talk": "#F07A45", "build": "#4F93E6",
-        "talk_text": "#F08A57", "build_text": "#6AA6F0", "chip": "#2E2D29"}
+        "line": "#34322E", "talk": "#D37E01", "build": "#7575E9",
+        "talk_text": "#D37E01", "build_text": "#7D7EF3", "chip": "#2E2D29"}
 PLOT_FONT = "Inter, sans-serif"
 SERIF = "Fraunces, Georgia, serif"
 SANS = "Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
 
-def _variables(colors: dict[str, str]) -> str:
-    """CSS custom properties, one per color: --bvb-page, --bvb-ink, ..."""
-    return " ".join(f"--bvb-{name.replace('_', '-')}: {value};" for name, value in colors.items())
+def rgba(hex_color: str, alpha: float) -> str:
+    """A see-through version of a #RRGGBB color, for chart fills: rgba(r,g,b,alpha)."""
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({r},{g},{b},{alpha})"
+
+
+def _variables() -> str:
+    """CSS custom properties, one per color, each light-dark(light, dark): --bvb-page, ..."""
+    return " ".join(f"--bvb-{name.replace('_', '-')}: light-dark({LIGHT[name]}, {DARK[name]});"
+                    for name in LIGHT)
+
+
+# Pop-ups render outside the page Streamlit marks, so light-dark() there would always pick
+# light. This copies the mark onto <html> (data-bvb-scheme) whenever the theme changes.
+THEME_SYNC = """<script id="bvb-theme-sync">(() => {
+  const app = document.querySelector('.stApp');
+  if (!app) return;
+  const sync = () => { document.documentElement.dataset.bvbScheme =
+    getComputedStyle(app).colorScheme.includes('dark') ? 'dark' : 'light'; };
+  sync();
+  if (window.bvbSchemeApp !== app) {
+    window.bvbSchemeApp = app;
+    new MutationObserver(sync).observe(app, {attributes: true, attributeFilter: ['class']});
+  }
+})();</script>"""
 
 
 CSS = f"""<style>
@@ -32,8 +59,15 @@ CSS = f"""<style>
   font-weight: 100 900; font-display: swap; }}
 @font-face {{ font-family: "Fraunces"; src: url("/app/static/fonts/Fraunces-Variable.ttf") format("truetype");
   font-weight: 100 900; font-display: swap; }}
-:root {{ {_variables(LIGHT)} }}
-@media (prefers-color-scheme: dark) {{ :root {{ {_variables(DARK)} }} }}
+:root {{ {_variables()} }}
+/* Pop-ups: the device's choice until THEME_SYNC reports the page's. */
+[data-testid="stPopoverBody"] {{ color-scheme: light dark; }}
+html[data-bvb-scheme="light"] [data-testid="stPopoverBody"] {{ color-scheme: light; }}
+html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark; }}
+/* Our data: a thin line above each section heading (Dec 3). */
+.st-key-bvb-ourdata h3 {{ border-top: 1px solid var(--bvb-line); padding-top: 1.4rem; margin-top: 1.9rem; }}
+/* The script's empty slot would still take a row gap; it has run by the time this applies. */
+.stElementContainer:has(#bvb-theme-sync) {{ display: none; }}
 
 .stApp, [data-testid="stHeader"] {{ background: var(--bvb-page); color: var(--bvb-ink); }}
 :is(.stApp, [data-testid="stPopoverBody"]) :is(p, li, label, input, textarea, button, td, th, small),
@@ -254,5 +288,6 @@ CSS = f"""<style>
 
 
 def inject() -> None:
-    """Add the site's CSS to the page (once per run; renders nothing visible)."""
+    """Add the site's CSS and the theme script to the page (once per run; renders nothing visible)."""
     st.html(CSS)
+    st.html(THEME_SYNC, unsafe_allow_javascript=True)

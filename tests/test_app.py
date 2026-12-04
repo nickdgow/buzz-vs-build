@@ -221,6 +221,27 @@ def test_buzz_chart_fills_the_width_on_a_phone(sample_app):
     assert layout["margin"]["r"] <= 40
 
 
+def test_buzz_chart_legend_names_what_is_measured(sample_app):
+    # Dec 3 feedback: the legend says what each line counts, not just the source.
+    import json
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    data = json.loads(at.get("plotly_chart")[0].proto.spec)["data"]
+    assert [trace["name"] for trace in data] == ["Hacker News stories", "GitHub pushes"]
+
+
+def test_charts_use_the_site_line_colors(sample_app):
+    # Dec 3: amber talk, indigo building; the charts take them from app/style.py.
+    import json
+    from app.style import LIGHT
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    data = json.loads(at.get("plotly_chart")[0].proto.spec)["data"]
+    assert [trace["line"]["color"].upper() for trace in data] == [LIGHT["talk"], LIGHT["build"]]
+
+
 from core import assist  # noqa: E402  (kept beside the tests that patch it)
 from core.assist import SuggestedTerm, Suggestion  # noqa: E402
 
@@ -417,7 +438,9 @@ def test_page_carries_the_style_and_logo(sample_app, monkeypatch):
     at = sample_app.run()
     assert not at.exception
     css = " ".join(h.proto.body for h in at.get("html"))
-    assert "--bvb-page: #FAF9F6" in css and "prefers-color-scheme: dark" in css
+    # Dec 3: one set of colors that follows the Settings menu theme, plus the pop-up script.
+    assert "--bvb-page: light-dark(#FFFFF9, #1A1917)" in css and "prefers-color-scheme" not in css
+    assert "bvbScheme" in css
     assert "/app/static/fonts/Inter-Variable.ttf" in css and "Fraunces" in css
     assert logos and logos[0][0] == "app/static/logo.svg"
 
@@ -544,7 +567,7 @@ def test_quiet_search_shows_building_only_view(quiet_app):
     at.text_input[0].input("zephyr").run()
     assert not at.exception
     buzz = charts(at)[0]
-    assert [trace["name"] for trace in buzz["data"]] == ["GitHub"]
+    assert [trace["name"] for trace in buzz["data"]] == ["GitHub pushes"]
     captions = [c.value for c in at.caption]
     assert ("Too little Hacker News talk to compare (6 stories in this range), so this topic is "
             "rated on GitHub building.") in captions
@@ -1035,3 +1058,62 @@ def test_what_matched_is_keyed_for_its_quieter_style(sample_app):
     at.text_input[0].input("ros").run()
     assert any(e.label.startswith("What matched") for e in at.expander)
     assert ".st-key-bvb-matched" in CSS and "**Top 10" not in " ".join(md.value for md in at.markdown)
+
+
+
+# Nov 11: the owner's own searches are labeled, so they can be left out of the numbers.
+
+OWNER_CODE = "0123456789abcdef0123456789abcdef"
+
+
+def scripts(at) -> str:
+    """Every st.html body that carries an owner-cookie script (the theme script is always there)."""
+    return " ".join(h.proto.body for h in at.get("html")
+                    if "<script>" in h.proto.body and "bvb_owner" in h.proto.body)
+
+
+def test_searches_are_logged_as_visitor_by_default(sample_app):
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    assert logged()[-1]["who"] == "visitor"
+
+
+def test_the_secret_link_marks_this_browser_and_its_searches(sample_app, monkeypatch):
+    monkeypatch.setenv("OWNER_TOKEN", OWNER_CODE)
+    at = open_page(sample_app, "", owner=OWNER_CODE)
+    assert f"bvb_owner={OWNER_CODE}" in scripts(at)
+    assert "owner" not in at.query_params                         # the code leaves the address
+    at.text_input[0].input("ros").run()
+    assert logged()[-1]["who"] == "owner"
+
+
+def test_a_wrong_code_is_ignored(sample_app, monkeypatch):
+    monkeypatch.setenv("OWNER_TOKEN", OWNER_CODE)
+    at = open_page(sample_app, "", owner="not-the-code-at-all-0000")
+    assert not scripts(at) and "owner" not in at.query_params
+    at.text_input[0].input("ros").run()
+    assert logged()[-1]["who"] == "visitor"
+
+
+def test_a_marked_browser_is_recognized_on_later_visits(sample_app, monkeypatch):
+    from app import owner
+    monkeypatch.setenv("OWNER_TOKEN", OWNER_CODE)
+    monkeypatch.setattr(owner, "cookie_value", lambda: OWNER_CODE)  # the cookie a browser sends
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    assert logged()[-1]["who"] == "owner"
+
+
+def test_owner_off_clears_the_mark(sample_app, monkeypatch):
+    from app import owner
+    monkeypatch.setenv("OWNER_TOKEN", OWNER_CODE)
+    monkeypatch.setattr(owner, "cookie_value", lambda: OWNER_CODE)
+    at = open_page(sample_app, "", owner="off")
+    assert "bvb_owner=;" in scripts(at)
+    at.text_input[0].input("ros").run()
+    assert logged()[-1]["who"] == "visitor"
+
+
+def test_our_data_says_owner_searches_are_labeled():
+    from app.view import our_data_text
+    assert "Searches by the site's owner are labeled so they can be left out." in our_data_text(87)

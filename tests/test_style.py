@@ -21,9 +21,58 @@ def contrast(a: str, b: str) -> float:
 
 
 def test_light_mode_uses_the_approved_colors():
-    assert LIGHT["page"] == "#FAF9F6" and LIGHT["card"] == "#FFFFFF" and LIGHT["ink"] == "#1D1D1B"
+    # Dec 3: a lighter page (#FFFFF9, was #FAF9F6), then amber talk and indigo building
+    # (were orange #EB6834 and blue #2A78D6), chosen for the best colorblind separation.
+    assert LIGHT["page"] == "#FFFFF9" and LIGHT["card"] == "#FFFFFF" and LIGHT["ink"] == "#1D1D1B"
     assert LIGHT["muted"] == "#6B6A66" and LIGHT["line"] == "#E3E1DA"
-    assert LIGHT["talk"] == "#EB6834" and LIGHT["build"] == "#2A78D6"
+    assert LIGHT["talk"] == "#D37E01" and LIGHT["build"] == "#6263E4"
+
+
+@pytest.mark.parametrize("line", ["talk", "build"])
+def test_chart_colors_read_in_both_modes(line):
+    # Charts, sparklines, and the logo use the light line colors in both modes (they can't
+    # read CSS), so each must show on the light card and the dark card (3:1 for marks).
+    assert contrast(LIGHT[line], LIGHT["card"]) >= 3
+    assert contrast(LIGHT[line], DARK["card"]) >= 3
+
+
+def test_rgba_makes_a_see_through_fill_from_a_line_color():
+    from app.style import rgba
+    assert rgba("#D37E01", 0.3) == "rgba(211,126,1,0.3)"
+
+
+def test_logo_uses_the_line_colors():
+    from pathlib import Path
+    svg = Path(__file__).resolve().parents[1].joinpath("app", "static", "logo.svg").read_text()
+    assert f'fill="{LIGHT["talk"]}"' in svg and f'fill="{LIGHT["build"]}"' in svg
+
+
+def test_our_data_sections_have_separator_lines():
+    # Dec 3: a thin line above each section heading on the Our data page.
+    from app.style import CSS
+    assert ".st-key-bvb-ourdata h3 { border-top: 1px solid var(--bvb-line);" in CSS
+
+
+def test_colors_follow_the_settings_menu_theme():
+    # Dec 3: colors followed the device only, so choosing Dark in Streamlit's Settings menu on
+    # a light device left a light page with white chart labels. light-dark() reads the theme
+    # Streamlit marks on the page (CSS color-scheme), so the menu choice wins.
+    from app.style import CSS
+    for name in LIGHT:
+        var = name.replace("_", "-")
+        assert f"--bvb-{var}: light-dark({LIGHT[name]}, {DARK[name]});" in CSS
+    assert "prefers-color-scheme" not in CSS
+
+
+def test_popups_follow_the_settings_menu_theme():
+    # Pop-ups render outside the page Streamlit marks, so a script copies the mark onto <html>.
+    from app.style import CSS, THEME_SYNC
+    assert 'html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] { color-scheme: dark; }' in CSS
+    assert 'html[data-bvb-scheme="light"] [data-testid="stPopoverBody"] { color-scheme: light; }' in CSS
+    assert "colorScheme" in THEME_SYNC and "bvbScheme" in THEME_SYNC and "MutationObserver" in THEME_SYNC
+    # Its empty slot would still take a row gap (16 px above Home's tagline), so it's hidden.
+    assert '<script id="bvb-theme-sync">' in THEME_SYNC
+    assert ".stElementContainer:has(#bvb-theme-sync) { display: none; }" in CSS
 
 
 @pytest.mark.parametrize("mode", [LIGHT, DARK], ids=["light", "dark"])

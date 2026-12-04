@@ -83,8 +83,9 @@ docs/       BUILD_PLAN.md
   rebuild (records the HN and GitHub build IDs; stale empties the Categories tab).
   Rebuild order: build_gh_names → build_reference → build_categories.
 - `search_log.jsonl`: one line per new search (UTC minute, search text, source,
-  dates, automated toggle, view shown: normal, building_only, or invalid;
-  before Nov 6 the last field was `verdict`); no IP addresses or personal data
+  dates, automated toggle, view shown: normal, building_only, or invalid; before
+  Nov 6 that field was `verdict`; from Nov 11, `who`: owner or visitor, set by the
+  owner link in `app/owner.py`); no IP addresses or personal data
   (`app/searchlog.py`). On the server it must live on a persistent disk.
 - `app/topic_overviews.json` (committed, not in `data/`): the reviewed topic
   overview for each category topic, drafted once by `python -m
@@ -159,4 +160,9 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   with a compact header (back line, topic name, terms chip, range). The story and
   gap cards are retired. Next: the launch kit, the 3-person user test, and
   speeding up new searches.
+- **Dec 3: colors follow Streamlit's Light/Dark menu** (CSS `light-dark()`, plus a
+  small script in `app/style.py` so pop-ups match), the light page is #FFFFF9, and
+  the chart legend reads "Hacker News stories" / "GitHub pushes". Line colors are now
+  amber (talk) and indigo (building), set once in `app/style.py`; Our data has thin
+  lines between sections.
 - Update this section at the end of each week.

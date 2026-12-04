@@ -38,9 +38,74 @@ contributors in a month (350–450K) show only normal seasonal variation.
 
 **Possible later fix:** rebuild the index (about $4.50) counting contributors
 from pushes only, and extend the window once GH Archive's PR coverage is
-understood.
+understood. See the causes below first: extending past mid-2026 may not be
+possible from GH Archive at all.
 
-## GitHub repo names before 2015 lack the owner (found Oct 7, 2026)
+## Why GH Archive lost events (researched Dec 3, 2026)
+
+GitHub's own reports show pull requests growing (43.2M merged a month in 2025,
+up 23%; higher again in 2026), so the drops above are in the recording, not in
+developer activity. GH Archive saves GitHub's public events feed by polling it.
+The likely causes come from an outside analysis on GH Archive's issue tracker
+(issue #326, Oct 30, 2026, by a CNCF DevStats engineer). The maintainer and
+GitHub have not responded, but it matches every step we measured:
+
+| When | Change | Effect |
+| --- | --- | --- |
+| May 24, 2025 | A GH Archive crawler change (its last commit) reportedly disabled its missed-events check | All event types down about 28%: our June 2025 step |
+| Oct 7, 2025 | GitHub trimmed feed payloads to cut cost: most PR fields, plus push commit lists and counts ([changelog](https://github.blog/changelog/2025-08-08-upcoming-changes-to-github-events-api-payloads/)) | PR records lose detail; we don't read payloads, so no effect on us |
+| Feb–Mar 2026 on | Non-push events reach the feed 30 s to 6 h late; the crawler reads only the newest page | PRs, issues, and stars collapse; pushes survive because they arrive at once |
+| Aug 2026 on | Volume falls further; by late Oct 2026 hourly files hold only a few percent of normal, pushes included | Months after mid-2026 are unusable |
+
+**What it means for us:** the site's data (pushes only, through May 2026) is
+sound, and the June 2025 step hits every repo at once, so it mostly cancels in
+shares. But a monthly refresh from GH Archive (backlog item 2) won't work
+unless the crawler is fixed. Options to check before relying on any: the
+alternative mirror mentioned in issue #326, or running our own collector.
+Sources: [issue #326](https://github.com/igrigorik/gharchive.org/issues/326),
+[CodePulse analysis](https://codepulsehq.com/research/github-archive-payload-cliff)
+(a vendor, sampled hours).
+
+**BigQuery copies are gone (found Dec 3, 2026).** The `gh_index` dataset is
+empty: `repo_month_raw` (untrimmed), `repo_month`, and `totals` no longer exist.
+The cause is unconfirmed; the likeliest is BigQuery's free sandbox deleting tables
+after 60 days. The local Parquet files are the only copy of the index; any
+question about the trimmed-out repos means re-reading GH Archive (about $2.50
+for 2015 – May 2026).
+
+## How much the 2+ contributor rule leaves out (measured Dec 3, 2026)
+
+One query over GH Archive (412 GiB; inside the free 1 TiB monthly allowance,
+worst case $2.52), using the index's own rules: pushes and PRs, bots excluded, a
+repo kept when it has 2+ human contributors in at least one month (judged over
+Jan 2015 – May 2026, so slightly different from the real index's 2013 – Aug 2026).
+
+| Year | Pushes kept | Active repos kept (monthly avg) |
+| --- | --- | --- |
+| 2015 | 41% of 107M | 21% of 1.1M |
+| 2018 | 36% of 256M | 18% of 2.5M |
+| 2020 | 34% of 414M | 17% of 3.7M |
+| 2022 | 32% of 551M | 14% of 5.0M |
+| 2023 | 28% of 647M | 14% of 5.7M |
+| 2024 | 25% of 816M | 14% of 6.3M |
+| 2025 | 23% of 712M | 12% of 6.6M |
+| 2026 (Jan–May) | 18% of 314M | 10% of 7.8M |
+
+All years: 41, 38, 37, 36, 35, 34, 33, 32, 28, 25, 23, 18% of pushes kept (2015–2026).
+
+**Reading it:**
+- The site measures team-built code, a minority of GitHub pushes, and a
+  shrinking one: solo repos went from 59% of pushes (2015) to 75% (2024). The
+  fall speeds up after 2022 (32% → 28% → 25%), when AI coding tools spread; that
+  timing fits but isn't proof of cause.
+- Shares stay consistent because `gh_totals` uses the same kept repos. Without
+  the rule, every topic's share would be diluted by fast-growing personal and
+  practice projects, and topics popular in them would look inflated.
+- 2025–26 numbers understate kept repos: PR events vanish from late 2025
+  (repos whose second person only opened PRs stop qualifying), and recent
+  repos have had fewer months to gain a second contributor. Treat 2015–2024 as
+  the clean trend.
+
 
 Every repo name in the index for 2013 and 2014 is the project alone
 (`navigation2`), not `owner/project` (`ros-planning/navigation2`), because GH

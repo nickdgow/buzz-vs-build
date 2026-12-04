@@ -350,7 +350,8 @@ def test_sparkline_svg_has_two_lines_scaled_to_their_own_peaks():
     from app.view import sparkline_svg
     svg = sparkline_svg((0.0, 0.5, 1.0), (0.0, 0.0, 0.0), 300, 100)
     assert svg.startswith("<svg") and svg.count("<polyline") == 2
-    assert 'stroke="#EB6834"' in svg and 'stroke="#2A78D6"' in svg   # an <img> can't read CSS vars
+    from app.style import LIGHT                           # an <img> can't read CSS vars
+    assert f'stroke="{LIGHT["talk"]}"' in svg and f'stroke="{LIGHT["build"]}"' in svg
     assert 'points="0,96 150,50 300,4"' in svg            # talk reaches the top at its peak
     assert 'points="0,96 150,96 300,96"' in svg           # a flat zero line stays at the bottom
 
@@ -410,6 +411,20 @@ def test_our_data_explains_cleansing_and_quiet_topics():
                    "Quiet", "200 repos"):
         assert phrase in text, phrase
     assert "nine domains" not in text
+
+
+def test_our_data_describes_the_current_site():
+    # Dec 3: the Nov 10 split retired the category chips and the Search page's cards; topics
+    # open on Past 5 years; and GH Archive's gaps are a recording problem, not a decline.
+    from app.view import our_data_text
+    text = our_data_text(87)
+    for gone in ("Browse by category", "Search page", "under each chart", "longest range",
+                 "a fix that counts contributors from pushes alone is planned"):
+        assert gone not in text, gone
+    for phrase in ("**Categories** tab", "Biggest gap", "sorted by talk, building, or stories",
+                   "past 5 years", "Include automated repos", "a gap in the recording",
+                   "most pushes too"):
+        assert phrase in text, phrase
 
 
 def year_of(stories_per_month: int) -> tuple[MonthRow, ...]:
