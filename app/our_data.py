@@ -7,4 +7,5 @@ from pipeline.build_reference import REFERENCE_TERMS
 
 st.title("Our data")
 with st.columns([2, 1])[0]:                      # a readable line length on wide screens
-    st.markdown(view.our_data_text(len(REFERENCE_TERMS)))
+    with st.container(key="bvb-ourdata"):        # thin lines between sections (app/style.py)
+        st.markdown(view.our_data_text(len(REFERENCE_TERMS)))

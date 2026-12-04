@@ -64,6 +64,8 @@ CSS = f"""<style>
 [data-testid="stPopoverBody"] {{ color-scheme: light dark; }}
 html[data-bvb-scheme="light"] [data-testid="stPopoverBody"] {{ color-scheme: light; }}
 html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark; }}
+/* Our data: a thin line above each section heading (Dec 3). */
+.st-key-bvb-ourdata h3 {{ border-top: 1px solid var(--bvb-line); padding-top: 1.4rem; margin-top: 1.9rem; }}
 /* The script's empty slot would still take a row gap; it has run by the time this applies. */
 .stElementContainer:has(#bvb-theme-sync) {{ display: none; }}
 

@@ -47,6 +47,12 @@ def test_logo_uses_the_line_colors():
     assert f'fill="{LIGHT["talk"]}"' in svg and f'fill="{LIGHT["build"]}"' in svg
 
 
+def test_our_data_sections_have_separator_lines():
+    # Dec 3: a thin line above each section heading on the Our data page.
+    from app.style import CSS
+    assert ".st-key-bvb-ourdata h3 { border-top: 1px solid var(--bvb-line);" in CSS
+
+
 def test_colors_follow_the_settings_menu_theme():
     # Dec 3: colors followed the device only, so choosing Dark in Streamlit's Settings menu on
     # a light device left a light page with white chart labels. light-dark() reads the theme
