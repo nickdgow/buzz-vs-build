@@ -221,6 +221,16 @@ def test_buzz_chart_fills_the_width_on_a_phone(sample_app):
     assert layout["margin"]["r"] <= 40
 
 
+def test_buzz_chart_legend_names_what_is_measured(sample_app):
+    # Dec 3 feedback: the legend says what each line counts, not just the source.
+    import json
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    data = json.loads(at.get("plotly_chart")[0].proto.spec)["data"]
+    assert [trace["name"] for trace in data] == ["Hacker News stories", "GitHub pushes"]
+
+
 from core import assist  # noqa: E402  (kept beside the tests that patch it)
 from core.assist import SuggestedTerm, Suggestion  # noqa: E402
 
@@ -546,7 +556,7 @@ def test_quiet_search_shows_building_only_view(quiet_app):
     at.text_input[0].input("zephyr").run()
     assert not at.exception
     buzz = charts(at)[0]
-    assert [trace["name"] for trace in buzz["data"]] == ["GitHub"]
+    assert [trace["name"] for trace in buzz["data"]] == ["GitHub pushes"]
     captions = [c.value for c in at.caption]
     assert ("Too little Hacker News talk to compare (6 stories in this range), so this topic is "
             "rated on GitHub building.") in captions

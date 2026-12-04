@@ -226,6 +226,7 @@ def show_chart(result: SearchResult, building: bool = False) -> bool:
                       labels={"month": "", "index": "", "series": ""})
         fig.add_hline(y=100, line_dash="dash", line_width=1, line_color=NEUTRAL)
         fig.update_traces(line_width=2, hovertemplate="%{y:.0f}")
+        fig.for_each_trace(lambda trace: trace.update(name=view.LEGEND[trace.name]))
         fig.update_xaxes(range=[chart["month"].min(), chart["month"].max()])
         label_line_ends(fig, chart)
         fig.update_layout(hovermode="x unified",
