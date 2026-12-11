@@ -632,3 +632,33 @@ def test_gh_repos_follow_the_automated_toggle(make_data):
     assert search("ros", MAR, AUG, con).months[0].gh_repos == 2
     assert search("ros", MAR, AUG, con, include_automated=True).months[0].gh_repos == 3
     assert search("ros", MAR, AUG, con, include_automated=True).gh_range_repos == 3
+
+
+# Repos that stuck (docs/specs/2026-12-11-repos-that-stuck-design.md).
+def test_search_counts_new_and_kept_repos_per_start_year_whatever_the_range(make_data):
+    from core.search import Cohort
+    y17, y18, y19 = date(2017, 5, 1), date(2018, 5, 1), date(2019, 3, 1)
+    con = make_data(
+        stories=ros_stories({m: 20 for m in ALL_2020}),
+        repo_months=ros_pushes({m: 10 for m in ALL_2020})           # 40 repos starting Jan 2020
+        + [(101, "acme/ros-kept", y17, 1), (101, "acme/ros-kept", y18, 1),   # 2017: kept
+           (102, "acme/ros-gone", y17, 1),                                  # 2017: gone
+           (103, "acme/ros-new", y19, 1),
+           (104, "acme/website", y17, 1), (104, "acme/website", y18, 1),   # no match
+           (105, "acme/ros-minecraft", y17, 1)],                            # excluded term
+        hn_totals=flat_totals(ALL_2020, 100), gh_totals=flat_totals(ALL_2020, 10_000))
+    result = search("ros, -minecraft", MAR, AUG, con)
+    assert result.cohorts == (Cohort(2017, 2, 1), Cohort(2019, 1, 0), Cohort(2020, REPOS, 0))
+
+
+def test_cohorts_always_leave_out_automated_repos(make_data):
+    for include in (False, True):
+        result = search("ros", MAR, AUG, bot_data(make_data), include_automated=include)
+        assert [(c.year, c.new_repos) for c in result.cohorts] == [(2020, REPOS)]
+
+
+@pytest.mark.parametrize("last, year", [(date(2026, 5, 1), 2023), (date(2025, 11, 1), 2023),
+                                        (date(2025, 10, 1), 2022), (date(2024, 12, 1), 2022)])
+def test_last_judged_year_needs_a_december_start_plus_23_months(last, year):
+    from core.search import last_judged_year
+    assert last_judged_year(last) == year

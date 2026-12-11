@@ -178,6 +178,15 @@ class RepoMatch:
 
 
 @dataclass(frozen=True)
+class Cohort:
+    """Matched repos that started in one year, and how many were still active a year later."""
+
+    year: int
+    new_repos: int
+    kept: int
+
+
+@dataclass(frozen=True)
 class GhMatches:
     """Matched pushes per month (lookback..end), plus repo facts for the tiles and lists."""
 
@@ -196,6 +205,17 @@ class GhMatches:
     # and in start..end as a whole (result page redesign, Nov 6).
     repos_by_month: dict[date, int]
     range_repos: int
+    cohorts: tuple[Cohort, ...] = ()
+
+
+def last_judged_year(last_month: date) -> int:
+    """The newest start year whose December starts have a full second year of data.
+
+    A repo is kept if it pushed 12 to 23 months after starting, so year Y can be judged
+    when Dec Y + 23 months is no later than last_month (2023 for data through May 2026).
+    """
+    latest_start = add_months(last_month, -23)
+    return latest_start.year if latest_start.month == 12 else latest_start.year - 1
 
 
 def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
@@ -212,13 +232,14 @@ def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
     range_pushes cover start..end. start_repos and end_repos count distinct
     repos with pushes in the 3-month windows behind the start and end averages.
     Names are looked up only for the repos shown; ties at the TOP_N cutoff
-    fall back to repo ID.
+    fall back to repo ID. Cohorts count every matched repo (automated ones always
+    left out) by start year, whatever the range: the Repos that stuck tile.
     """
     condition, params = match_condition(GH_TEXT, query)
     (monthly, top, range_pushes, start_repos, end_repos, automated_repos, automated_pushes,
-     automated_names, all_range_pushes, repos_by_month, range_repos) = con.execute(f"""
+     automated_names, all_range_pushes, repos_by_month, range_repos, cohorts) = con.execute(f"""
         WITH matched AS MATERIALIZED (
-            SELECT name_id, automated FROM gh_repo_names WHERE {condition}),
+            SELECT name_id, repo_id, automated FROM gh_repo_names WHERE {condition}),
         all_hits AS MATERIALIZED (
             SELECT g.name_id, g.repo_id, g.month, g.pushes, m.automated FROM gh_name_month g
             JOIN matched m ON g.name_id = m.name_id
@@ -240,7 +261,15 @@ def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
             FROM all_hits WHERE automated AND month >= $start
             GROUP BY repo_id HAVING sum(pushes) > 0),
         auto_top AS MATERIALIZED (
-            SELECT * FROM auto_repos ORDER BY pushes DESC, repo_id LIMIT {AUTOMATED_NAMES})
+            SELECT * FROM auto_repos ORDER BY pushes DESC, repo_id LIMIT {AUTOMATED_NAMES}),
+        -- Repos that stuck: each start year's matched repos (gh_repo_cohorts.parquet,
+        -- built by sql/repo_cohorts.sql) and how many were still active a year later.
+        cohorts AS MATERIALIZED (
+            SELECT year(c.first_month) AS year, count(*) AS new_repos,
+                   count(*) FILTER (WHERE c.kept) AS kept
+            FROM gh_repo_cohorts c
+            WHERE c.repo_id IN (SELECT repo_id FROM matched WHERE NOT automated)
+            GROUP BY year(c.first_month))
         SELECT
             (SELECT list({{'month': month, 'pushes': pushes}})
                FROM (SELECT month, sum(pushes) AS pushes FROM hits GROUP BY month)),
@@ -262,7 +291,9 @@ def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
                      JOIN hits h ON h.pushes > 0
                       AND h.month BETWEEN s.month - INTERVAL 2 MONTH AND s.month
                      GROUP BY s.month) w),
-            (SELECT count(*) FILTER (WHERE pushes > 0) FROM per_repo)
+            (SELECT count(*) FILTER (WHERE pushes > 0) FROM per_repo),
+            (SELECT list({{'year': year, 'new_repos': new_repos, 'kept': kept}} ORDER BY year)
+               FROM cohorts)
     """, {**params, "lookback": lookback, "start": start, "end": end,
           "end_window": add_months(end, -2), "include_automated": include_automated}).fetchone()
     return GhMatches(
@@ -277,7 +308,8 @@ def gh_matches(con: duckdb.DuckDBPyConnection, query: Query,
         automated_names=tuple(automated_names or ()),
         all_range_pushes=int(all_range_pushes),
         repos_by_month={row["month"]: int(row["repos"]) for row in repos_by_month or []},
-        range_repos=int(range_repos))
+        range_repos=int(range_repos),
+        cohorts=tuple(Cohort(row["year"], row["new_repos"], row["kept"]) for row in cohorts or []))
 
 
 def gh_monthly_matches(con: duckdb.DuckDBPyConnection, query: Query,
@@ -434,6 +466,8 @@ class SearchResult:
     automated_share: float | None
     automated_names: tuple[str, ...]
     gh_range_repos: int = 0      # distinct matched repos with pushes in start..end
+    # Matched repos by start year, whatever the range (Repos that stuck, Dec 11).
+    cohorts: tuple[Cohort, ...] = ()
 
 
 def monthly_totals(con: duckdb.DuckDBPyConnection, start: date, end: date,
@@ -565,6 +599,7 @@ def search(terms: str, start: date, end: date,
                          if gh.all_range_pushes else None),
         automated_names=gh.automated_names,
         gh_range_repos=gh.range_repos,
+        cohorts=gh.cohorts,
     )
 
 
