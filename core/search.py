@@ -35,6 +35,8 @@ LAST_MONTH = date(2026, 5, 1)
 # Repos that stuck (docs/specs/2026-12-11-repos-that-stuck-design.md): the index
 # starts in 2013, so repos first active from 2016 on are counted as new.
 COHORT_START = date(2016, 1, 1)
+# A start year counts (for a topic, or a typical topic's term) only with this many new repos.
+MIN_NEW_REPOS = 50
 MIN_MONTHS = 6
 # Talk growth resting on fewer stories than this in its start or end window
 # is shown but labeled rough (decided Oct 7; spec section 2).

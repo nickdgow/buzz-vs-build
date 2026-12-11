@@ -8,7 +8,7 @@ removed Nov 6, 2026: docs/specs/2026-11-06-result-page-redesign-design.md).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from statistics import median
@@ -17,10 +17,12 @@ import duckdb
 
 from core.metrics import add_months
 from core.query import parse_query
-from core.search import CONCENTRATION, MIN_REPOS, MIN_STORIES, SearchResult
+from core.search import CONCENTRATION, MIN_NEW_REPOS, MIN_REPOS, MIN_STORIES, SearchResult
 
 MIN_MARKET_TERMS = 20        # usable reference terms needed at a start month
 REFERENCE_FILE = "reference_month.parquet"
+# Each reference term's new and kept repos per start year (Repos that stuck, Dec 11).
+REFERENCE_COHORT_FILE = "reference_cohort.parquet"
 
 
 @dataclass(frozen=True)
@@ -35,9 +37,10 @@ class RefMonth:
 
 @dataclass(frozen=True)
 class Reference:
-    """The market: monthly averages per reference term."""
+    """The market: monthly averages per reference term, and (new, kept) repos per start year."""
 
     terms: dict[str, dict[date, RefMonth]]
+    cohorts: dict[str, dict[int, tuple[int, int]]] = field(default_factory=dict)
 
 
 def _ratio(hn_start: float, gh_start: float, hn_end: float, gh_end: float) -> float:
@@ -141,6 +144,58 @@ def typical_series(result: SearchResult, reference: Reference | None,
     return series
 
 
+def typical_retention(result: SearchResult, reference: Reference | None) -> dict[int, float]:
+    """The typical topic's share of new repos still active a year later, per start year.
+
+    The median over reference terms except the topic's own, counting a term's year only
+    with MIN_NEW_REPOS new repos or more; years with fewer than MIN_MARKET_TERMS such
+    terms are left out. Empty without a reference (Repos that stuck, Dec 11).
+    """
+    if reference is None:
+        return {}
+    shares: dict[int, list[float]] = {}
+    for term, years in reference.cohorts.items():
+        if parse_query(term) == result.query:
+            continue
+        for year, (new_repos, kept) in years.items():
+            if new_repos >= MIN_NEW_REPOS:
+                shares.setdefault(year, []).append(kept / new_repos)
+    return {year: median(values) for year, values in sorted(shares.items())
+            if len(values) >= MIN_MARKET_TERMS}
+
+
+def _current(con: duckdb.DuckDBPyConnection, path: Path) -> bool:
+    """True when a reference file was built from the data files in use now."""
+    meta = dict(con.execute("SELECT decode(key), decode(value) FROM parquet_kv_metadata(?)",
+                            [str(path)]).fetchall())
+    builds = dict(con.execute("SELECT file_group, any_value(build_id) FROM build_ids "
+                              "GROUP BY file_group").fetchall())
+    return (meta.get("hn_build_id") == builds.get("hn_stories")
+            and meta.get("gh_build_id") == builds.get("gh_repo_names"))
+
+
+def _load_cohorts(con: duckdb.DuckDBPyConnection,
+                  data_dir: Path) -> dict[str, dict[int, tuple[int, int]]]:
+    """The cohort file's (new, kept) repos per term and start year; empty if missing or stale.
+
+    Without it only the Repos that stuck tile loses its typical topic.
+    """
+    path = Path(data_dir) / REFERENCE_COHORT_FILE
+    if not path.exists():
+        return {}
+    try:
+        if not _current(con, path):
+            return {}
+        rows = con.execute("SELECT term, year, new_repos, kept FROM read_parquet(?)",
+                           [str(path)]).fetchall()
+    except duckdb.Error:
+        return {}
+    cohorts: dict[str, dict[int, tuple[int, int]]] = {}
+    for term, year, new_repos, kept in rows:
+        cohorts.setdefault(term, {})[year] = (new_repos, kept)
+    return cohorts
+
+
 def load_reference(con: duckdb.DuckDBPyConnection, data_dir: Path) -> Reference | None:
     """The market from data_dir, or None if its file is missing, unreadable, or from other builds.
 
@@ -150,12 +205,7 @@ def load_reference(con: duckdb.DuckDBPyConnection, data_dir: Path) -> Reference 
     if not path.exists():
         return None
     try:
-        meta = dict(con.execute("SELECT decode(key), decode(value) FROM parquet_kv_metadata(?)",
-                                [str(path)]).fetchall())
-        builds = dict(con.execute("SELECT file_group, any_value(build_id) FROM build_ids "
-                                  "GROUP BY file_group").fetchall())
-        if (meta.get("hn_build_id") != builds.get("hn_stories")
-                or meta.get("gh_build_id") != builds.get("gh_repo_names")):
+        if not _current(con, path):
             return None
         rows = con.execute(
             "SELECT term, month, hn_stories, hn_avg, gh_avg, gh_avg_all FROM read_parquet(?)",
@@ -165,10 +215,16 @@ def load_reference(con: duckdb.DuckDBPyConnection, data_dir: Path) -> Reference 
     terms: dict[str, dict[date, RefMonth]] = {}
     for term, month, stories, hn_avg, gh_avg, gh_avg_all in rows:
         terms.setdefault(term, {})[month] = RefMonth(stories, hn_avg, gh_avg, gh_avg_all)
-    return Reference(terms)
+    return Reference(terms, _load_cohorts(con, data_dir))
 
 
 def reference_stamp(data_dir: Path) -> int | None:
-    """The market file's modification time (ns), or None if it's missing; keys the app's cache."""
+    """The newest modification time (ns) of the market files, or None without the main one.
+
+    Keys the app's cache, so rebuilding either file reloads the market.
+    """
     path = Path(data_dir) / REFERENCE_FILE
-    return path.stat().st_mtime_ns if path.exists() else None
+    if not path.exists():
+        return None
+    cohorts = Path(data_dir) / REFERENCE_COHORT_FILE
+    return max(path.stat().st_mtime_ns, cohorts.stat().st_mtime_ns if cohorts.exists() else 0)
