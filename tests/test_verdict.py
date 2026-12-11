@@ -125,3 +125,31 @@ def test_typical_building_growth_needs_a_reference_and_20_terms():
     assert typical_building_growth(topic(1), None) is None
     terms = {f"term{k}": growing_term(k / 100) for k in range(1, 20)}   # 19 terms
     assert typical_building_growth(topic(1), Reference(terms)) is None
+
+
+# Repos that stuck (docs/specs/2026-12-11-repos-that-stuck-design.md).
+def cohort_reference(kept_shares, new_repos=100, extra=None) -> Reference:
+    """Terms whose 2021 starts kept the given shares of 100 (or new_repos) new repos."""
+    cohorts = {f"term{i}": {2021: (new_repos, round(share * new_repos))}
+               for i, share in enumerate(kept_shares)}
+    return Reference(terms={}, cohorts={**cohorts, **(extra or {})})
+
+
+def test_typical_retention_is_the_median_share_per_start_year():
+    from core.verdict import typical_retention
+    shares = [i / 100 for i in range(10, 31)]                     # 21 terms, median 0.20
+    assert typical_retention(topic(19), cohort_reference(shares)) == {2021: pytest.approx(0.20)}
+
+
+def test_typical_retention_leaves_out_own_term_and_small_years():
+    from core.verdict import typical_retention
+    shares = [i / 100 for i in range(10, 30)]                     # 20 terms, median 0.195
+    ref = cohort_reference(shares, extra={"topic": {2021: (100, 100)},     # its own term
+                                          "small": {2021: (49, 49)}})       # under 50 new repos
+    assert typical_retention(topic(19), ref) == {2021: pytest.approx(0.195)}
+
+
+def test_typical_retention_needs_a_reference_and_20_terms():
+    from core.verdict import typical_retention
+    assert typical_retention(topic(19), None) == {}
+    assert typical_retention(topic(19), cohort_reference([0.2] * 19)) == {}

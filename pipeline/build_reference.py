@@ -2,9 +2,11 @@
 
 The verdict (docs/specs/2026-10-09-verdict-design.md) compares a topic with
 these terms. This runs search() over the full window for each term, with
-automated repos left out and included, and writes data/reference_month.parquet.
-The file is stamped with the HN and GitHub build IDs it came from, so a data
-rebuild makes it stale (the page then hides the verdict) rather than wrong.
+automated repos left out and included, and writes data/reference_month.parquet,
+plus data/reference_cohort.parquet: each term's new and kept repos per start year,
+the typical topic on the Repos that stuck tile. The files are stamped with the HN
+and GitHub build IDs they came from, so a data rebuild makes them stale (the page
+then hides what depends on them) rather than wrong.
 Rebuild after any data rebuild, or after editing REFERENCE_TERMS. About 2
 minutes, local only.
 
@@ -20,7 +22,7 @@ from pathlib import Path
 import duckdb
 
 from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, open_data, search
-from core.verdict import REFERENCE_FILE
+from core.verdict import REFERENCE_COHORT_FILE, REFERENCE_FILE
 from pipeline.build_gh_names import sql_path
 
 REFERENCE_PATH = DATA_DIR / REFERENCE_FILE
@@ -58,15 +60,17 @@ def build_reference(con: duckdb.DuckDBPyConnection, terms: tuple[str, ...], path
                     start: date = FIRST_MONTH, end: date = LAST_MONTH) -> int:
     """Write one row per term per month to `path`, stamped with the data's build IDs.
 
-    Returns the number of rows written.
+    Also writes each term's new and kept repos per start year to reference_cohort.parquet
+    next to it (Repos that stuck). Returns the number of monthly rows written.
     """
-    rows = []
+    rows, cohorts = [], []
     for term in terms:
         left_out = search(term, start, end, con)
         included = search(term, start, end, con, include_automated=True)
         for month, month_all in zip(left_out.months, included.months):
             rows.append((term, month.month, month.hn_stories, month.hn_avg, month.gh_avg,
                          month_all.gh_avg))
+        cohorts += [(term, c.year, c.new_repos, c.kept) for c in left_out.cohorts]
     builds = dict(con.execute("SELECT file_group, any_value(build_id) FROM build_ids "
                               "GROUP BY file_group").fetchall())
     out = duckdb.connect()
@@ -77,6 +81,11 @@ def build_reference(con: duckdb.DuckDBPyConnection, terms: tuple[str, ...], path
     kv = (f"KV_METADATA {{hn_build_id: '{builds['hn_stories']}', "
           f"gh_build_id: '{builds['gh_repo_names']}'}}")
     out.execute(f"COPY r TO {sql_path(path)} (FORMAT parquet, {kv})")
+    out.execute("CREATE TABLE c (term VARCHAR, year INTEGER, new_repos BIGINT, kept BIGINT)")
+    if cohorts:
+        out.executemany("INSERT INTO c VALUES (?, ?, ?, ?)", cohorts)
+    out.execute(f"COPY c TO {sql_path(path.with_name(REFERENCE_COHORT_FILE))} "
+                f"(FORMAT parquet, {kv})")
     return len(rows)
 
 

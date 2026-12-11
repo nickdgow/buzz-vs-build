@@ -21,8 +21,9 @@ import pandas as pd
 from app.style import LIGHT
 from core.metrics import add_months
 from core.query import parse_query
-from core.search import (CONCENTRATION, MIN_MONTHS, MIN_REPOS, MIN_STORIES, RepoMatch,
-                         SearchResult, StoryMatch)
+from core.search import (COHORT_START, CONCENTRATION, LAST_MONTH, MIN_MONTHS, MIN_NEW_REPOS,
+                         MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch,
+                         last_judged_year)
 from core.verdict import evidence_reasons
 
 DASH = "—"
@@ -312,6 +313,11 @@ first month to the last.
 because GitHub keeps filling with repos whose names mention no technology, so
 compare it with the typical topic for the same dates (shown on the tile), not with 1.
 
+**Repos that stuck.** Of the repos that started on your topic each year (a repo's first
+month with pushes, from 2016), the share that pushed again 12 to 23 months later, beside
+the typical topic's share for the same year. Start years from 2024 are too recent to
+judge, and a year needs 50 new repos.
+
 **Thin data.** A small "Thin data" flag beside a tile means its number rests on
 fewer than 30 stories or 30 repos in the first or last 3 months of your range, so a
 few more or fewer would move it a lot. Each tile says how many it rests on.
@@ -386,8 +392,8 @@ included.
 - **Automated repos are left out by default.** Some repos are updated by scripts,
   not people: package indexes, mirrors, status feeds. A repo is treated as automated
   when its typical month has more than 300 pushes per contributor. They are 0.02% of
-  repos but 16% of pushes. The **Include automated repos** switch under the main chart
-  puts them back in.
+  repos but 16% of pushes. The **Include automated repos** switch
+  in the main chart's corner puts them back in.
 - **Nothing before 2015.** Older GitHub records lack the project owner's name, which
   would make matches jump in January 2015 for reasons that have nothing to do with
   the topic.
@@ -406,6 +412,12 @@ included.
   talk grew faster than building. It often sits above 1 for every topic, because
   GitHub keeps filling with projects whose names mention no technology, so compare
   it with the typical topic shown on the tile, not with 1.
+- **Repos that stuck.** A repo starts in its first month with pushes (from 2016; our
+  GitHub data begins in 2013, so it's new) and is still active if it pushed again
+  12 to 23 months later. The tile shows that share for each start year in your range, beside
+  the typical topic's. Years from 2024 are too recent to judge, a year needs 50 new
+  repos, and automated repos are always left out. Unlike the shares, it can't be pulled
+  down by another field growing: it compares a topic's repos only with themselves.
 - **Thin data.** A tile's "Thin data" flag means its number
   rests on fewer than 30 stories or 30 repos in the first or last 3 months of the
   range, so a few more or fewer would move it a lot. Each tile shows the counts.
@@ -460,8 +472,7 @@ about shows up in what developers are building.
 - The numbers show what moved together, not what caused what.
 
 **Citing it:** "Buzz vs. Build (buzzvsbuild.com), Hacker News and GH Archive data
-through May 2026." Every search has a **Download data (CSV)** button with the
-monthly numbers behind the chart.
+through May 2026."
 
 ### Why GitHub data ends in May 2026
 
@@ -859,3 +870,119 @@ def start_label(month: date) -> str:
     """The button that moves the start month so every suggested term exists."""
     return f"Start from {month_label(month)} so every term exists"
 
+
+
+# Repos that stuck (docs/specs/2026-12-11-repos-that-stuck-design.md): the tile beside
+# the growth tiles. A column per start year in the range, the newest judged one as the number.
+STUCK_LABEL = "Repos that stuck"
+STUCK_SCALE = 0.6           # the columns' fixed top, so heights compare across topics
+SHORT_YEARS = 7             # more columns than this: '16-style year labels
+
+
+@dataclass(frozen=True)
+class StuckColumn:
+    """One start year: "ok" (share and typical set), "early" (too recent), or "few" repos."""
+
+    year: int
+    status: str
+    share: float | None = None
+    typical: float | None = None
+
+
+@dataclass(frozen=True)
+class StuckTile:
+    """The tile's big number, its caption, and its columns (none when nothing can be judged)."""
+
+    value: str
+    caption: str
+    columns: tuple[StuckColumn, ...]
+
+
+def stuck_years(result: SearchResult) -> list[int]:
+    """The start years in the range, from 2016, leaving out a final year the data only
+    partly covers (2026 in data through May)."""
+    last = result.end.year if result.end.month == 12 else result.end.year - 1
+    return list(range(max(result.start.year, COHORT_START.year), last + 1))
+
+
+def stuck_tile(result: SearchResult, typical: dict[int, float],
+               last_judged: int | None = None) -> StuckTile:
+    """The Repos that stuck tile for the range's start years (spec: "The tile")."""
+    last_judged = last_judged_year(LAST_MONTH) if last_judged is None else last_judged
+    cohorts = {c.year: c for c in result.cohorts}
+    columns = []
+    for year in stuck_years(result):
+        cohort = cohorts.get(year)
+        if year > last_judged:
+            columns.append(StuckColumn(year, "early"))
+        elif cohort is None or cohort.new_repos < MIN_NEW_REPOS:
+            columns.append(StuckColumn(year, "few"))
+        else:
+            columns.append(StuckColumn(year, "ok", cohort.kept / cohort.new_repos,
+                                       typical.get(year)))
+    judged = [c for c in columns if c.status == "ok"]
+    if not judged:
+        if any(c.status == "few" for c in columns):
+            return StuckTile(DASH, f"Too few new repos started in this range to judge "
+                                   f"(under {MIN_NEW_REPOS} a year).", ())
+        return StuckTile("Too early", "A repo can only be judged a full year after it starts. "
+                                      "In this range, every start year is too recent.", ())
+    newest = judged[-1]
+    caption = f"of new repos started in {newest.year} were still active a year later."
+    if newest.typical is not None:
+        caption += f" Typical topic: {newest.typical:.0%}."
+    return StuckTile(f"{newest.share:.0%}", caption, tuple(columns))
+
+
+def stuck_legend_html(tile: StuckTile, topic: str) -> str:
+    """The legend for the tile's top-right corner: the topic's color, then the typical line."""
+    typical = any(c.typical is not None for c in tile.columns)
+    return ('<div class="bvb-stuck-legend">'
+            f'<span><i class="bvb-stuck-key"></i>{html.escape(topic)}</span>'
+            + ('<span><i class="bvb-stuck-key bvb-stuck-key-typ"></i>Typical topic</span>'
+               if typical else "") + "</div>")
+
+
+def _stuck_column(column: StuckColumn, top: float, short: bool) -> str:
+    """One year's column: its bar and typical mark, its year below, its hover text."""
+    year = f"'{column.year % 100:02d}" if short else str(column.year)
+    plot = ""
+    if column.status == "ok":
+        tip = f"{column.share:.0%} still active a year later"
+        label = f"{column.year}: {tip}"
+        plot = f'<div class="bvb-stuck-bar" style="height:{column.share / top * 100:.1f}%"></div>'
+        if column.typical is not None:
+            tip += f"<br>Typical topic: {column.typical:.0%}"
+            label += f", typical topic {column.typical:.0%}"
+            plot += (f'<div class="bvb-stuck-typ" '
+                     f'style="bottom:{column.typical / top * 100:.1f}%"></div>')
+    elif column.status == "early":
+        tip = "Too early to judge"
+        label = f"{column.year}: {tip}"
+    else:
+        tip = "Too few new repos to judge"
+        label = f"{column.year}: {tip}"
+        plot = f'<span class="bvb-stuck-none">{DASH}</span>'
+    return (f'<div class="bvb-stuck-col" tabindex="0" role="listitem" '
+            f'aria-label="{html.escape(label)}">'
+            f'<div class="bvb-stuck-plot">{plot}</div>'
+            f'<div class="bvb-stuck-year">{html.escape(year)}</div>'
+            f'<div class="bvb-stuck-tip" aria-hidden="true">{tip}</div></div>')
+
+
+def stuck_html(tile: StuckTile) -> str:
+    """The tile's columns: no y-axis, a baseline, one "too early" label over recent years.
+
+    Hover (or focus, so a tap works on phones) shows a column's share and the typical's.
+    """
+    if not tile.columns:
+        return ""
+    values = [v for c in tile.columns for v in (c.share, c.typical) if v is not None]
+    top = max([STUCK_SCALE] + [v + 0.05 for v in values])
+    short = len(tile.columns) > SHORT_YEARS
+    judged = [_stuck_column(c, top, short) for c in tile.columns if c.status != "early"]
+    early = [_stuck_column(c, top, short) for c in tile.columns if c.status == "early"]
+    group = (f'<div class="bvb-stuck-early" style="flex:{len(early)}">{"".join(early)}'
+             '<span class="bvb-stuck-early-label">too early</span></div>' if early else "")
+    return ('<div class="bvb-stuck" role="list" aria-label="Share of new repos still active '
+            f'a year later, by start year">{"".join(judged)}{group}</div>')

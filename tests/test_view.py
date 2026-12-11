@@ -625,3 +625,103 @@ def test_match_lists_show_the_top_10():
     assert story_list(stories).count("\n") == 9 and "Story 9" in story_list(stories)
     assert "Story 10" not in story_list(stories)
     assert repo_list(repos).count("\n") == 9 and "acme/r10" not in repo_list(repos)
+
+
+# Repos that stuck (docs/specs/2026-12-11-repos-that-stuck-design.md).
+from core.search import Cohort   # noqa: E402
+
+FIVE_YEARS = replace(BASE, start=date(2021, 6, 1), end=date(2026, 5, 1),
+                     cohorts=(Cohort(2020, 900, 300), Cohort(2021, 1644, 730), Cohort(2022, 1700, 646),
+                              Cohort(2023, 1651, 641), Cohort(2024, 1500, 300)))
+TYPICAL = {2021: 0.29, 2022: 0.24, 2023: 0.226}
+
+
+@pytest.mark.parametrize("start, end, years", [
+    (date(2021, 6, 1), date(2026, 5, 1), [2021, 2022, 2023, 2024, 2025]),   # Past 5 years
+    (date(2015, 1, 1), date(2026, 5, 1), list(range(2016, 2026))),          # All: from 2016
+    (date(2024, 6, 1), date(2025, 12, 1), [2024, 2025]),                    # ends in December
+    (date(2026, 1, 1), date(2026, 6, 1), []),                               # one partial year
+])
+def test_stuck_years_are_the_start_years_in_the_range(start, end, years):
+    from app.view import stuck_years
+    assert stuck_years(replace(BASE, start=start, end=end)) == years
+
+
+def test_stuck_tile_shows_the_newest_judged_year_against_the_typical_topic():
+    from app.view import stuck_tile
+    tile = stuck_tile(FIVE_YEARS, TYPICAL, last_judged=2023)
+    assert tile.value == "39%"
+    assert tile.caption == ("of new repos started in 2023 were still active a year later. "
+                            "Typical topic: 23%.")
+    assert [(c.year, c.status) for c in tile.columns] == [
+        (2021, "ok"), (2022, "ok"), (2023, "ok"), (2024, "early"), (2025, "early")]
+    assert tile.columns[0].share == pytest.approx(730 / 1644) and tile.columns[0].typical == 0.29
+
+
+def test_stuck_tile_without_a_typical_topic_leaves_the_comparison_out():
+    from app.view import stuck_tile
+    tile = stuck_tile(FIVE_YEARS, {}, last_judged=2023)
+    assert tile.caption == "of new repos started in 2023 were still active a year later."
+    assert tile.columns[0].typical is None
+
+
+def test_stuck_tile_marks_years_with_under_50_new_repos():
+    from app.view import stuck_tile
+    result = replace(FIVE_YEARS, cohorts=(Cohort(2021, 900, 300), Cohort(2022, 49, 49)))
+    tile = stuck_tile(result, TYPICAL, last_judged=2023)
+    assert [c.status for c in tile.columns] == ["ok", "few", "few", "early", "early"]
+    assert tile.value == "33%" and "started in 2021" in tile.caption
+
+
+def test_stuck_tile_says_too_early_when_no_year_in_the_range_can_be_judged():
+    from app.view import stuck_tile
+    tile = stuck_tile(replace(FIVE_YEARS, start=date(2024, 6, 1)), TYPICAL, last_judged=2023)
+    assert tile.value == "Too early"
+    assert tile.caption == ("A repo can only be judged a full year after it starts. "
+                            "In this range, every start year is too recent.")
+    assert tile.columns == ()
+
+
+def test_stuck_tile_says_too_few_when_every_judged_year_is_small():
+    from app.view import stuck_tile
+    tile = stuck_tile(replace(FIVE_YEARS, cohorts=(Cohort(2021, 10, 5),)), TYPICAL, last_judged=2023)
+    assert tile.value == DASH
+    assert tile.caption == "Too few new repos started in this range to judge (under 50 a year)."
+    assert tile.columns == ()
+
+
+def test_stuck_html_draws_columns_with_hover_text_years_and_one_too_early_label():
+    from app.view import stuck_html, stuck_tile
+    html_text = stuck_html(stuck_tile(FIVE_YEARS, TYPICAL, last_judged=2023))
+    assert html_text.count('class="bvb-stuck-col"') == 5
+    assert "44% still active a year later<br>Typical topic: 29%" in html_text
+    assert "2021</div>" in html_text and "2025</div>" in html_text
+    assert html_text.count("too early</span>") == 1 and "Too early to judge" in html_text
+    assert 'aria-label="2021: 44% still active a year later, typical topic 29%"' in html_text
+
+
+def test_stuck_html_shortens_years_past_seven_columns_and_marks_small_years():
+    from app.view import stuck_html, stuck_tile
+    result = replace(FIVE_YEARS, start=date(2016, 6, 1),
+                     cohorts=(Cohort(2016, 10, 5), Cohort(2017, 100, 40)))
+    html_text = stuck_html(stuck_tile(result, {}, last_judged=2023))
+    assert "&#x27;16</div>" in html_text and "2016</div>" not in html_text
+    assert "Too few new repos to judge" in html_text
+
+
+def test_stuck_legend_escapes_the_topic_name_and_skips_typical_without_it():
+    from app.view import stuck_legend_html, stuck_tile
+    tile = stuck_tile(FIVE_YEARS, TYPICAL, last_judged=2023)
+    assert "C&lt;script&gt;" in stuck_legend_html(tile, "C<script>")
+    assert "Typical topic" in stuck_legend_html(tile, "Rust")
+    assert "Typical topic" not in stuck_legend_html(stuck_tile(FIVE_YEARS, {}, last_judged=2023), "Rust")
+
+
+def test_help_and_our_data_explain_repos_that_stuck_and_drop_the_download():
+    # Dec 11: the new tile, the switch's new place, and no CSV button.
+    from app.view import about_text, our_data_text
+    data, about = our_data_text(87), about_text(87)
+    for text in (data, about):
+        assert "Repos that stuck" in text and "12 to 23 months" in text
+    assert "Download data (CSV)" not in data and "under the main chart" not in data
+    assert "in the main chart's corner" in data

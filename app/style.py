@@ -254,7 +254,10 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
   :is(.st-key-bvb-tiles, .st-key-bvb-newcharts) [data-testid="stColumn"] [data-testid="stLayoutWrapper"]:has([class*="st-key-bvbcard"]),
   :is(.st-key-bvb-tiles, .st-key-bvb-newcharts) [data-testid="stColumn"] [class*="st-key-bvbcard"],
   .st-key-bvb-toprow [data-testid="stColumn"] [data-testid="stLayoutWrapper"]:has([class*="st-key-bvbcard-overview"]),
-  .st-key-bvb-toprow [data-testid="stColumn"] [class*="st-key-bvbcard-overview"] {{ flex: 1 1 auto; }}
+  .st-key-bvb-toprow [data-testid="stColumn"] [class*="st-key-bvbcard-overview"],
+  /* Dec 11: the chart card stretches too, so its bottom meets the side tile's. */
+  .st-key-bvb-toprow [data-testid="stColumn"] [data-testid="stLayoutWrapper"]:has([class*="st-key-bvbcard-chart"]),
+  .st-key-bvb-toprow [data-testid="stColumn"] [class*="st-key-bvbcard-chart"] {{ flex: 1 1 auto; }}
 }}
 /* Phones: the topic overview (the top row's second column) comes before the chart. */
 @media (max-width: 640px) {{
@@ -284,6 +287,41 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
   color: var(--bvb-muted); font-variant-numeric: tabular-nums; }}
 .bvb-who-bar {{ height: 12px; border-radius: 3px; min-width: 2px; background: var(--bvb-build); }}
 .bvb-who-bar.bvb-who-rest {{ background: var(--bvb-muted); opacity: .45; }}
+/* Repos that stuck (Dec 11): legend in the tile's top-right corner, then a column per start
+   year with no y-axis. A column's hover (or focus, a tap on phones) shows its numbers. */
+.st-key-bvbcard-stuck {{ position: relative; }}
+.st-key-bvbcard-stuck .stElementContainer:has(.bvb-stuck-legend) {{
+  position: absolute; top: 1rem; right: 1rem; width: auto; z-index: 1; }}
+.bvb-stuck-legend {{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px;
+  max-width: 15rem; font: 400 .75rem/1.4 {SANS}; color: var(--bvb-muted); }}
+.bvb-stuck-key {{ display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+  background: var(--bvb-build); margin-right: 5px; vertical-align: -1px; }}
+.bvb-stuck-key.bvb-stuck-key-typ {{ width: 14px; height: 2px; border-radius: 0;
+  background: var(--bvb-ink); vertical-align: 3px; }}
+/* No gap between columns, so the baseline runs unbroken; the bars are narrower than their columns. */
+.bvb-stuck, .bvb-stuck-early {{ display: flex; }}
+.bvb-stuck {{ margin-top: .4rem; }}
+.bvb-stuck-early {{ position: relative; }}
+.bvb-stuck-col {{ flex: 1 1 0; min-width: 0; position: relative; outline: none; cursor: default; }}
+.bvb-stuck-plot {{ position: relative; height: 84px; border-bottom: 1px solid var(--bvb-muted);
+  display: flex; align-items: flex-end; justify-content: center; }}
+.bvb-stuck-bar {{ width: min(62%, 34px); background: var(--bvb-build); border-radius: 4px 4px 0 0; }}
+.bvb-stuck-typ {{ position: absolute; left: 50%; transform: translate(-50%, 1px); height: 2px;
+  width: calc(min(62%, 34px) + 10px); background: var(--bvb-ink); }}
+.bvb-stuck-none {{ color: var(--bvb-muted); font-size: .8rem; margin-bottom: 3px; }}
+.bvb-stuck-year {{ margin-top: 3px; text-align: center; font: 500 .72rem/1.6 {SANS};
+  color: var(--bvb-muted); font-variant-numeric: tabular-nums; }}
+.bvb-stuck-early-label {{ position: absolute; left: 0; right: 0; bottom: 1.9rem; text-align: center;
+  font: italic 500 .72rem/1.2 {SANS}; color: var(--bvb-muted); pointer-events: none; }}
+.bvb-stuck-tip {{ display: none; position: absolute; bottom: calc(100% + 6px); left: 50%;
+  transform: translateX(-50%); white-space: nowrap; padding: 6px 9px; border-radius: 8px;
+  background: var(--bvb-ink); color: var(--bvb-page); font: 500 .75rem/1.4 {SANS};
+  z-index: 5; pointer-events: none; }}
+.bvb-stuck-col:hover .bvb-stuck-tip, .bvb-stuck-col:focus .bvb-stuck-tip {{ display: block; }}
+.bvb-stuck > .bvb-stuck-col:first-child .bvb-stuck-tip {{ left: 0; transform: none; }}
+.bvb-stuck > .bvb-stuck-col:last-child .bvb-stuck-tip,
+.bvb-stuck-early > .bvb-stuck-col:last-of-type .bvb-stuck-tip {{ left: auto; right: 0; transform: none; }}
+.bvb-stuck-col:focus-visible .bvb-stuck-plot {{ outline: 2px solid var(--bvb-build); outline-offset: 2px; }}
 </style>"""
 
 

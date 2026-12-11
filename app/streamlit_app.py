@@ -35,7 +35,7 @@ from core.query import parse_query
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
                          term_counts, term_history)
 from core.verdict import (Reference, load_reference, reference_stamp, typical_building_growth,
-                          typical_ratio, typical_series)
+                          typical_ratio, typical_retention, typical_series)
 from pipeline.build_reference import REFERENCE_TERMS
 
 EXAMPLE = "robotics, ros"
@@ -234,7 +234,17 @@ def show_chart(result: SearchResult, building: bool = False) -> bool:
                                   "x": 1, "xanchor": "right"},
                           margin={"l": 8, "r": 36, "t": 28, "b": 24})
         show_figure(fig)
+        show_chart_footer(result)
     return True
+
+
+def show_chart_footer(result: SearchResult) -> None:
+    """The chart card's foot: plain notes, the AI terms note, then the toggle (Dec 11:
+    inside the card, so every gap on the page is the same)."""
+    show_plain_notes(result)
+    if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):
+        st.caption(view.AI_TERMS_NOTE)
+    show_automated(result)
 
 
 TALK_FILL, BUILD_FILL = style.rgba(COLORS[view.HN], 0.30), style.rgba(COLORS[view.GH], 0.30)
@@ -348,39 +358,56 @@ def show_automated(result: SearchResult) -> None:
               key=TOGGLE_KEY, on_change=remember_toggle)
 
 
+def show_tile(tile: view.Tile, key: str) -> None:
+    """One headline tile: its label (with flags), number, and what the number is made of."""
+    with st.container(border=True, key=key):
+        st.metric(view.tile_label(tile), tile.value)
+        st.caption(tile.caption)
+
+
+def show_stuck(result: SearchResult, typical_kept: dict[int, float], title: str) -> None:
+    """The Repos that stuck tile: legend top right, number, caption, a column per start year."""
+    tile = view.stuck_tile(result, typical_kept)
+    with st.container(border=True, key="bvbcard-stuck"):
+        if tile.columns:
+            st.html(view.stuck_legend_html(tile, title))
+        st.metric(view.STUCK_LABEL, tile.value)
+        st.caption(tile.caption)
+        if tile.columns:
+            st.html(view.stuck_html(tile))
+
+
 def show_result(result: SearchResult, typical: float | None,
                 typical_by_month: dict[date, float],
-                building_growth: float | None = None):
-    """The result page (redesign, Nov 6): the chart beside the topic overview, the tiles,
-    the new charts, then what matched. Returns the overview's empty slot, filled last.
+                building_growth: float | None = None,
+                typical_kept: dict[int, float] | None = None, title: str = ""):
+    """The result page (redesign, Nov 6; tiles moved Dec 11): the chart beside the topic
+    overview and the talk-side tile, then the growth tiles with Repos that stuck, the new
+    charts, and what matched. Returns the overview's empty slot, filled last.
 
     Rows are keyed so the style can give their cards one height on wide screens;
     Streamlit stacks the columns on phones (the overview moves first).
     """
     building = view.building_only(result)
+    # Talk vs. building (or, building-only, Hacker News stories) is always the third tile.
+    *row_tiles, side_tile = (view.building_only_tiles(result, building_growth) if building
+                             else view.tiles(result, typical))
     with st.container(key="bvb-toprow"):
         chart, side = st.columns([2, 1])
         with chart:
-            show_chart(result, building)
-            show_plain_notes(result)
-            show_automated(result)
-            st.download_button("Download data (CSV)", view.csv_data(result),
-                               file_name=view.csv_file_name(st.session_state.get(TERMS_KEY, ""),
-                                                            result.start, result.end,
-                                                            result.include_automated),
-                               mime="text/csv", on_click="ignore", icon=":material/download:")
+            if not show_chart(result, building):
+                show_chart_footer(result)
         with side:
             overview_slot = st.empty()
-            if st.session_state.get(AI_QUERY_KEY) == st.session_state.get(TERMS_KEY):
-                st.caption(view.AI_TERMS_NOTE)
+            show_tile(side_tile, "bvbcard-side")
 
-    shown_tiles = (view.building_only_tiles(result, building_growth) if building
-                   else view.tiles(result, typical))
     with st.container(key="bvb-tiles"):
-        for i, (column, tile) in enumerate(zip(st.columns(3), shown_tiles)):
-            with column.container(border=True, key=f"bvbcard-tile-{i}"):
-                st.metric(view.tile_label(tile), tile.value)
-                st.caption(tile.caption)
+        columns = st.columns(3)
+        for i, (column, tile) in enumerate(zip(columns, row_tiles)):
+            with column:
+                show_tile(tile, f"bvbcard-tile-{i}")
+        with columns[2]:
+            show_stuck(result, typical_kept or {}, title)
 
     show_new_charts(result, typical_by_month, building)
 
@@ -901,8 +928,10 @@ def write_address(terms: str) -> None:
     st.session_state[APPLIED_KEY] = params
 
 
-def show_topic_header(terms: str, browse: Browse | None, months: list[date]) -> None:
-    """The back line, the topic's name with "?", the terms chip (✎ opens the bar), the range."""
+def show_topic_header(terms: str, browse: Browse | None, months: list[date]) -> str:
+    """The back line, the topic's name with "?", the terms chip (✎ opens the bar), the range.
+
+    Returns the topic's name as shown."""
     origin, cat = st.session_state.get(ORIGIN_KEY, ("home", None))
     labels = {query: row.label for query, row in topic_rows(browse, cat).items()}
     title = view.topic_title(terms, labels)
@@ -921,6 +950,7 @@ def show_topic_header(terms: str, browse: Browse | None, months: list[date]) -> 
             with st.popover(f"{view.escape_markdown(terms)} ✎", key="edit_search"):
                 show_bar(EDIT_KEY)
             show_range_picker(months)
+    return title
 
 
 def topic_page() -> None:
@@ -939,15 +969,15 @@ def topic_page() -> None:
         st.page_link(HOME, label="← Home")
         st.page_link(CATEGORIES, label="Categories →")
         return
-    show_topic_header(terms, browse, month_range(FIRST_MONTH, LAST_MONTH))
+    title = show_topic_header(terms, browse, month_range(FIRST_MONTH, LAST_MONTH))
     write_address(terms)
     start, end = st.session_state[START_KEY], st.session_state[END_KEY]
     with st.columns([2, 1])[0]:
         show_assist(EDIT_KEY, start, end)
-    show_search_result(terms, start, end)
+    show_search_result(terms, start, end, title)
 
 
-def show_search_result(terms: str, start: date, end: date) -> None:
+def show_search_result(terms: str, start: date, end: date, title: str = "") -> None:
     """Search the terms and draw the result (or say why there's none)."""
     message = st.columns([2, 1])[0]   # messages before a result sit in two-thirds of the width
     folder = data_dir()
@@ -972,7 +1002,8 @@ def show_search_result(terms: str, start: date, end: date) -> None:
     overview_slot = show_result(result, typical_ratio(result, reference),
                                 typical_series(result, reference,
                                                [row.month for row in result.months]),
-                                typical_building_growth(result, reference))
+                                typical_building_growth(result, reference),
+                                typical_retention(result, reference), title)
     show_overview(overview_slot, result, terms)     # last, so it never delays the chart
 
 

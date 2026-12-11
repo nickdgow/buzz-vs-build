@@ -94,3 +94,20 @@ def test_long_topic_names_wrap_on_phones():
     from app.style import CSS
     phone = CSS[CSS.index("@media (max-width: 480px)"):]
     assert ".bvb-row-topic" in phone and "white-space: normal" in phone
+
+
+def test_top_row_cards_share_one_bottom_edge():
+    # Dec 11: the chart card and the overview both stretch, so the chart's bottom lines up
+    # with the Talk vs. building tile under the overview.
+    from app.style import CSS
+    assert '[class*="st-key-bvbcard-chart"]' in CSS[CSS.index("@media (min-width: 641px)"):]
+
+
+def test_repos_that_stuck_tile_has_its_legend_columns_and_hover():
+    from app.style import CSS
+    assert ".st-key-bvbcard-stuck { position: relative; }" in CSS
+    assert ".stElementContainer:has(.bvb-stuck-legend)" in CSS      # top-right corner
+    for rule in (".bvb-stuck-bar", ".bvb-stuck-typ", ".bvb-stuck-year", ".bvb-stuck-early-label"):
+        assert rule in CSS
+    # Hover on a computer, tap (focus) on a phone.
+    assert ".bvb-stuck-col:hover .bvb-stuck-tip" in CSS and ".bvb-stuck-col:focus .bvb-stuck-tip" in CSS

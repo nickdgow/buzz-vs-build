@@ -1,4 +1,4 @@
-"""Build the three search-ready GitHub files from data/gh_repo_month.parquet.
+"""Build the four search-ready GitHub files from data/gh_repo_month.parquet.
 
 - gh_repo_names.parquet: one row per distinct (repo_id, repo_name), with an
   integer name_id, a lowercased copy (name_lc) for matching, and an
@@ -8,27 +8,33 @@
 - gh_automated_month.parquet: pushes per month from automated repos (`pushes`),
   so search can leave them out of the GitHub totals too, and pushes from
   excluded repos (`excluded`), which search always leaves out.
+- gh_repo_cohorts.parquet: each repo first active from 2016 on, with its first
+  month and whether it pushed again 12 to 23 months later (sql/repo_cohorts.sql),
+  for the Repos that stuck tile. `--cohorts` rebuilds this file alone.
 
 Excluded repos (test systems, bots, and throwaway-repo farms; see
 pipeline/excluded_owners.py) are dropped from the name and name-month files.
 
 Search matches the ~22M lowercase names, then sums pushes by integer ID,
 about 4x faster than joining on text (docs/specs/2026-10-07-search-design.md).
-All three files carry one build_id in their Parquet metadata, and search refuses
+All four files carry one build_id in their Parquet metadata, and search refuses
 files from different builds. Rebuild whenever gh_repo_month.parquet changes
 (export_gh_index's merge step does this).
 
 Usage:
     python -m pipeline.build_gh_names
+    python -m pipeline.build_gh_names --cohorts
 """
 
 from __future__ import annotations
 
+import sys
 import uuid
 from pathlib import Path
 
 import duckdb
 
+from core.search import COHORT_START, LAST_MONTH
 from pipeline.excluded_owners import EXCLUDED_OWNERS, FARM_MAX_MONTHS, FARM_MIN_REPOS
 
 DATA_DIR = Path("data")
@@ -36,6 +42,8 @@ REPO_MONTH_PATH = DATA_DIR / "gh_repo_month.parquet"
 NAMES_PATH = DATA_DIR / "gh_repo_names.parquet"
 NAME_MONTH_PATH = DATA_DIR / "gh_name_month.parquet"
 AUTOMATED_MONTH_PATH = DATA_DIR / "gh_automated_month.parquet"
+COHORTS_PATH = DATA_DIR / "gh_repo_cohorts.parquet"
+COHORTS_SQL = Path(__file__).resolve().parents[1] / "sql" / "repo_cohorts.sql"
 # A repo is automated when its median month (months with pushes) has more than
 # this many pushes per contributor (docs/specs/2026-10-08-automated-repos-design.md).
 # Humans don't work this way: 20 famous projects have medians of 1 to 31.
@@ -114,13 +122,41 @@ def build_names(repo_month: Path, names: Path, name_month: Path,
               GROUP BY g.month ORDER BY g.month)
         TO {sql_path(automated_month)} ({options})
     """, [str(repo_month)])
+    build_cohorts(name_month, name_month.with_name(COHORTS_PATH.name), build_id)
     return build_id
 
 
-def main() -> None:
-    """Build all three files from the local GitHub index and report their sizes."""
+def build_cohorts(name_month: Path, cohorts: Path, build_id: str | None = None) -> int:
+    """Write each new repo's first month and whether it stuck (sql/repo_cohorts.sql).
+
+    Stamped with build_id, or by default the name-month file's own, so search checks it
+    with the other GitHub files. Returns the number of repos written.
+    """
+    con = duckdb.connect()
+    if build_id is None:
+        build_id = con.execute("SELECT decode(value) FROM parquet_kv_metadata(?) "
+                               "WHERE decode(key) = 'build_id'", [str(name_month)]).fetchone()[0]
+    con.execute(f"CREATE TEMP TABLE cohorts AS {COHORTS_SQL.read_text()}",
+                {"name_month": str(name_month), "first_start": COHORT_START,
+                 "last_month": LAST_MONTH})
+    # The build ID comes from our own files (a hex ID), never from users.
+    con.execute(f"COPY cohorts TO {sql_path(cohorts)} "
+                f"(FORMAT parquet, COMPRESSION zstd, KV_METADATA {{build_id: '{build_id}'}})")
+    return con.execute("SELECT count(*) FROM cohorts").fetchone()[0]
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Build the search files from the local GitHub index and report their sizes.
+
+    With --cohorts, build only gh_repo_cohorts.parquet from the current name-month file.
+    """
+    argv = sys.argv[1:] if argv is None else argv
+    if "--cohorts" in argv:
+        rows = build_cohorts(NAME_MONTH_PATH, COHORTS_PATH)
+        print(f"{COHORTS_PATH}: {rows:,} repos, {COHORTS_PATH.stat().st_size / 2**20:,.0f} MiB")
+        return
     build_id = build_names(REPO_MONTH_PATH, NAMES_PATH, NAME_MONTH_PATH)
-    for path in (NAMES_PATH, NAME_MONTH_PATH, AUTOMATED_MONTH_PATH):
+    for path in (NAMES_PATH, NAME_MONTH_PATH, AUTOMATED_MONTH_PATH, COHORTS_PATH):
         rows = duckdb.execute("SELECT count(*) FROM read_parquet(?)", [str(path)]).fetchone()[0]
         print(f"{path}: {rows:,} rows, {path.stat().st_size / 2**20:,.0f} MiB")
     print(f"build_id {build_id}")

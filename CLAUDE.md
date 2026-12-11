@@ -63,13 +63,15 @@ docs/       BUILD_PLAN.md
 
 - `gh_repo_month.parquet`: repo_id, repo_name, month, pushes, prs,
   contributors. Bots excluded; repos with 2+ human contributors in any month.
-  Source for the three search files below; search doesn't read it.
-- `gh_repo_names.parquet`, `gh_name_month.parquet`, and
-  `gh_automated_month.parquet`: search-ready GitHub files (integer name IDs,
+  Source for the four search files below; search doesn't read it.
+- `gh_repo_names.parquet`, `gh_name_month.parquet`, `gh_automated_month.parquet`,
+  and `gh_repo_cohorts.parquet`: search-ready GitHub files (integer name IDs,
   lowercase names, an `automated` flag per repo, pushes by name and repo per
   month, and per month the automated pushes plus an `excluded` column of junk
-  repos' pushes), built by `python -m pipeline.build_gh_names`. They share a
-  build ID. Junk owners (test systems, bots, repo farms;
+  repos' pushes; and each repo first active from 2016 with whether it pushed again
+  12–23 months later, for the Repos that stuck tile, from `sql/repo_cohorts.sql`),
+  built by `python -m pipeline.build_gh_names` (`--cohorts` builds the cohort file
+  alone). They share a build ID. Junk owners (test systems, bots, repo farms;
   `pipeline/excluded_owners.py`) are dropped from the search files, and their
   pushes are always subtracted from the totals.
 - `gh_totals.parquet`: monthly totals across all repos.
@@ -77,6 +79,8 @@ docs/       BUILD_PLAN.md
   everyday tech terms (the talk-vs-building tile and the talk-vs-typical chart),
   built by `python -m pipeline.build_reference` after any data rebuild (it
   records the HN and GitHub build IDs; stale hides the talk-vs-typical chart).
+  It also writes `reference_cohort.parquet`: each reference term's new and kept
+  repos per start year (the typical topic on the Repos that stuck tile).
 - `category_topics.parquet`: the Categories tab's tiles and tables: 168 topics in 13 domains (`pipeline/categories.py`),
   each with its 12-month change, label, `quiet` flag (building only), and best
   time range, built by `python -m pipeline.build_categories` after any data
@@ -165,4 +169,11 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   the chart legend reads "Hacker News stories" / "GitHub pushes". Line colors are now
   amber (talk) and indigo (building), set once in `app/style.py`; Our data has thin
   lines between sections.
+- **Dec 11: Repos that stuck** (`docs/specs/2026-12-11-repos-that-stuck-design.md`,
+  `docs/plans/2026-12-11-repos-that-stuck.md`): a tile beside the growth tiles with
+  the share of each start year's new repos still active a year later, against the
+  typical topic. Talk vs. building moved under the overview, the automated-repos
+  switch moved inside the chart card, and the CSV download was pulled for now. The
+  retention SQL is the worked example in `sql/`; the owner's SQL practice (trend
+  runs, the label backtest) goes there next.
 - Update this section at the end of each week.

@@ -90,7 +90,7 @@ mkdir -p ~/buzz-vs-build/data
 # Code: only files Git tracks (as last committed), so .env and secrets can't come along
 git archive HEAD | ssh -i $KEY $SERVER 'tar -x -C ~/buzz-vs-build'
 # Data: only the files the app reads (about 2.1 GB; not gh_repo_month.parquet)
-rsync -avP -e "ssh -i $KEY" data/{hn_stories,hn_totals,gh_repo_names,gh_name_month,gh_automated_month,gh_totals,reference_month,category_topics}.parquet $SERVER:~/buzz-vs-build/data/
+rsync -avP -e "ssh -i $KEY" data/{hn_stories,hn_totals,gh_repo_names,gh_name_month,gh_automated_month,gh_repo_cohorts,gh_totals,reference_month,reference_cohort,category_topics}.parquet $SERVER:~/buzz-vs-build/data/
 ```
 
 ### 4. Add the secrets file (on the server)
@@ -151,7 +151,8 @@ after every deploy or restart; the log says `Warmed 3 Try chips`
 - **Code and data together:** when new code reads a new data column (Nov 6:
   the `excluded` column in `gh_automated_month.parquet`), copy the data first,
   then the code, then rebuild the app. Old code reads new files; new code can't
-  read old ones.
+  read old ones. Dec 11: the same for `gh_repo_cohorts.parquet` and
+  `reference_cohort.parquet` (new code refuses to search without the cohort file).
 - **Owner link** (Nov 11, `app/owner.py`): your own searches are logged with
   `"who": "owner"`, everyone else's with `"who": "visitor"`. One-time setup:
   1. On the server, `nano ~/buzz-vs-build/.env` and add a line

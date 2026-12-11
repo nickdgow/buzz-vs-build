@@ -25,6 +25,9 @@ GH_TOTALS_SCHEMA = "month DATE, pushes BIGINT, prs BIGINT, active_repos BIGINT"
 DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
 
 
+TILES = ["Talk vs. building", "Hacker News growth", "GitHub growth", "Repos that stuck"]   # Dec 11 order: the side tile, then the tile row
+
+
 def base_label(metric) -> str:
     """A tile's label without its flag badges (redesign, Nov 6)."""
     return metric.label.split(" :orange-badge[")[0]
@@ -101,7 +104,7 @@ def test_search_shows_tiles_chart_and_lists(sample_app):
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     assert not at.exception
-    assert [base_label(m) for m in at.metric] == ["Hacker News growth", "GitHub growth", "Talk vs. building"]
+    assert [base_label(m) for m in at.metric] == TILES
     assert at.get("plotly_chart")
     assert any(c.value.startswith("Both lines start at 100.") for c in at.caption)
     # ros2/ros2 doesn't match "ros" (whole words; digits are literal), so one repo shows.
@@ -164,8 +167,8 @@ def test_no_chart_puts_the_notes_where_the_chart_goes(sample_app):
     assert len(at.warning) == 0
 
 
-def test_automated_toggle_sits_under_the_chart(sample_app):
-    # Oct 13 design change: the toggle and its line go right under the chart.
+def test_automated_toggle_sits_in_the_chart_card(sample_app):
+    # Oct 13: the toggle and its line go right under the chart; Dec 11: inside its card.
     at = sample_app.run()
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
@@ -195,15 +198,33 @@ def test_charts_cannot_be_zoomed_dragged_or_toggled(sample_app):
         assert config["doubleClick"] is False
 
 
-def test_results_offer_the_data_as_csv(sample_app):
+def test_results_have_no_download_button_for_now(sample_app):
+    # Dec 11: the CSV download is pulled from the page (view.csv_data stays for later).
     at = sample_app.run()
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
-    buttons = at.get("download_button")
-    assert len(buttons) == 1
-    assert buttons[0].proto.label == "Download data (CSV)"
-    # Clicking it doesn't rerun the page (and so doesn't log the search again).
-    assert buttons[0].proto.ignore_rerun is True
+    assert not at.get("download_button")
+
+
+def test_talk_vs_building_sits_under_the_topic_overview(sample_app):
+    # Dec 11: the tile moved from the tile row to the top row's right column.
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    side = next(c for c in at.columns if any(base_label(m) == "Talk vs. building" for m in c.metric))
+    assert not side.get("plotly_chart")
+    assert any("bvb-ov" in h.proto.body for h in side.get("html"))
+
+
+def test_repos_that_stuck_says_too_early_or_too_few(sample_app):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)                          # 2020 only: no full start year yet
+    at.text_input[0].input("ros").run()
+    stuck = next(m for m in at.metric if base_label(m) == "Repos that stuck")
+    assert stuck.value == "Too early"
+    set_range(at, date(2019, 11, 1), JUN)            # 2019: one new repo, under 50
+    stuck = next(m for m in at.metric if base_label(m) == "Repos that stuck")
+    assert stuck.value == "—"
 
 
 def test_buzz_chart_fills_the_width_on_a_phone(sample_app):
@@ -425,7 +446,7 @@ def test_our_data_tab_explains_the_sources(sample_app):
     assert [t.value for t in at.title] == ["Our data"]
     text = " ".join(md.value for md in at.markdown)
     for phrase in ("GH Archive", "Algolia", "Jan 2015 – May 2026", "Why GitHub data ends in May 2026",
-                   "No IP addresses", "Download data (CSV)", "87 everyday tech",
+                   "No IP addresses", "Repos that stuck", "87 everyday tech",
                    "12-month change", "outpacing", "Thin data", "New this year"):
         assert phrase in text, phrase
 
@@ -573,8 +594,9 @@ def test_quiet_search_shows_building_only_view(quiet_app):
             "rated on GitHub building.") in captions
     gh_tile = next(m for m in at.metric if base_label(m) == "GitHub growth")
     assert any(c.value.endswith("Typical topic, same dates: +95%.") for c in at.caption), gh_tile
-    assert [base_label(m) for m in at.metric] == ["GitHub growth", "Active repos", "Hacker News stories"]
-    assert [m.value for m in at.metric][1:] == ["35 → 35", "6"]
+    assert [base_label(m) for m in at.metric] == ["Hacker News stories", "GitHub growth",
+                                                  "Active repos", "Repos that stuck"]
+    assert [m.value for m in at.metric][0] == "6" and [m.value for m in at.metric][2] == "35 → 35"
     assert RATIO_TITLE not in [md.value for md in at.markdown]
 
 
@@ -584,8 +606,7 @@ def test_normal_search_unchanged(quiet_app):
     at.text_input[0].input("busy").run()
     assert not at.exception
     assert len(charts(at)[0]["data"]) == 2
-    assert [base_label(m) for m in at.metric] == ["Hacker News growth", "GitHub growth",
-                                            "Talk vs. building"]
+    assert [base_label(m) for m in at.metric] == TILES
     assert not any("rated on GitHub building" in c.value for c in at.caption)
     assert VS_TYPICAL_TITLE in [md.value for md in at.markdown]
 
@@ -657,7 +678,8 @@ def test_tiles_show_flags(sample_app):
     at = sample_app.run()
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
-    assert all("Thin data" in m.label for m in at.metric)   # the raw label carries the badge
+    # The raw label carries the badge; Repos that stuck has no thin rule of its own.
+    assert all("Thin data" in m.label for m in at.metric if base_label(m) != "Repos that stuck")
 
 
 # Result page redesign (Nov 6): no verdict anywhere on the result page or its help text.
@@ -856,7 +878,7 @@ def test_a_shared_address_opens_the_same_search(sample_app):
     assert not at.exception
     assert (at.session_state["start"], at.session_state["end"]) == (JAN, JUN)
     assert at.selectbox(key="range_preset").value == "Custom…"
-    assert [base_label(m) for m in at.metric] == ["Hacker News growth", "GitHub growth", "Talk vs. building"]
+    assert [base_label(m) for m in at.metric] == TILES
     assert logged()[-1]["source"] == "link"
 
 

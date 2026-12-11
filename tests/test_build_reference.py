@@ -109,3 +109,35 @@ def test_reference_stamp_changes_when_the_file_is_rebuilt(sample):
     first = reference_stamp(sample)
     build(sample)
     assert first is not None and reference_stamp(sample) != first
+
+
+# Repos that stuck (docs/specs/2026-12-11-repos-that-stuck-design.md): the typical topic.
+def test_writes_each_terms_new_and_kept_repos_per_start_year(sample):
+    con, _ = build(sample)
+    path = sample / "reference_cohort.parquet"
+    rows = duckdb.execute("SELECT term, year, new_repos, kept FROM read_parquet(?)",
+                          [str(path)]).fetchall()
+    assert rows == [("ros", 2019, 1, 0)]                # the automated repo left out
+    meta = dict(duckdb.execute("SELECT decode(key), decode(value) FROM parquet_kv_metadata(?)",
+                               [str(path)]).fetchall())
+    assert meta["hn_build_id"] == "hn-test"
+    assert meta["gh_build_id"] == dict(con.execute(
+        "SELECT file_group, any_value(build_id) FROM build_ids GROUP BY file_group").fetchall()
+    )["gh_repo_names"]
+
+
+def test_load_reference_reads_the_cohorts_and_works_without_them(sample):
+    con, _ = build(sample)
+    assert load_reference(con, sample).cohorts == {"ros": {2019: (1, 0)}}
+    (sample / "reference_cohort.parquet").unlink()
+    ref = load_reference(con, sample)
+    assert ref.cohorts == {} and set(ref.terms) == {"ros", "nothing"}
+
+
+def test_reference_stamp_changes_when_only_the_cohort_file_is_rebuilt(sample):
+    import os
+    build(sample)
+    first = reference_stamp(sample)
+    path = sample / "reference_cohort.parquet"
+    os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 10**9))
+    assert reference_stamp(sample) != first
