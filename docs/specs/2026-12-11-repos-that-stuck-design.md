@@ -70,11 +70,11 @@ stuck.
   "Typical topic: 23%".
 - Start years too recent to judge show no column; one "too early" label sits over
   them, and their hover says "Too early to judge". A year with fewer than 50 new
-  repos shows "–" and "Too few new repos to judge".
+  repos shows "—" and "Too few new repos to judge".
 - No judged year in the range (Past year, Past 2 years): the big number reads
   "Too early", the caption says a repo can only be judged a full year after it
   starts, and the chart and legend are hidden. Judged years that all have too few
-  repos: the number reads "–" and the caption says so.
+  repos: the number reads "—" and the caption says so.
 - One fixed scale (0 to 60%, higher only if a value needs it) for every topic, so
   column heights compare across searches.
 
