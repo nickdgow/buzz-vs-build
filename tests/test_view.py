@@ -715,3 +715,13 @@ def test_stuck_legend_escapes_the_topic_name_and_skips_typical_without_it():
     assert "C&lt;script&gt;" in stuck_legend_html(tile, "C<script>")
     assert "Typical topic" in stuck_legend_html(tile, "Rust")
     assert "Typical topic" not in stuck_legend_html(stuck_tile(FIVE_YEARS, {}, last_judged=2023), "Rust")
+
+
+def test_help_and_our_data_explain_repos_that_stuck_and_drop_the_download():
+    # Dec 11: the new tile, the switch's new place, and no CSV button.
+    from app.view import about_text, our_data_text
+    data, about = our_data_text(87), about_text(87)
+    for text in (data, about):
+        assert "Repos that stuck" in text and "12 to 23 months" in text
+    assert "Download data (CSV)" not in data and "under the main chart" not in data
+    assert "in the main chart's corner" in data

@@ -313,6 +313,11 @@ first month to the last.
 because GitHub keeps filling with repos whose names mention no technology, so
 compare it with the typical topic for the same dates (shown on the tile), not with 1.
 
+**Repos that stuck.** Of the repos that started on your topic each year (a repo's first
+month with pushes, from 2016), the share that pushed again 12 to 23 months later, beside
+the typical topic's share for the same year. Start years from 2024 are too recent to
+judge, and a year needs 50 new repos.
+
 **Thin data.** A small "Thin data" flag beside a tile means its number rests on
 fewer than 30 stories or 30 repos in the first or last 3 months of your range, so a
 few more or fewer would move it a lot. Each tile says how many it rests on.
@@ -387,8 +392,8 @@ included.
 - **Automated repos are left out by default.** Some repos are updated by scripts,
   not people: package indexes, mirrors, status feeds. A repo is treated as automated
   when its typical month has more than 300 pushes per contributor. They are 0.02% of
-  repos but 16% of pushes. The **Include automated repos** switch under the main chart
-  puts them back in.
+  repos but 16% of pushes. The **Include automated repos** switch
+  in the main chart's corner puts them back in.
 - **Nothing before 2015.** Older GitHub records lack the project owner's name, which
   would make matches jump in January 2015 for reasons that have nothing to do with
   the topic.
@@ -407,6 +412,12 @@ included.
   talk grew faster than building. It often sits above 1 for every topic, because
   GitHub keeps filling with projects whose names mention no technology, so compare
   it with the typical topic shown on the tile, not with 1.
+- **Repos that stuck.** A repo starts in its first month with pushes (from 2016; our
+  GitHub data begins in 2013, so it's new) and is still active if it pushed again
+  12 to 23 months later. The tile shows that share for each start year in your range, beside
+  the typical topic's. Years from 2024 are too recent to judge, a year needs 50 new
+  repos, and automated repos are always left out. Unlike the shares, it can't be pulled
+  down by another field growing: it compares a topic's repos only with themselves.
 - **Thin data.** A tile's "Thin data" flag means its number
   rests on fewer than 30 stories or 30 repos in the first or last 3 months of the
   range, so a few more or fewer would move it a lot. Each tile shows the counts.
@@ -461,8 +472,7 @@ about shows up in what developers are building.
 - The numbers show what moved together, not what caused what.
 
 **Citing it:** "Buzz vs. Build (buzzvsbuild.com), Hacker News and GH Archive data
-through May 2026." Every search has a **Download data (CSV)** button with the
-monthly numbers behind the chart.
+through May 2026."
 
 ### Why GitHub data ends in May 2026
 

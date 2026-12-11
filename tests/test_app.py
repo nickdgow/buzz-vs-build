@@ -446,7 +446,7 @@ def test_our_data_tab_explains_the_sources(sample_app):
     assert [t.value for t in at.title] == ["Our data"]
     text = " ".join(md.value for md in at.markdown)
     for phrase in ("GH Archive", "Algolia", "Jan 2015 – May 2026", "Why GitHub data ends in May 2026",
-                   "No IP addresses", "Download data (CSV)", "87 everyday tech",
+                   "No IP addresses", "Repos that stuck", "87 everyday tech",
                    "12-month change", "outpacing", "Thin data", "New this year"):
         assert phrase in text, phrase
 
