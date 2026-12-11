@@ -19,10 +19,11 @@ from core.query import Query, parse_query
 
 DATA_DIR = Path("data")
 VIEWS = ("hn_stories", "hn_totals", "gh_repo_names", "gh_name_month", "gh_automated_month",
-         "gh_totals")
+         "gh_repo_cohorts", "gh_totals")
 # File groups that must come from one build, and the command that rebuilds each.
 BUILD_GROUPS = {
-    ("gh_repo_names", "gh_name_month", "gh_automated_month"): "python -m pipeline.build_gh_names",
+    ("gh_repo_names", "gh_name_month", "gh_automated_month", "gh_repo_cohorts"):
+        "python -m pipeline.build_gh_names (or --cohorts for gh_repo_cohorts.parquet alone)",
     ("hn_stories", "hn_totals"): "python -m pipeline.hn_combine",
 }
 
@@ -31,6 +32,9 @@ BUILD_GROUPS = {
 # there; GitHub data is reliable through May 2026. Both sources use the same months.
 FIRST_MONTH = date(2015, 1, 1)
 LAST_MONTH = date(2026, 5, 1)
+# Repos that stuck (docs/specs/2026-12-11-repos-that-stuck-design.md): the index
+# starts in 2013, so repos first active from 2016 on are counted as new.
+COHORT_START = date(2016, 1, 1)
 MIN_MONTHS = 6
 # Talk growth resting on fewer stories than this in its start or end window
 # is shown but labeled rough (decided Oct 7; spec section 2).

@@ -178,3 +178,51 @@ def test_excluded_owner_list_has_the_hand_checked_accounts():
     assert not {"nautobot", "turbot", "dependabot"} & set(EXCLUDED_OWNERS)
     assert all(owner == owner.lower() for owner in EXCLUDED_OWNERS)
     assert (FARM_MIN_REPOS, FARM_MAX_MONTHS) == (5000, 1)
+
+
+# Repos that stuck (docs/specs/2026-12-11-repos-that-stuck-design.md): the cohort file.
+def cohort_rows(tmp_path, write_parquet, rows):
+    """Build all four files from repo-month rows; return the cohort file's rows."""
+    repo_month = tmp_path / "gh_repo_month.parquet"
+    write_parquet(repo_month, REPO_MONTH_SCHEMA, [(r, n, m, p, 0, 2) for r, n, m, p in rows])
+    build_names(repo_month, tmp_path / "gh_repo_names.parquet", tmp_path / "gh_name_month.parquet")
+    return duckdb.execute("SELECT repo_id, first_month, kept FROM read_parquet(?) ORDER BY ALL",
+                          [str(tmp_path / "gh_repo_cohorts.parquet")]).fetchall()
+
+
+def test_a_repo_starts_in_its_first_month_and_is_kept_if_it_pushes_12_to_23_months_later(
+        tmp_path, write_parquet):
+    start = date(2020, 3, 1)
+    assert cohort_rows(tmp_path, write_parquet, [
+        (1, "acme/kept", start, 5), (1, "acme/kept", date(2021, 3, 1), 1),        # month 12
+        (2, "acme/late", start, 5), (2, "acme/late", date(2022, 2, 1), 1),        # month 23
+        (3, "acme/early", start, 5), (3, "acme/early", date(2021, 2, 1), 1),      # month 11
+        (4, "acme/gone", start, 5), (4, "acme/gone", date(2022, 3, 1), 1),        # month 24
+    ]) == [(1, start, True), (2, start, True), (3, start, False), (4, start, False)]
+
+
+def test_renamed_repos_count_once_and_zero_push_months_dont_count(tmp_path, write_parquet):
+    assert cohort_rows(tmp_path, write_parquet, [
+        (1, "acme/old", date(2020, 1, 1), 0),            # no pushes: not a start
+        (1, "acme/old", date(2020, 2, 1), 3),
+        (1, "acme/new", date(2021, 4, 1), 2),            # renamed, still active
+    ]) == [(1, date(2020, 2, 1), True)]
+
+
+def test_repos_first_active_before_2016_and_months_after_the_data_end_are_left_out(
+        tmp_path, write_parquet):
+    assert cohort_rows(tmp_path, write_parquet, [
+        (1, "acme/veteran", date(2015, 12, 1), 1), (1, "acme/veteran", date(2016, 6, 1), 1),
+        (2, "acme/new", date(2025, 6, 1), 1), (2, "acme/new", date(2026, 6, 1), 1),  # after May 2026
+        (3, "acme/future", date(2026, 7, 1), 1),
+    ]) == [(2, date(2025, 6, 1), False)]
+
+
+def test_cohort_file_shares_the_build_id_and_can_be_rebuilt_alone(tmp_path, write_parquet):
+    from pipeline.build_gh_names import build_cohorts
+    first, _, _, name_month = build(tmp_path, write_parquet)
+    cohorts = tmp_path / "gh_repo_cohorts.parquet"
+    assert build_id_of(cohorts) == first
+    cohorts.unlink()
+    build_cohorts(name_month, cohorts)            # no build ID given: the name file's
+    assert build_id_of(cohorts) == first
