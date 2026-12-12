@@ -176,4 +176,7 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   switch moved inside the chart card, and the CSV download was pulled for now. The
   retention SQL is the worked example in `sql/`; the owner's SQL practice (trend
   runs, the label backtest) goes there next.
+- **Dec 11: noise and signal backdrop** (`docs/specs/2026-12-11-noise-signal-backdrop-design.md`):
+  an animated canvas behind the page (`app/backdrop.js`, inlined by `app/style.py`): a dotted
+  amber sound wave left, an indigo sine wave right; full on Home, faded elsewhere, hidden on phones.
 - Update this section at the end of each week.
