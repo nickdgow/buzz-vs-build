@@ -326,7 +326,7 @@ few more or fewer would move it a lot. Each tile says how many it rests on.
 your dates. The talk-vs-building tile and the "Talk vs. building, against the typical
 topic" chart compare your topic with them over the same dates.
 
-**AI-suggested terms.** ✦ Suggest terms asks Claude for search terms, and you
+**AI-suggested terms.** Suggest terms asks Claude for search terms, and you
 choose which to keep. Newer product names can make growth look bigger than interest
 really grew, so terms coined after your start month, or whose older matches likely
 mean something else, come unchecked.
@@ -467,7 +467,7 @@ about shows up in what developers are building.
   data can't see.
 - Mature tools rarely appear in new project names, so established technologies can
   look flat.
-- Projects named without your words are missed. Try several terms (✦ Suggest terms
+- Projects named without your words are missed. Try several terms (Suggest terms
   helps).
 - The numbers show what moved together, not what caused what.
 

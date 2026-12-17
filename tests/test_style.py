@@ -179,3 +179,10 @@ def test_cards_are_ruled_and_labels_are_mono():
     label = CSS[CSS.index(".bvb-label {"):]
     label = label[:label.index("}")]
     assert "IBM Plex Mono" in label and "uppercase" in label and ".04em" in label
+
+
+def test_logo_is_two_squares_and_the_wordmark():
+    from pathlib import Path
+    svg = Path(__file__).resolve().parents[1].joinpath("app", "static", "logo.svg").read_text()
+    assert svg.count("<rect") == 2 and "<circle" not in svg
+    assert "Buzz vs. Build" in svg and "Archivo" in svg

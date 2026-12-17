@@ -620,7 +620,7 @@ def show_overview(slot, result: SearchResult, terms: str) -> None:
 
 
 def ask_for_suggestions(key: str) -> None:
-    """The ✦ Suggest terms click: remember which topic the panel is for.
+    """The Suggest terms click: remember which topic the panel is for.
 
     Clicking it right after typing also fires the box's Enter callback; the panel wins,
     so the visitor sees suggestions instead of a search they didn't ask for yet.
@@ -735,7 +735,7 @@ def show_suggestions(topic: str, start: date, end: date, folder: str,
     checks = {t.term: view.term_check(t.since, *history[t.term], *counts[t.term], start)
               for t in suggestion.include}
     with st.container(border=True, key="bvbcard-suggest"):
-        st.markdown(f"**✦ Suggested for *{view.escape_markdown(topic)}*: "
+        st.markdown(f"**Suggested for *{view.escape_markdown(topic)}*: "
                     "keep the ones that fit**")
         for term in suggestion.include:
             check = checks[term.term]
@@ -812,22 +812,22 @@ def check_owner() -> None:
 
 
 def show_bar(key: str) -> None:
-    """The one search bar (Home and the topic page's pop-up): box, Compare, ✦ Suggest terms."""
+    """The one search bar (Home and the topic page's pop-up): box, Suggest terms, Measure →."""
     with st.container(key=f"bvb-bar-{key}"):
         columns = st.columns([6, 2.3, 1.5] if assist.available() else [6, 1.5],
                              vertical_alignment="center")
         columns[0].text_input("Topic", key=key, placeholder=f"Search a technology, e.g. {EXAMPLE}",
                               label_visibility="collapsed", on_change=compare, args=(key,))
-        if assist.available():         # Suggest left of Compare (Nov 10 feedback)
-            columns[1].button("✦ Suggest terms", key="suggest", on_click=ask_for_suggestions,
+        if assist.available():         # Suggest left of Measure (Nov 10 feedback)
+            columns[1].button("Suggest terms", key="suggest", on_click=ask_for_suggestions,
                               args=(key,), width="stretch")
-        columns[-1].button("Compare", key=f"compare_{key}", type="primary", on_click=compare,
+        columns[-1].button("Measure →", key=f"compare_{key}", type="primary", on_click=compare,
                            args=(key,), width="stretch")
     st.caption(HELP_LINE)
 
 
 def show_assist(key: str, start: date, end: date) -> None:
-    """A note for the bar (asked with an empty box, say), or the ✦ suggestion panel."""
+    """A note for the bar (asked with an empty box, say), or the suggestion panel."""
     terms = st.session_state.get(key, "")
     note = st.session_state.get(ASSIST_NOTE_KEY)
     panel_topic = st.session_state.get(ASSIST_KEY)

@@ -14,17 +14,19 @@ import streamlit as st
 from app import view
 from core.browse import CategoryTile, TopicRow
 
-TAGLINE = ("Hype is noise.", "Code is signal.")
+TAGLINE = "Is anyone actually building it?"   # Dec 17 instrument look
+LEDE = ("Type a technology. We measure how much Hacker News talks about it against how much "
+        "GitHub builds it, every month since 2015.")
 QUIET = "Quiet"      # a building-only topic's Talk cell
 GRID_COLUMNS = 3
 
 
 def tagline_html() -> str:
-    """Home's serif tagline and the one-line explainer."""
-    return (f'<div class="bvb-home-hero"><h1 class="bvb-tagline">{TAGLINE[0]}<br>{TAGLINE[1]}</h1>'
-            '<p class="bvb-lede">Hacker News shows what the tech world is '
-            '<span class="bvb-talk">talking about</span>.<br>GitHub shows what it\'s actually '
-            '<span class="bvb-build">building</span>.</p></div>')
+    """Home's channel line, the question, and the one-sentence explainer (Dec 17)."""
+    return ('<div class="bvb-home-hero"><div class="bvb-channels">'
+            '<span class="bvb-ch bvb-ch-talk">CH1 · Talk · Hacker News stories</span>'
+            '<span class="bvb-ch bvb-ch-build">CH2 · Build · GitHub pushes</span></div>'
+            f'<h1 class="bvb-tagline">{TAGLINE}</h1><p class="bvb-lede">{LEDE}</p></div>')
 
 
 def _changes(row: TopicRow) -> str:

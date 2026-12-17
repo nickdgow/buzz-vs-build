@@ -15,10 +15,14 @@ def topic(label="Zig", category="Languages & Runtimes", talk=0.57, build=-0.3, q
                     build_series=tuple(range(24, 0, -1)), quiet=quiet)
 
 
-def test_tagline_keeps_the_lede():
+def test_home_hero_has_channels_tagline_and_one_sentence():
+    # Dec 17 instrument look: channel line, a question for the tagline, one plain sentence.
     html = landing.tagline_html()
-    assert "Hype is noise." in html and "Code is signal." in html
-    assert "Hacker News shows what the tech world is" in html and "bvb-talk" in html
+    assert "CH1 · Talk · Hacker News stories" in html and "CH2 · Build · GitHub pushes" in html
+    assert '<h1 class="bvb-tagline">Is anyone actually building it?</h1>' in html
+    assert ("Type a technology. We measure how much Hacker News talks about it against how much "
+            "GitHub builds it, every month since 2015.") in html
+    assert "Hype is noise" not in html and "Hacker News shows" not in html
 
 
 def test_category_tile_shows_name_count_lines_and_biggest_gap():
@@ -56,8 +60,3 @@ def test_all_topics_row_names_its_category():
 
 def test_thin_rows_are_muted():
     assert "bvb-row-thin" in landing.row_html(topic(signal="Thin data"))
-
-
-def test_lede_breaks_after_talking_about():
-    # Nov 11: the first line ends with "talking about."; GitHub starts the second.
-    assert '<span class="bvb-talk">talking about</span>.<br>GitHub shows' in landing.tagline_html()

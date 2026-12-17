@@ -151,20 +151,26 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
   border-radius: 0; }}
 .st-key-back_home button {{ padding-left: 0; color: var(--bvb-muted); }}
 
-/* Home (Nov 10): the tagline and one search bar, centered; no charts. */
-.st-key-bvb-home {{ max-width: 48rem; margin: 0 auto; padding-top: 7vh; }}
-.bvb-home-hero {{ text-align: center; }}
-.bvb-tagline {{ font-family: {DISPLAY} !important; font-weight: 650; color: var(--bvb-ink);
-  font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: 1.02; letter-spacing: -0.025em;
-  margin: 0 0 1rem; padding: 0; }}
-.bvb-lede {{ font: 400 1.15rem/1.55 {TEXT}; color: var(--bvb-muted); margin: 0 auto 1.6rem;
+/* Home (Dec 17): a channel line, a wide question, one sentence, the bar; left-aligned. */
+.st-key-bvb-home {{ max-width: 45rem; margin: 0 auto; padding-top: 7vh; }}
+.bvb-home-hero {{ text-align: left; }}
+.bvb-channels {{ display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; margin: 0 0 1.1rem;
+  font: 500 11.5px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase; color: var(--bvb-muted); }}
+.bvb-ch::before {{ content: ""; display: inline-block; width: 18px; height: 2px; margin-right: .5rem;
+  vertical-align: middle; }}
+.bvb-ch-talk::before {{ background: var(--bvb-talk); }}
+.bvb-ch-build::before {{ background: var(--bvb-build); }}
+.bvb-tagline {{ font-family: {DISPLAY} !important; font-weight: 780; color: var(--bvb-ink);
+  font-variation-settings: "wdth" 116; font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: .94;
+  letter-spacing: -0.025em; margin: 0 0 1.1rem; padding: 0; }}
+.bvb-lede {{ font: 400 1.15rem/1.55 {TEXT}; color: var(--bvb-muted); margin: 0 0 1.6rem;
   max-width: 36rem; }}
 .st-key-bvb-home [data-testid="stCaptionContainer"] {{ text-align: left; padding-left: .3rem; }}
 .st-key-bvb-home [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) {{
-  width: 100% !important; display: flex; justify-content: center; margin-top: 1.5rem; }}
+  width: 100% !important; display: flex; justify-content: flex-start; margin-top: 1.5rem; }}
 .st-key-bvb-home [data-testid="stPageLink"] p {{ color: var(--bvb-build-text); font-weight: 500; }}
 /* The search bar: the box and its buttons read as one control. */
-[class*="st-key-bvb-bar-"] {{ background: var(--bvb-card); border: 1px solid var(--bvb-line);
+[class*="st-key-bvb-bar-"] {{ background: var(--bvb-card); border: 2px solid var(--bvb-ink);
   border-radius: 0; padding: .45rem .5rem .45rem .6rem;
   box-shadow: none; }}
 [class*="st-key-bvb-bar-"] [data-testid="stTextInputRootElement"] {{ border: none; background: transparent; }}

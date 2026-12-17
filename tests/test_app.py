@@ -290,7 +290,7 @@ def assist_app(sample_app, monkeypatch):
 
 def test_suggest_button_hidden_without_a_key(sample_app):
     at = sample_app.run()
-    assert "✦ Suggest terms" not in [b.label for b in at.button]
+    assert "Suggest terms" not in [b.label for b in at.button]
 
 
 def test_suggestions_fill_the_search(assist_app):
@@ -529,7 +529,7 @@ def test_search_hides_the_hero(sample_app):
     # Nov 5 redesign: a search steps the landing view aside; the result takes the page.
     at = sample_app.run()
     at.text_input[0].input("ros").run()
-    assert "Hype is noise." not in html_text(at)
+    assert "Is anyone actually building it?" not in html_text(at)
     assert not at.title                                     # no big page title above results
 
 
@@ -798,10 +798,11 @@ def links(at) -> list[str]:
 def test_home_has_one_bar_and_no_charts(sample_app):
     at = sample_app.run()
     assert not at.exception
-    assert "Hype is noise." in html_text(at) and "Hacker News shows what the tech world" in html_text(at)
+    assert "Is anyone actually building it?" in html_text(at) and "We measure how much Hacker News" in html_text(at)
+    assert "✦" not in html_text(at)                                # Dec 17: no sparkle
     assert not at.metric and not at.get("plotly_chart") and not at.selectbox
     assert not at.get("button_group")                              # no category chips
-    assert [b.label for b in at.button] == ["Compare"]             # no key: no ✦ Suggest
+    assert [b.label for b in at.button] == ["Measure →"]           # no key: no Suggest
     assert links(at) == ["Browse categories →"]                    # no category file here
 
 
@@ -1070,7 +1071,7 @@ def test_what_matched_folds_into_an_expander_of_ten(sample_app, monkeypatch):
 def test_suggest_sits_left_of_compare(assist_app):
     at, _ = assist_app
     at.run()
-    assert [b.label for b in at.button][:2] == ["✦ Suggest terms", "Compare"]
+    assert [b.label for b in at.button][:2] == ["Suggest terms", "Measure →"]
 
 
 def test_what_matched_is_keyed_for_its_quieter_style(sample_app):
