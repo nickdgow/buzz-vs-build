@@ -78,8 +78,10 @@ def test_colors_follow_the_settings_menu_theme():
 def test_popups_follow_the_settings_menu_theme():
     # Pop-ups render outside the page Streamlit marks, so a script copies the mark onto <html>.
     from app.style import CSS, THEME_SYNC
-    assert 'html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] { color-scheme: dark; }' in CSS
-    assert 'html[data-bvb-scheme="light"] [data-testid="stPopoverBody"] { color-scheme: light; }' in CSS
+    assert ('html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="stDialog"]) '
+            '{ color-scheme: dark; }') in CSS     # Dec 17: the time-range dialog too
+    assert ('html[data-bvb-scheme="light"] :is([data-testid="stPopoverBody"], [data-testid="stDialog"]) '
+            '{ color-scheme: light; }') in CSS     # Dec 17: the time-range dialog too
     assert "colorScheme" in THEME_SYNC and "bvbScheme" in THEME_SYNC and "MutationObserver" in THEME_SYNC
     # Its empty slot would still take a row gap (16 px above Home's tagline), so it's hidden.
     assert '<script id="bvb-theme-sync">' in THEME_SYNC
@@ -214,3 +216,54 @@ def test_growth_numbers_are_colored_by_side():
     assert '.st-key-bvbcard-talk [data-testid="stMetricValue"] { color: var(--bvb-talk-text); }' in CSS
     assert '.st-key-bvbcard-build [data-testid="stMetricValue"] { color: var(--bvb-build-text); }' in CSS
     assert "bvbcard-tile-0" not in CSS and "bvbcard-tile-1 " not in CSS
+
+
+# Review minors (Dec 17).
+def _rule(css: str, selector: str) -> str:
+    """The declarations of the first rule that starts with this selector."""
+    start = css.index(selector + " {")
+    return css[start:css.index("}", start)]
+
+
+def test_popover_buttons_match_the_other_buttons():
+    from app.style import CSS
+    assert '[data-testid="stPopoverButton"] :is(p, span:not([data-testid="stIconMaterial"]))' in CSS
+    chip = _rule(CSS, '.stApp [data-testid="stPopoverButton"]')
+    assert "var(--bvb-rule)" in chip and "transparent" in chip
+
+
+def test_small_readouts_are_mono():
+    from app.style import CSS
+    for selector in (".st-key-bvb-crumbs [data-testid=\"stPageLink\"] p", ".bvb-stuck-legend",
+                     ".bvb-stuck-year", ".st-key-bvb-units [data-testid=\"stCaptionContainer\"] p",
+                     ".st-key-bvb-range [data-testid=\"stSelectbox\"] *"):
+        assert "IBM Plex Mono" in _rule(CSS, selector), selector
+
+
+def test_long_topic_names_wrap_and_tile_numbers_shrink():
+    from app.style import CSS
+    assert "overflow-wrap: anywhere" in _rule(CSS, ".bvb-topic")
+    assert "clamp(1.8rem, 3vw, 2.5rem)" in _rule(CSS, '.stApp [data-testid="stMetricValue"]')
+
+
+def test_time_range_dialog_gets_the_square_look():
+    from app.style import CSS
+    box = _rule(CSS, '[data-testid="stDialog"] [role="dialog"]')
+    assert "border-radius: 0" in box and "var(--bvb-page)" in box and "var(--bvb-rule)" in box
+    assert ':is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"])' in CSS
+
+
+def test_table_last_row_has_no_double_edge():
+    from app.style import CSS
+    assert ".st-key-bvb-table > :last-child .bvb-row { border-bottom: none; }" in CSS
+
+
+def test_dialog_text_rule_leaves_button_labels_alone():
+    # The Apply button's label must keep the page color on its ink fill (found in the look check).
+    from app.style import CSS
+    text = _rule(CSS, '[data-testid="stDialog"] [role="dialog"] :is(h1, h2, h3, h4, label)')
+    assert "var(--bvb-ink)" in text
+    assert '[role="dialog"] :is(h1, h2, h3, h4, p, span, label, div)' not in CSS
+    label = _rule(CSS, '[data-testid="stDialog"] [role="dialog"] [data-testid="stBaseButton-primary"] '
+                       '[data-testid="stMarkdownContainer"] p')
+    assert "var(--bvb-page)" in label

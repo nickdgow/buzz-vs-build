@@ -300,6 +300,8 @@ def test_main_chart_shades_the_side_that_is_ahead(sample_app, tmp_path, write_pa
     assert len(shading) == 2 * len(runs) and len(fills) == len(runs)
     assert [f["fillcolor"] for f in fills] == [style.rgba(COLORS[leader], 0.16) for *_, leader in runs]
     assert data.index(shading[-1]) < data.index(lines(data)[0])     # lines sit on top
+    layout = json.loads(at.get("plotly_chart")[0].proto.spec)["layout"]
+    assert [shape["layer"] for shape in layout["shapes"]] == ["below"]  # the 100 line too
 
 
 from core import assist  # noqa: E402  (kept beside the tests that patch it)

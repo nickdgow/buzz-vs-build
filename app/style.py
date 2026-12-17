@@ -82,9 +82,9 @@ CSS = f"""<style>
   font-weight: 600; font-display: swap; }}
 :root {{ {_variables()} }}
 /* Pop-ups: the device's choice until THEME_SYNC reports the page's. */
-[data-testid="stPopoverBody"] {{ color-scheme: light dark; }}
-html[data-bvb-scheme="light"] [data-testid="stPopoverBody"] {{ color-scheme: light; }}
-html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark; }}
+:is([data-testid="stPopoverBody"], [data-testid="stDialog"]) {{ color-scheme: light dark; }}
+html[data-bvb-scheme="light"] :is([data-testid="stPopoverBody"], [data-testid="stDialog"]) {{ color-scheme: light; }}
+html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="stDialog"]) {{ color-scheme: dark; }}
 /* Our data: a thin line above each section heading (Dec 3); headings wide (Dec 17). */
 .st-key-bvb-ourdata :is(h2, h3) {{ font-variation-settings: "wdth" 112; font-weight: 750; }}
 .st-key-bvb-ourdata h3 {{ border-top: 1px solid var(--bvb-line); padding-top: 1.4rem; margin-top: 1.9rem; }}
@@ -100,8 +100,8 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 /* Graph paper (Dec 17): a faint 16px grid behind everything. */
 .stApp {{ background-image: linear-gradient(var(--bvb-grid) 1px, transparent 1px),
   linear-gradient(90deg, var(--bvb-grid) 1px, transparent 1px); background-size: 16px 16px; }}
-:is(.stApp, [data-testid="stPopoverBody"]) :is(p, li, label, input, textarea, button, td, th, small),
-:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stMarkdownContainer"],
+:is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"]) :is(p, li, label, input, textarea, button, td, th, small),
+:is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"]) [data-testid="stMarkdownContainer"],
 .stApp [data-testid="stCaptionContainer"],
 .stApp [data-baseweb="select"] div,
 .stApp [data-testid="stMetricLabel"] {{ font-family: {TEXT}; }}
@@ -109,7 +109,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 /* Tile numbers (Dec 17): a readout in Plex Mono with even-width digits; the two growth
    tiles in their side's color, and each tile's name as a mono label. */
 .stApp [data-testid="stMetricValue"] {{ font-family: {MONO}; font-variant-numeric: tabular-nums;
-  font-weight: 500; font-size: 2.5rem; letter-spacing: -0.02em; color: var(--bvb-ink); }}
+  font-weight: 500; font-size: clamp(1.8rem, 3vw, 2.5rem); letter-spacing: -0.02em; color: var(--bvb-ink); }}
 .stApp [data-testid="stMetricValue"] * {{ font-family: inherit; font-weight: inherit; }}
 .st-key-bvbcard-talk [data-testid="stMetricValue"] {{ color: var(--bvb-talk-text); }}
 .st-key-bvbcard-build [data-testid="stMetricValue"] {{ color: var(--bvb-build-text); }}
@@ -118,26 +118,27 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .stApp [data-testid="stCaptionContainer"], .stApp small {{ color: var(--bvb-muted); }}
 .stApp [data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]) {{
   border-color: var(--bvb-rule); }}
-:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stTextInputRootElement"] {{
+:is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"]) [data-testid="stTextInputRootElement"] {{
   background: var(--bvb-card); border-color: var(--bvb-rule); border-radius: 0; }}
 /* Typed text in our colors: if a visitor's Streamlit menu theme differs from their device,
    Streamlit's text color would sit on our box color (near-white on white). */
-:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stTextInputRootElement"] input, .stApp [data-testid="stSelectbox"] input {{
+:is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"]) [data-testid="stTextInputRootElement"] input, .stApp [data-testid="stSelectbox"] input {{
   color: var(--bvb-ink); -webkit-text-fill-color: var(--bvb-ink); }}
-:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stTextInputRootElement"] input::placeholder {{
+:is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"]) [data-testid="stTextInputRootElement"] input::placeholder {{
   color: var(--bvb-muted); -webkit-text-fill-color: var(--bvb-muted); }}
 /* Streamlit 1.65's dropdown is a react-aria ComboBox; its box is the role=group div. */
-.stApp [data-testid="stSelectbox"] [role="group"] {{
+:is(.stApp, [data-testid="stDialog"]) [data-testid="stSelectbox"] [role="group"] {{
   background: var(--bvb-card); border: 1px solid var(--bvb-rule); border-radius: 0; }}
-:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stBaseButton-secondary"] {{
+:is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"]) [data-testid="stBaseButton-secondary"] {{
   background: transparent; border-color: var(--bvb-rule); color: var(--bvb-ink); border-radius: 0; }}
-:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stBaseButton-secondary"]:hover {{ border-color: var(--bvb-ink); color: var(--bvb-ink); }}
+:is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"]) [data-testid="stBaseButton-secondary"]:hover {{ border-color: var(--bvb-ink); color: var(--bvb-ink); }}
 
 /* Square edges on Streamlit's own boxes too, and mono uppercase buttons (Dec 17). */
-:is(.stApp, [data-testid="stPopoverBody"]) :is(button, input, textarea, [data-testid="stTextInputRootElement"],
+:is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"]) :is(button, input, textarea, [data-testid="stTextInputRootElement"],
   [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"] details, [data-baseweb="tooltip"] div) {{
   border-radius: 0; }}
-:is(.stApp, [data-testid="stPopoverBody"]) [data-testid^="stBaseButton"] :is(p, span:not([data-testid="stIconMaterial"])) {{
+:is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"]) [data-testid^="stBaseButton"] :is(p, span:not([data-testid="stIconMaterial"])),
+.stApp [data-testid="stPopoverButton"] :is(p, span:not([data-testid="stIconMaterial"])) {{
   font-family: {MONO}; font-size: 12.5px; font-weight: 500; letter-spacing: .03em; text-transform: uppercase; }}
 /* The top nav: mono uppercase words, no icons; the current page underlined in ink. */
 [data-testid="stTopNavLink"] {{ background: transparent !important; border-radius: 0; }}
@@ -194,9 +195,9 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .st-key-bvb-matched a {{ text-decoration-color: var(--bvb-line); }}
 /* No "Press Enter to apply" hint under or beside text boxes (Nov 10 feedback). */
 [data-testid="InputInstructions"] {{ display: none; }}
-:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stBaseButton-primary"] {{ background: var(--bvb-ink); border-color: var(--bvb-ink);
+:is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"]) [data-testid="stBaseButton-primary"] {{ background: var(--bvb-ink); border-color: var(--bvb-ink);
   color: var(--bvb-page); border-radius: 0; font-weight: 600; }}
-:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stBaseButton-primary"]:hover {{ opacity: .88; color: var(--bvb-page); }}
+:is(.stApp, [data-testid="stPopoverBody"], [data-testid="stDialog"]) [data-testid="stBaseButton-primary"]:hover {{ opacity: .88; color: var(--bvb-page); }}
 @media (max-width: 640px) {{
   [class*="st-key-bvb-bar-"] [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; gap: .5rem; }}
   [class*="st-key-bvb-bar-"] [data-testid="stColumn"] {{ min-width: 0 !important; flex: 1 1 0 !important; }}
@@ -233,11 +234,14 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 /* The topic page's header (Nov 10): back line, name and "?", terms chip and range. */
 .st-key-bvb-topichead {{ border-bottom: 2px solid var(--bvb-ink); padding-bottom: .6rem;
   margin-bottom: .4rem; }}
-.st-key-bvb-crumbs [data-testid="stPageLink"] p {{ color: var(--bvb-build-text); font-size: .9rem; }}
+.st-key-bvb-crumbs [data-testid="stPageLink"] p {{ color: var(--bvb-build-text); font: 500 12px/1.4 {MONO};
+  letter-spacing: .04em; text-transform: uppercase; }}
+.st-key-bvb-range [data-testid="stSelectbox"] * {{ font-family: {MONO}; font-size: 13px; }}
+.st-key-bvb-units [data-testid="stCaptionContainer"] p {{ font: 400 11.5px/1.4 {MONO}; letter-spacing: .02em; }}
 .st-key-bvb-crumbs [data-testid="stElementContainer"] + [data-testid="stElementContainer"]::before {{
   content: "›"; color: var(--bvb-muted); margin: 0 .1rem 0 -.2rem; align-self: center; }}
 .st-key-bvb-crumbs [data-testid="stElementContainer"] {{ flex-direction: row; display: flex; }}
-.bvb-topic {{ font-family: {DISPLAY} !important; font-weight: 800; color: var(--bvb-ink);
+.bvb-topic {{ font-family: {DISPLAY} !important; font-weight: 800; color: var(--bvb-ink); overflow-wrap: anywhere;
   font-variation-settings: "wdth" 122;
   font-size: clamp(2.1rem, 4vw, 2.9rem); line-height: 1.05; letter-spacing: -0.02em;
   margin: 0; padding: 0; }}
@@ -246,12 +250,19 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 :is(.st-key-bvb-crumbs, .st-key-bvb-home) [data-testid="stPageLink"] [data-testid="stIconMaterial"],
 .st-key-how_this_works button [data-testid="stIconMaterial"] {{ display: none; }}
 .st-key-edit_search button {{ border-radius: 0; }}
-.stApp [data-testid="stPopoverButton"] {{ background: var(--bvb-card); border-color: var(--bvb-line);
+.stApp [data-testid="stPopoverButton"] {{ background: transparent; border-color: var(--bvb-rule);
   color: var(--bvb-ink); }}
 .stApp [data-testid="stPopoverButton"]:hover {{ border-color: var(--bvb-ink); color: var(--bvb-ink); }}
 /* Pop-ups render outside .stApp: our colors, and room for the whole search bar. */
 [data-testid="stPopoverBody"] {{ background: var(--bvb-page); border: 1px solid var(--bvb-rule); border-radius: 0;
   color: var(--bvb-ink); }}
+/* The Custom time range dialog (outside .stApp too): the same square, ruled box. */
+[data-testid="stDialog"] [role="dialog"] {{ background: var(--bvb-page); border: 1px solid var(--bvb-rule);
+  border-radius: 0; color: var(--bvb-ink); box-shadow: none; }}
+[data-testid="stDialog"] [role="dialog"] :is(h1, h2, h3, h4, label) {{ color: var(--bvb-ink); }}
+[data-testid="stDialog"] [role="dialog"] [data-testid="stMarkdownContainer"] p {{ color: var(--bvb-ink); }}
+[data-testid="stDialog"] [role="dialog"] [data-testid="stBaseButton-primary"] [data-testid="stMarkdownContainer"] p {{
+  color: var(--bvb-page); }}
 [data-testid="stPopoverBody"]:has(.st-key-bvb-bar-edit_terms) {{ width: min(44rem, 94vw); max-width: none; }}
 .st-key-bvb-controls .st-key-bvb-range {{ width: 13rem; }}
 /* Tables */
@@ -273,6 +284,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .bvb-row :is(.bvb-talk, .bvb-build), .bvb-row-stories {{ font-family: {MONO};
   font-variant-numeric: tabular-nums; font-size: .88rem; }}
 .bvb-row-head .bvb-row-stories {{ font: inherit; }}
+.st-key-bvb-table > :last-child .bvb-row {{ border-bottom: none; }}
 .bvb-row-head {{ border-bottom-color: var(--bvb-rule); padding-bottom: .45rem;
   font: 500 11px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase;
   color: var(--bvb-muted); }}
@@ -361,7 +373,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .st-key-bvbcard-stuck .stElementContainer:has(.bvb-stuck-legend) {{
   position: absolute; top: 1rem; right: 1rem; width: auto; z-index: 1; }}
 .bvb-stuck-legend {{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px;
-  max-width: 15rem; font: 400 .75rem/1.4 {TEXT}; color: var(--bvb-muted); }}
+  max-width: 15rem; font: 400 11px/1.4 {MONO}; color: var(--bvb-muted); }}
 .bvb-stuck-key {{ display: inline-block; width: 10px; height: 10px; border-radius: 0;
   background: var(--bvb-build); margin-right: 5px; vertical-align: -1px; }}
 .bvb-stuck-key.bvb-stuck-key-typ {{ width: 14px; height: 2px; border-radius: 0;
@@ -377,7 +389,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .bvb-stuck-typ {{ position: absolute; left: 50%; transform: translate(-50%, 1px); height: 2px;
   width: calc(min(62%, 34px) + 10px); background: var(--bvb-ink); }}
 .bvb-stuck-none {{ color: var(--bvb-muted); font-size: .8rem; margin-bottom: 3px; }}
-.bvb-stuck-year {{ margin-top: 3px; text-align: center; font: 500 .72rem/1.6 {TEXT};
+.bvb-stuck-year {{ margin-top: 3px; text-align: center; font: 500 11px/1.6 {MONO};
   color: var(--bvb-muted); font-variant-numeric: tabular-nums; }}
 .bvb-stuck-early-label {{ position: absolute; left: 0; right: 0; bottom: 1.9rem; text-align: center;
   font: italic 500 .72rem/1.2 {TEXT}; color: var(--bvb-muted); pointer-events: none; }}

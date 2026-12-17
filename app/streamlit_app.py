@@ -248,10 +248,11 @@ def show_chart(result: SearchResult, building: bool = False) -> bool:
         else:
             st.caption(view.CHART_CAPTION)
         # The y-axis units, left-aligned just above the axis (Nov 10 feedback).
-        st.caption(view.chart_units(chart["month"].min(), building))
+        with st.container(key="bvb-units"):      # mono, like the axis numbers (Dec 17)
+            st.caption(view.chart_units(chart["month"].min(), building))
         fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
                       labels={"month": "", "index": "", "series": ""})
-        fig.add_hline(y=100, line_dash="solid", line_width=1, line_color=NEUTRAL)
+        fig.add_hline(y=100, line_dash="solid", line_width=1, line_color=NEUTRAL, layer="below")
         fig.update_traces(line_width=2, hovertemplate="%{y:.0f}")
         fig.for_each_trace(lambda trace: trace.update(name=view.LEGEND[trace.name]))
         if not building:
@@ -462,7 +463,7 @@ def request_topic(terms: str, source: str, preset: str | None = None,
 
 
 def compare(key: str) -> None:
-    """Enter in a search box or its Compare click: open the topic page for the typed terms."""
+    """Enter in a search box or its Measure click: open the topic page for the typed terms."""
     terms = st.session_state.get(key, "").strip()
     if not terms:
         st.session_state[ASSIST_NOTE_KEY] = TYPE_FIRST
