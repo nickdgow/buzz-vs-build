@@ -519,6 +519,37 @@ def ahead_runs(talk: list[float], build: list[float]) -> list[tuple[int, int, st
     return runs
 
 
+def lead_segments(months: list, talk: list[float], build: list[float]
+                  ) -> list[tuple[list, list[float], list[float], str]]:
+    """The shading's pieces: (months, talk, building, leader) per run of ahead_runs.
+
+    Where the leader changes, both pieces end and start at the exact point where the
+    lines cross (interpolated between the two months), so no stretch before a crossing
+    is shaded in the color of the side that is still behind (review fix, Dec 17).
+    """
+    runs = ahead_runs(talk, build)
+    pieces = [[list(months[f:l + 1]), list(talk[f:l + 1]), list(build[f:l + 1]), leader]
+              for f, l, leader in runs]
+    for (_, last, _), before, after in zip(runs, pieces, pieces[1:]):
+        gap0, gap1 = talk[last] - build[last], talk[last + 1] - build[last + 1]
+        share = gap0 / (gap0 - gap1)            # 0 ≤ share < 1: the leader changes sign here
+        x = months[last] + (months[last + 1] - months[last]) * share
+        y = talk[last] + (talk[last + 1] - talk[last]) * share
+        before[0].append(x); before[1].append(y); before[2].append(y)
+        after[0][0], after[1][0], after[2][0] = x, y, y
+    return [tuple(piece) for piece in pieces]
+
+
+GROWTH_SIDES = {"Hacker News growth": "talk", "GitHub growth": "build"}
+
+
+def tile_key(tile: Tile, position: int) -> str:
+    """A row tile's container key: growth tiles by side, so their numbers take that side's
+    color whatever the order (building-only topics put GitHub growth first)."""
+    side = GROWTH_SIDES.get(tile.label)
+    return f"bvbcard-{side}" if side else f"bvbcard-tile-{position}"
+
+
 def chart_data(result: SearchResult) -> pd.DataFrame | None:
     """Buzz-vs-code rows (month, series, index); None if either index is missing.
 

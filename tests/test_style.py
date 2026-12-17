@@ -207,3 +207,10 @@ def test_table_header_keeps_the_label_font():
     # The rows' mono numbers rule must not reach the header's Stories cell.
     from app.style import CSS
     assert ".bvb-row-head .bvb-row-stories { font: inherit; }" in CSS
+
+
+def test_growth_numbers_are_colored_by_side():
+    from app.style import CSS
+    assert '.st-key-bvbcard-talk [data-testid="stMetricValue"] { color: var(--bvb-talk-text); }' in CSS
+    assert '.st-key-bvbcard-build [data-testid="stMetricValue"] { color: var(--bvb-build-text); }' in CSS
+    assert "bvbcard-tile-0" not in CSS and "bvbcard-tile-1 " not in CSS

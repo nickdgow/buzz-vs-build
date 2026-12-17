@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 import pytest
 
-from app.view import (AI_TERMS_NOTE, ahead_runs, ASSIST_DAILY_LIMIT, ASSIST_VISITOR_LIMIT, CHART_CAPTION,
+from app.view import (AI_TERMS_NOTE, ahead_runs, lead_segments, tile_key, Tile, ASSIST_DAILY_LIMIT, ASSIST_VISITOR_LIMIT, CHART_CAPTION,
                       DASH, GH, HN, fair_start, start_label, term_check,
                       NO_MATCHES, TRY_CHIPS, about_text, count_label, limit_message,
                       suggestion_query, suggestion_summary, topic_key,
@@ -745,3 +745,28 @@ def test_ahead_runs_empty_without_both_lines():
 def test_ahead_runs_ties_follow_the_previous_leader():
     assert ahead_runs([1, 3, 3, 1], [2, 2, 3, 2]) == [(0, 0, GH), (0, 2, HN), (2, 3, GH)]
     assert ahead_runs([5, 5], [5, 5]) == []
+
+
+def test_lead_segments_split_at_the_crossing_point_not_the_month_before():
+    # Review fix: a run must not start a whole month early (that painted a wedge in the
+    # wrong side's color before each crossing). Talk 10→0, building 0→10 cross halfway.
+    import pandas as pd
+    months = [pd.Timestamp("2025-10-01"), pd.Timestamp("2025-11-01")]
+    mid = months[0] + (months[1] - months[0]) * 0.5
+    (x1, t1, b1, lead1), (x2, t2, b2, lead2) = lead_segments(months, [10.0, 0.0], [0.0, 10.0])
+    assert lead1 == HN and x1 == [months[0], mid] and t1 == [10.0, 5.0] and b1 == [0.0, 5.0]
+    assert lead2 == GH and x2 == [mid, months[1]] and t2 == [5.0, 0.0] and b2 == [5.0, 10.0]
+
+
+def test_lead_segments_follow_ahead_runs_without_crossings():
+    months = [1, 2, 3]
+    assert lead_segments(months, [3.0, 4.0, 5.0], [1.0, 2.0, 3.0]) == [
+        ([1, 2, 3], [3.0, 4.0, 5.0], [1.0, 2.0, 3.0], HN)]
+    assert lead_segments(months, [5.0, 5.0, 5.0], [5.0, 5.0, 5.0]) == []
+
+
+def test_growth_tiles_are_keyed_by_side_not_position():
+    # Review fix: building-only topics put GitHub growth first; its number must stay indigo.
+    assert tile_key(Tile("GitHub growth", "+5%", ""), 0) == "bvbcard-build"
+    assert tile_key(Tile("Hacker News growth", "+5%", ""), 0) == "bvbcard-talk"
+    assert tile_key(Tile("Active repos", "1 → 2", ""), 1) == "bvbcard-tile-1"

@@ -216,15 +216,14 @@ def shade_the_lead(fig: go.Figure, chart: pd.DataFrame) -> None:
     wide = chart.pivot(index="month", columns="series", values="index")
     if view.HN not in wide or view.GH not in wide:
         return
-    months = list(wide.index)
-    talk, build = wide[view.HN].tolist(), wide[view.GH].tolist()
+    months = [pd.Timestamp(month) for month in wide.index]
     shading = []
-    for first, last, leader in view.ahead_runs(talk, build):
-        span = slice(first, last + 1)
-        common = {"x": months[span], "mode": "lines", "line": {"width": 0}, "showlegend": False,
+    for xs, talk, build, leader in view.lead_segments(months, wide[view.HN].tolist(),
+                                                     wide[view.GH].tolist()):
+        common = {"x": xs, "mode": "lines", "line": {"width": 0}, "showlegend": False,
                   "hoverinfo": "skip"}
-        shading.append(go.Scatter(y=talk[span], **common))
-        shading.append(go.Scatter(y=build[span], fill="tonexty",
+        shading.append(go.Scatter(y=talk, **common))
+        shading.append(go.Scatter(y=build, fill="tonexty",
                                   fillcolor=style.rgba(COLORS[leader], RIBBON_ALPHA), **common))
     if shading:              # add, then move under the lines (Plotly only reorders traces it has)
         count = len(fig.data)
@@ -435,7 +434,7 @@ def show_result(result: SearchResult, typical: float | None,
         columns = st.columns(3)
         for i, (column, tile) in enumerate(zip(columns, row_tiles)):
             with column:
-                show_tile(tile, f"bvbcard-tile-{i}")
+                show_tile(tile, view.tile_key(tile, i))
         with columns[2]:
             show_stuck(result, typical_kept or {}, title)
 

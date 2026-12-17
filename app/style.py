@@ -111,8 +111,8 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .stApp [data-testid="stMetricValue"] {{ font-family: {MONO}; font-variant-numeric: tabular-nums;
   font-weight: 500; font-size: 2.5rem; letter-spacing: -0.02em; color: var(--bvb-ink); }}
 .stApp [data-testid="stMetricValue"] * {{ font-family: inherit; font-weight: inherit; }}
-.st-key-bvbcard-tile-0 [data-testid="stMetricValue"] {{ color: var(--bvb-talk-text); }}
-.st-key-bvbcard-tile-1 [data-testid="stMetricValue"] {{ color: var(--bvb-build-text); }}
+.st-key-bvbcard-talk [data-testid="stMetricValue"] {{ color: var(--bvb-talk-text); }}
+.st-key-bvbcard-build [data-testid="stMetricValue"] {{ color: var(--bvb-build-text); }}
 .stApp [data-testid="stMetricLabel"] p {{ font: 500 11px/1.3 {MONO}; letter-spacing: .04em;
   text-transform: uppercase; color: var(--bvb-muted); }}
 .stApp [data-testid="stCaptionContainer"], .stApp small {{ color: var(--bvb-muted); }}
