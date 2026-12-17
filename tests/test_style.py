@@ -20,12 +20,23 @@ def contrast(a: str, b: str) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
-def test_light_mode_uses_the_approved_colors():
-    # Dec 3: a lighter page (#FFFFF9, was #FAF9F6), then amber talk and indigo building
-    # (were orange #EB6834 and blue #2A78D6), chosen for the best colorblind separation.
-    assert LIGHT["page"] == "#FFFFF9" and LIGHT["card"] == "#FFFFFF" and LIGHT["ink"] == "#1D1D1B"
-    assert LIGHT["muted"] == "#6B6A66" and LIGHT["line"] == "#E3E1DA"
-    assert LIGHT["talk"] == "#D37E01" and LIGHT["build"] == "#6263E4"
+def test_both_modes_use_the_approved_colors():
+    # Dec 17 instrument look: cool graph paper, not cream or warm charcoal. Light cards stay
+    # white: the amber line is only 2.95:1 on the mockup's #F8F9F8.
+    assert LIGHT["page"] == "#EEF0EF" and LIGHT["card"] == "#FFFFFF" and LIGHT["ink"] == "#121417"
+    assert LIGHT["talk_text"] == "#9A5A00" and LIGHT["build_text"] == "#4943C1"
+    assert DARK["page"] == "#111416" and DARK["card"] == "#171B1E" and DARK["ink"] == "#E6EAEC"
+    assert LIGHT["talk"] == DARK["talk"] == "#D37E01" and LIGHT["build"] == "#6263E4"
+    assert set(LIGHT) == set(DARK) and {"rule", "grid"} <= set(LIGHT)
+
+
+def test_page_is_graph_paper():
+    from app.style import CSS
+    assert "linear-gradient(var(--bvb-grid) 1px, transparent 1px)" in CSS
+    assert "linear-gradient(90deg, var(--bvb-grid) 1px, transparent 1px)" in CSS
+    assert "background-size: 16px 16px" in CSS
+    for old in ("#FFFFF9", "#1A1917", "#FAF9F6"):
+        assert old not in CSS
 
 
 @pytest.mark.parametrize("line", ["talk", "build"])

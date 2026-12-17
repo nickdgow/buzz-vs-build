@@ -19,12 +19,14 @@ import streamlit as st
 # sparklines, and the logo use LIGHT's line colors in both modes, so those read on
 # both cards. Amber talk and indigo building (Dec 3): the best colorblind separation
 # of the pairs prototyped.
-LIGHT = {"page": "#FFFFF9", "card": "#FFFFFF", "ink": "#1D1D1B", "muted": "#6B6A66",
-         "line": "#E3E1DA", "talk": "#D37E01", "build": "#6263E4",
-         "talk_text": "#A86302", "build_text": "#4943C1", "chip": "#F0EEE8"}
-DARK = {"page": "#1A1917", "card": "#24231F", "ink": "#F2F0EA", "muted": "#A9A69E",
-        "line": "#34322E", "talk": "#D37E01", "build": "#7575E9",
-        "talk_text": "#D37E01", "build_text": "#7D7EF3", "chip": "#2E2D29"}
+LIGHT = {"page": "#EEF0EF", "card": "#FFFFFF", "ink": "#121417", "muted": "#59606A",
+         "line": "#DCE0E1", "rule": "#121417", "grid": "rgba(18,20,23,.045)",
+         "talk": "#D37E01", "build": "#6263E4",
+         "talk_text": "#9A5A00", "build_text": "#4943C1", "chip": "#E4E7E8"}
+DARK = {"page": "#111416", "card": "#171B1E", "ink": "#E6EAEC", "muted": "#9AA3AA",
+        "line": "#252B2F", "rule": "#3A4247", "grid": "rgba(230,235,238,.035)",
+        "talk": "#D37E01", "build": "#7575E9",
+        "talk_text": "#D37E01", "build_text": "#7D7EF3", "chip": "#1F2427"}
 # Instrument look (Dec 17): Archivo for words (a wide cut for headlines, set per rule with
 # font-variation-settings "wdth"), IBM Plex Mono for numbers, labels, and buttons.
 DISPLAY = '"Archivo", "Helvetica Neue", Arial, sans-serif'
@@ -94,6 +96,9 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .stElementContainer:has(#bvb-backdrop-script) {{ display: none; }}
 
 .stApp, [data-testid="stHeader"] {{ background: var(--bvb-page); color: var(--bvb-ink); }}
+/* Graph paper (Dec 17): a faint 16px grid behind everything. */
+.stApp {{ background-image: linear-gradient(var(--bvb-grid) 1px, transparent 1px),
+  linear-gradient(90deg, var(--bvb-grid) 1px, transparent 1px); background-size: 16px 16px; }}
 :is(.stApp, [data-testid="stPopoverBody"]) :is(p, li, label, input, textarea, button, td, th, small),
 :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stMarkdownContainer"],
 .stApp [data-testid="stCaptionContainer"],
