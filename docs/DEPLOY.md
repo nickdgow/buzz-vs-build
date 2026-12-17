@@ -15,7 +15,7 @@ visitor ──HTTPS──▶ Caddy (ports 80/443) ──▶ Streamlit app (port 
   mounts the server's `data/` folder, where the search log is also written.
 - `Caddyfile` makes Caddy get and renew the HTTPS certificate for the domain.
 - A `.env` file on the server (never committed) holds `DOMAIN` and
-  `ANTHROPIC_API_KEY`. Without the key, the ✦ Suggest terms button is hidden and
+  `ANTHROPIC_API_KEY`. Without the key, the Suggest terms button is hidden and
   typed searches' topic overviews fall back to the "About this search" card
   (category topics read `app/topic_overviews.json`, which ships with the code).
 
