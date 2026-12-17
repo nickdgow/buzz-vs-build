@@ -248,7 +248,7 @@ def test_buzz_chart_legend_names_what_is_measured(sample_app):
     at = sample_app.run()
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
-    data = json.loads(at.get("plotly_chart")[0].proto.spec)["data"]
+    data = lines(json.loads(at.get("plotly_chart")[0].proto.spec)["data"])
     assert [trace["name"] for trace in data] == ["Hacker News stories", "GitHub pushes"]
 
 
@@ -259,8 +259,47 @@ def test_charts_use_the_site_line_colors(sample_app):
     at = sample_app.run()
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
-    data = json.loads(at.get("plotly_chart")[0].proto.spec)["data"]
+    data = lines(json.loads(at.get("plotly_chart")[0].proto.spec)["data"])
     assert [trace["line"]["color"].upper() for trace in data] == [LIGHT["talk"], LIGHT["build"]]
+
+
+def lines(data: list[dict]) -> list[dict]:
+    """A chart's real lines, without the lead shading (Dec 17), which skips hover."""
+    return [trace for trace in data if trace.get("hoverinfo") != "skip"]
+
+
+def values(y) -> list[float]:
+    """A trace's y values; Plotly writes numeric arrays as base64 ({"dtype", "bdata"})."""
+    if isinstance(y, dict):
+        import base64
+        import numpy as np
+        return np.frombuffer(base64.b64decode(y["bdata"]), dtype=y["dtype"]).tolist()
+    return list(y)
+
+
+def test_main_chart_shades_the_side_that_is_ahead(sample_app, tmp_path, write_parquet):
+    # Dec 17: the gap between the lines takes the color of whichever side is ahead. The
+    # sample's lines tie every month (no shading), so here building dips, then climbs.
+    import json
+    from app import style, view
+    from app.streamlit_app import COLORS, RIBBON_ALPHA
+    pushes = [40, 30, 20, 20, 10, 30, 60, 90]
+    write_parquet(tmp_path / "gh_repo_month.parquet", REPO_MONTH_SCHEMA,
+                  [(2, "acme/ros_tools", m, p, 0, 2) for m, p in zip(MONTHS, pushes)])
+    build_names(tmp_path / "gh_repo_month.parquet", tmp_path / "gh_repo_names.parquet",
+                tmp_path / "gh_name_month.parquet")
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    data = json.loads(at.get("plotly_chart")[0].proto.spec)["data"]
+    talk, build = (values(trace["y"]) for trace in lines(data))
+    runs = view.ahead_runs(talk, build)
+    shading = [trace for trace in data if trace.get("hoverinfo") == "skip"]
+    fills = [trace for trace in shading if trace.get("fill") == "tonexty"]
+    assert len(runs) >= 2 and RIBBON_ALPHA == 0.16               # it crosses at least once
+    assert len(shading) == 2 * len(runs) and len(fills) == len(runs)
+    assert [f["fillcolor"] for f in fills] == [style.rgba(COLORS[leader], 0.16) for *_, leader in runs]
+    assert data.index(shading[-1]) < data.index(lines(data)[0])     # lines sit on top
 
 
 from core import assist  # noqa: E402  (kept beside the tests that patch it)
@@ -589,6 +628,7 @@ def test_quiet_search_shows_building_only_view(quiet_app):
     assert not at.exception
     buzz = charts(at)[0]
     assert [trace["name"] for trace in buzz["data"]] == ["GitHub pushes"]
+    assert not [t for t in buzz["data"] if t.get("fill") == "tonexty"]   # no shading, one line
     captions = [c.value for c in at.caption]
     assert ("Too little Hacker News talk to compare (6 stories in this range), so this topic is "
             "rated on GitHub building.") in captions

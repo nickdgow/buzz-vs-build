@@ -204,6 +204,34 @@ def label_line_ends(fig: go.Figure, chart: pd.DataFrame) -> None:
                            font={"color": COLORS[series]})
 
 
+RIBBON_ALPHA = 0.16    # the lead shading's strength, one value that reads in both modes (Dec 17)
+
+
+def shade_the_lead(fig: go.Figure, chart: pd.DataFrame) -> None:
+    """Fill the gap between the two lines in the color of whichever side is ahead (Dec 17).
+
+    Each run is a pair of borderless traces (talk, then building filled to it), placed
+    under the lines and skipped by hover, so hovering still shows just the two lines.
+    """
+    wide = chart.pivot(index="month", columns="series", values="index")
+    if view.HN not in wide or view.GH not in wide:
+        return
+    months = list(wide.index)
+    talk, build = wide[view.HN].tolist(), wide[view.GH].tolist()
+    shading = []
+    for first, last, leader in view.ahead_runs(talk, build):
+        span = slice(first, last + 1)
+        common = {"x": months[span], "mode": "lines", "line": {"width": 0}, "showlegend": False,
+                  "hoverinfo": "skip"}
+        shading.append(go.Scatter(y=talk[span], **common))
+        shading.append(go.Scatter(y=build[span], fill="tonexty",
+                                  fillcolor=style.rgba(COLORS[leader], RIBBON_ALPHA), **common))
+    if shading:              # add, then move under the lines (Plotly only reorders traces it has)
+        count = len(fig.data)
+        fig.add_traces(shading)
+        fig.data = fig.data[count:] + fig.data[:count]
+
+
 def show_chart(result: SearchResult, building: bool = False) -> bool:
     """The buzz-vs-code card, each line labeled at its end.
 
@@ -224,9 +252,11 @@ def show_chart(result: SearchResult, building: bool = False) -> bool:
         st.caption(view.chart_units(chart["month"].min(), building))
         fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
                       labels={"month": "", "index": "", "series": ""})
-        fig.add_hline(y=100, line_dash="dash", line_width=1, line_color=NEUTRAL)
+        fig.add_hline(y=100, line_dash="solid", line_width=1, line_color=NEUTRAL)
         fig.update_traces(line_width=2, hovertemplate="%{y:.0f}")
         fig.for_each_trace(lambda trace: trace.update(name=view.LEGEND[trace.name]))
+        if not building:
+            shade_the_lead(fig, chart)
         fig.update_xaxes(range=[chart["month"].min(), chart["month"].max()])
         label_line_ends(fig, chart)
         fig.update_layout(hovermode="x unified",

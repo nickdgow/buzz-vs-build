@@ -494,6 +494,31 @@ Searches by the site's owner are labeled so they can be left out.
 """
 
 
+def ahead_runs(talk: list[float], build: list[float]) -> list[tuple[int, int, str]]:
+    """Runs of months where one line is above the other: (first, last, leader), leader HN or GH.
+
+    The main chart shades each run in its leader's color (Dec 17). Each run after the
+    first starts at the previous run's last month, so the shading has no gaps where the
+    lines cross. A tie stays with the side that led before it; ties at the very start
+    go to the first side that leads. Empty if a line is missing, the two differ in
+    length, or they tie everywhere.
+    """
+    if not talk or len(talk) != len(build):
+        return []
+    leaders: list[str | None] = [HN if t > b else GH if b > t else None for t, b in zip(talk, build)]
+    first = next((leader for leader in leaders if leader), None)
+    if first is None:
+        return []
+    runs: list[tuple[int, int, str]] = []
+    current, start = first, 0
+    for i, leader in enumerate(leaders):
+        if leader and leader != current:
+            runs.append((start, i - 1, current))
+            current, start = leader, i - 1
+    runs.append((start, len(leaders) - 1, current))
+    return runs
+
+
 def chart_data(result: SearchResult) -> pd.DataFrame | None:
     """Buzz-vs-code rows (month, series, index); None if either index is missing.
 

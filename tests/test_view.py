@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 import pytest
 
-from app.view import (AI_TERMS_NOTE, ASSIST_DAILY_LIMIT, ASSIST_VISITOR_LIMIT, CHART_CAPTION,
+from app.view import (AI_TERMS_NOTE, ahead_runs, ASSIST_DAILY_LIMIT, ASSIST_VISITOR_LIMIT, CHART_CAPTION,
                       DASH, GH, HN, fair_start, start_label, term_check,
                       NO_MATCHES, TRY_CHIPS, about_text, count_label, limit_message,
                       suggestion_query, suggestion_summary, topic_key,
@@ -725,3 +725,23 @@ def test_help_and_our_data_explain_repos_that_stuck_and_drop_the_download():
         assert "Repos that stuck" in text and "12 to 23 months" in text
     assert "Download data (CSV)" not in data and "under the main chart" not in data
     assert "in the main chart's corner" in data
+
+
+# Dec 17: the main chart shades the gap in the color of whichever side is ahead.
+def test_ahead_runs_switch_at_each_crossing():
+    talk = [100, 110, 105, 90, 80, 95]
+    build = [100, 100, 108, 95, 85, 90]
+    assert ahead_runs(talk, build) == [(0, 1, HN), (1, 4, GH), (4, 5, HN)]
+
+
+def test_ahead_runs_one_side_ahead_throughout():
+    assert ahead_runs([1, 2, 3], [0, 1, 2]) == [(0, 2, HN)]
+
+
+def test_ahead_runs_empty_without_both_lines():
+    assert ahead_runs([], [1.0, 2.0]) == [] and ahead_runs([1.0], [1.0, 2.0]) == []
+
+
+def test_ahead_runs_ties_follow_the_previous_leader():
+    assert ahead_runs([1, 3, 3, 1], [2, 2, 3, 2]) == [(0, 0, GH), (0, 2, HN), (2, 3, GH)]
+    assert ahead_runs([5, 5], [5, 5]) == []
