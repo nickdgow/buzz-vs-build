@@ -183,5 +183,5 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   `docs/plans/2026-12-17-instrument-look.md`), so the site stops reading as AI-made: Archivo
   and IBM Plex Mono, a graph-paper page, square ruled panels, the tagline "Is anyone actually
   building it?", and the main chart shaded in the color of whichever side is ahead; light and
-  dark. Built on the `redesign-look` branch. Next: redesign step 2 (report structure).
+  dark. Deployed Dec 17. Next: redesign step 2 (report structure).
 - Update this section at the end of each week.
