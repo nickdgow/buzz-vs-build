@@ -9,6 +9,9 @@ setting there turns off the automatic dark mode (checked Nov 5).
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import streamlit as st
 
 # Text colors pass 4.5:1 on both backgrounds (tests/test_style.py). talk and build
@@ -54,6 +57,14 @@ THEME_SYNC = """<script id="bvb-theme-sync">(() => {
 })();</script>"""
 
 
+# The noise and signal backdrop (Dec 11): app/backdrop.js with the site's line colors filled in.
+_PALETTE = json.dumps({"light": {"talk": LIGHT["talk"], "build": LIGHT["build"]},
+                       "dark": {"talk": DARK["talk"], "build": DARK["build"]}})
+BACKDROP = ('<script id="bvb-backdrop-script">'
+            + Path(__file__).with_name("backdrop.js").read_text().replace("__PALETTE__", _PALETTE)
+            + "</script>")
+
+
 CSS = f"""<style>
 @font-face {{ font-family: "Inter"; src: url("/app/static/fonts/Inter-Variable.ttf") format("truetype");
   font-weight: 100 900; font-display: swap; }}
@@ -68,6 +79,11 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .st-key-bvb-ourdata h3 {{ border-top: 1px solid var(--bvb-line); padding-top: 1.4rem; margin-top: 1.9rem; }}
 /* The script's empty slot would still take a row gap; it has run by the time this applies. */
 .stElementContainer:has(#bvb-theme-sync) {{ display: none; }}
+/* The noise and signal backdrop (Dec 11): a fixed canvas behind the page's content. */
+#bvb-backdrop {{ position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0;
+  pointer-events: none; transition: opacity .6s ease; }}
+[data-testid="stAppViewContainer"] {{ position: relative; z-index: 1; }}
+.stElementContainer:has(#bvb-backdrop-script) {{ display: none; }}
 
 .stApp, [data-testid="stHeader"] {{ background: var(--bvb-page); color: var(--bvb-ink); }}
 :is(.stApp, [data-testid="stPopoverBody"]) :is(p, li, label, input, textarea, button, td, th, small),
@@ -326,6 +342,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 
 
 def inject() -> None:
-    """Add the site's CSS and the theme script to the page (once per run; renders nothing visible)."""
+    """Add the site's CSS, the theme script, and the backdrop (once per run; no visible slots)."""
     st.html(CSS)
     st.html(THEME_SYNC, unsafe_allow_javascript=True)
+    st.html(BACKDROP, unsafe_allow_javascript=True)

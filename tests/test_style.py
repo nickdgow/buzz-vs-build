@@ -111,3 +111,28 @@ def test_repos_that_stuck_tile_has_its_legend_columns_and_hover():
         assert rule in CSS
     # Hover on a computer, tap (focus) on a phone.
     assert ".bvb-stuck-col:hover .bvb-stuck-tip" in CSS and ".bvb-stuck-col:focus .bvb-stuck-tip" in CSS
+
+
+# Noise and signal backdrop (docs/specs/2026-12-11-noise-signal-backdrop-design.md).
+def test_backdrop_script_draws_in_the_site_colors_for_both_modes():
+    from app.style import BACKDROP
+    assert BACKDROP.startswith('<script id="bvb-backdrop-script">') and BACKDROP.endswith("</script>")
+    for color in (LIGHT["talk"], LIGHT["build"], DARK["talk"], DARK["build"]):
+        assert color in BACKDROP
+    assert "__PALETTE__" not in BACKDROP                     # the palette was filled in
+    assert "bvbScheme" in BACKDROP                           # follows the Light/Dark mark
+
+
+def test_backdrop_runs_once_and_respects_visitors():
+    from app.style import BACKDROP
+    assert "window.bvbBackdrop" in BACKDROP                  # Streamlit re-sends it every rerun
+    assert "prefers-reduced-motion" in BACKDROP              # a still frame for less motion
+    assert "900" in BACKDROP                                 # hidden on phones
+    assert "location.pathname" in BACKDROP                   # full strength only on Home
+
+
+def test_backdrop_sits_behind_the_page_and_takes_no_space():
+    from app.style import CSS
+    assert "#bvb-backdrop {" in CSS and "pointer-events: none" in CSS
+    assert ".stElementContainer:has(#bvb-backdrop-script) { display: none; }" in CSS
+    assert '[data-testid="stAppViewContainer"] { position: relative; z-index: 1; }' in CSS
