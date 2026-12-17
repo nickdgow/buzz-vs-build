@@ -187,7 +187,10 @@ def test_logo_is_two_squares_and_the_wordmark():
     from pathlib import Path
     svg = Path(__file__).resolve().parents[1].joinpath("app", "static", "logo.svg").read_text()
     assert svg.count("<rect") == 2 and "<circle" not in svg
-    assert "Buzz vs. Build" in svg and "Archivo" in svg
+    assert 'aria-label="Buzz vs. Build"' in svg and "Archivo" in svg
+    # Review fix: an SVG shown as an image can't load web fonts, so the wordmark is
+    # Archivo's own letter shapes, not text that falls back to Helvetica.
+    assert "<text" not in svg and svg.count('class="word"') == 1 and "<path" in svg
 
 
 def test_table_is_one_ruled_panel_with_hairline_rows():
