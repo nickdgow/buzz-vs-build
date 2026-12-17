@@ -179,4 +179,9 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
 - **Dec 11: noise and signal backdrop** (`docs/specs/2026-12-11-noise-signal-backdrop-design.md`):
   an animated canvas behind the page (`app/backdrop.js`, inlined by `app/style.py`): a dotted
   amber sound wave left, an indigo sine wave right; full on Home, faded elsewhere, hidden on phones.
+- **Dec 17: the instrument look** (`docs/specs/2026-12-17-instrument-look-design.md`,
+  `docs/plans/2026-12-17-instrument-look.md`), so the site stops reading as AI-made: Archivo
+  and IBM Plex Mono, a graph-paper page, square ruled panels, the tagline "Is anyone actually
+  building it?", and the main chart shaded in the color of whichever side is ahead; light and
+  dark. Built on the `redesign-look` branch. Next: redesign step 2 (report structure).
 - Update this section at the end of each week.
