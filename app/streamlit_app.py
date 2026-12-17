@@ -1007,9 +1007,9 @@ def show_search_result(terms: str, start: date, end: date, title: str = "") -> N
     show_overview(overview_slot, result, terms)     # last, so it never delays the chart
 
 
-HOME = st.Page(home_page, title="Home", icon=":material/home:", default=True)
-CATEGORIES = st.Page(categories_page, title="Categories", icon=":material/grid_view:",
+HOME = st.Page(home_page, title="Home", default=True)
+CATEGORIES = st.Page(categories_page, title="Categories",
                      url_path="categories")
-OUR_DATA = st.Page("our_data.py", title="Our data", icon=":material/info:", url_path="our-data")
+OUR_DATA = st.Page("our_data.py", title="Our data", url_path="our-data")
 TOPIC = st.Page(topic_page, title="Topic", url_path="topic", visibility="hidden")
 main()

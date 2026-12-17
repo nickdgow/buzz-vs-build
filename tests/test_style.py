@@ -163,3 +163,19 @@ def test_fonts_are_archivo_and_plex_mono():
     assert "Fraunces" not in CSS and not re.search(r"\bInter\b", CSS)
     assert not list(fonts.glob("Fraunces*")) and not list(fonts.glob("Inter*"))
     assert PLOT_FONT.startswith('"IBM Plex Mono"')
+
+
+def test_every_corner_is_square_and_nothing_floats():
+    import re
+    from app.style import CSS
+    radii = re.findall(r"border-radius:\s*([^;]+);", CSS)
+    assert radii and all(r.strip() in ("0", "0px") for r in radii)
+    assert all(v.strip() == "none" for v in re.findall(r"box-shadow:\s*([^;]+);", CSS))
+
+
+def test_cards_are_ruled_and_labels_are_mono():
+    from app.style import CSS
+    assert ".bvb-card { background: var(--bvb-card); border: 1px solid var(--bvb-rule);" in CSS
+    label = CSS[CSS.index(".bvb-label {"):]
+    label = label[:label.index("}")]
+    assert "IBM Plex Mono" in label and "uppercase" in label and ".04em" in label

@@ -108,9 +108,9 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
   font-family: {DISPLAY}; letter-spacing: -0.015em; }}
 .stApp [data-testid="stCaptionContainer"], .stApp small {{ color: var(--bvb-muted); }}
 .stApp [data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]) {{
-  border-color: var(--bvb-line); }}
+  border-color: var(--bvb-rule); }}
 :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stTextInputRootElement"] {{
-  background: var(--bvb-card); border-color: var(--bvb-line); border-radius: 12px; }}
+  background: var(--bvb-card); border-color: var(--bvb-rule); border-radius: 0; }}
 /* Typed text in our colors: if a visitor's Streamlit menu theme differs from their device,
    Streamlit's text color would sit on our box color (near-white on white). */
 :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stTextInputRootElement"] input, .stApp [data-testid="stSelectbox"] input {{
@@ -119,23 +119,36 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
   color: var(--bvb-muted); -webkit-text-fill-color: var(--bvb-muted); }}
 /* Streamlit 1.65's dropdown is a react-aria ComboBox; its box is the role=group div. */
 .stApp [data-testid="stSelectbox"] [role="group"] {{
-  background: var(--bvb-card); border: 1px solid var(--bvb-line); border-radius: 12px; }}
+  background: var(--bvb-card); border: 1px solid var(--bvb-rule); border-radius: 0; }}
 :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stBaseButton-secondary"] {{
-  background: var(--bvb-card); border-color: var(--bvb-line); color: var(--bvb-ink); border-radius: 10px; }}
+  background: transparent; border-color: var(--bvb-rule); color: var(--bvb-ink); border-radius: 0; }}
 :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stBaseButton-secondary"]:hover {{ border-color: var(--bvb-ink); color: var(--bvb-ink); }}
+
+/* Square edges on Streamlit's own boxes too, and mono uppercase buttons (Dec 17). */
+:is(.stApp, [data-testid="stPopoverBody"]) :is(button, input, textarea, [data-testid="stTextInputRootElement"],
+  [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"] details, [data-baseweb="tooltip"] div) {{
+  border-radius: 0; }}
+:is(.stApp, [data-testid="stPopoverBody"]) [data-testid^="stBaseButton"] :is(p, span:not([data-testid="stIconMaterial"])) {{
+  font-family: {MONO}; font-size: 12.5px; font-weight: 500; letter-spacing: .03em; text-transform: uppercase; }}
+/* The top nav: mono uppercase words, no icons; the current page underlined in ink. */
+[data-testid="stTopNavLink"] {{ background: transparent !important; border-radius: 0; }}
+[data-testid="stTopNavLink"] :is(span, p) {{ font-family: {MONO}; font-size: 12px; font-weight: 500;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--bvb-muted); }}
+[data-testid="stTopNavLink"][aria-current="page"] {{ box-shadow: none; border-bottom: 2px solid var(--bvb-ink); }}
+[data-testid="stTopNavLink"][aria-current="page"] :is(span, p) {{ color: var(--bvb-ink); }}
 
 .bvb-talk {{ color: var(--bvb-talk-text); }}
 .bvb-build {{ color: var(--bvb-build-text); }}
 .bvb-muted {{ color: var(--bvb-muted); }}
-.bvb-card {{ background: var(--bvb-card); border: 1px solid var(--bvb-line); border-radius: 14px; }}
-.bvb-label {{ font: 600 11px/1.3 {TEXT}; letter-spacing: .08em; text-transform: uppercase;
+.bvb-card {{ background: var(--bvb-card); border: 1px solid var(--bvb-rule); border-radius: 0; }}
+.bvb-label {{ font: 500 11px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase;
   color: var(--bvb-muted); }}
 
 .st-key-bvb-range [data-testid="stCaptionContainer"] p {{ white-space: nowrap; }}
 
 /* Result cards: every bordered box is keyed bvbcard-* in app/streamlit_app.py. */
-[class*="st-key-bvbcard"] {{ background: var(--bvb-card); border-color: var(--bvb-line) !important;
-  border-radius: 14px; }}
+[class*="st-key-bvbcard"] {{ background: var(--bvb-card); border-color: var(--bvb-rule) !important;
+  border-radius: 0; }}
 .st-key-back_home button {{ padding-left: 0; color: var(--bvb-muted); }}
 
 /* Home (Nov 10): the tagline and one search bar, centered; no charts. */
@@ -152,13 +165,13 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .st-key-bvb-home [data-testid="stPageLink"] p {{ color: var(--bvb-build-text); font-weight: 500; }}
 /* The search bar: the box and its buttons read as one control. */
 [class*="st-key-bvb-bar-"] {{ background: var(--bvb-card); border: 1px solid var(--bvb-line);
-  border-radius: 16px; padding: .45rem .5rem .45rem .6rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 8px 28px rgba(0, 0, 0, .06); }}
+  border-radius: 0; padding: .45rem .5rem .45rem .6rem;
+  box-shadow: none; }}
 [class*="st-key-bvb-bar-"] [data-testid="stTextInputRootElement"] {{ border: none; background: transparent; }}
 [class*="st-key-bvb-bar-"] input {{ font-size: 1.05rem; }}
 /* Folded sections (What matched): our card colors, not Streamlit's default. */
-.stApp [data-testid="stExpander"] details {{ background: var(--bvb-card); border-color: var(--bvb-line);
-  border-radius: 14px; }}
+.stApp [data-testid="stExpander"] details {{ background: var(--bvb-card); border-color: var(--bvb-rule);
+  border-radius: 0; }}
 .stApp [data-testid="stExpander"] summary {{ background: transparent; color: var(--bvb-ink); }}
 /* What matched: secondary text, links included (still underlined), nothing bold. */
 .st-key-bvb-matched, .st-key-bvb-matched :is(p, li, a, a:visited, span, summary) {{
@@ -167,7 +180,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 /* No "Press Enter to apply" hint under or beside text boxes (Nov 10 feedback). */
 [data-testid="InputInstructions"] {{ display: none; }}
 :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stBaseButton-primary"] {{ background: var(--bvb-ink); border-color: var(--bvb-ink);
-  color: var(--bvb-page); border-radius: 10px; font-weight: 600; }}
+  color: var(--bvb-page); border-radius: 0; font-weight: 600; }}
 :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stBaseButton-primary"]:hover {{ opacity: .88; color: var(--bvb-page); }}
 @media (max-width: 640px) {{
   [class*="st-key-bvb-bar-"] [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; gap: .5rem; }}
@@ -209,21 +222,21 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .bvb-topic {{ font-family: {DISPLAY} !important; font-weight: 650; color: var(--bvb-ink);
   font-size: clamp(2.1rem, 4vw, 2.9rem); line-height: 1.05; letter-spacing: -0.02em;
   margin: 0; padding: 0; }}
-.st-key-how_this_works button {{ border-radius: 999px; min-height: 0; padding: .15rem .7rem; }}
+.st-key-how_this_works button {{ border-radius: 0; min-height: 0; padding: .15rem .7rem; }}
 /* No page icons in link lines, and no dropdown arrow on the "?" (it's a help button). */
 :is(.st-key-bvb-crumbs, .st-key-bvb-home) [data-testid="stPageLink"] [data-testid="stIconMaterial"],
 .st-key-how_this_works button [data-testid="stIconMaterial"] {{ display: none; }}
-.st-key-edit_search button {{ border-radius: 999px; }}
+.st-key-edit_search button {{ border-radius: 0; }}
 .stApp [data-testid="stPopoverButton"] {{ background: var(--bvb-card); border-color: var(--bvb-line);
   color: var(--bvb-ink); }}
 .stApp [data-testid="stPopoverButton"]:hover {{ border-color: var(--bvb-ink); color: var(--bvb-ink); }}
 /* Pop-ups render outside .stApp: our colors, and room for the whole search bar. */
-[data-testid="stPopoverBody"] {{ background: var(--bvb-page); border: 1px solid var(--bvb-line);
+[data-testid="stPopoverBody"] {{ background: var(--bvb-page); border: 1px solid var(--bvb-rule); border-radius: 0;
   color: var(--bvb-ink); }}
 [data-testid="stPopoverBody"]:has(.st-key-bvb-bar-edit_terms) {{ width: min(44rem, 94vw); max-width: none; }}
 .st-key-bvb-controls .st-key-bvb-range {{ width: 13rem; }}
 /* Tables */
-.stApp [data-testid="stButtonGroup"] button {{ border-radius: 999px; background: var(--bvb-card);
+.stApp [data-testid="stButtonGroup"] button {{ border-radius: 0; background: var(--bvb-card);
   border-color: var(--bvb-line); color: var(--bvb-ink); }}
 .stApp [data-testid="stButtonGroup"] button:hover {{ border-color: var(--bvb-ink); color: var(--bvb-ink); }}
 .stApp [data-testid="stButtonGroup"] button[aria-checked="true"] {{ background: var(--bvb-ink);
@@ -233,11 +246,11 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
   text-underline-offset: 2px; }}
 .st-key-bvb-table, .st-key-bvb-table [data-testid="stVerticalBlock"] {{ gap: 2px !important; }}
 .bvb-row {{ display: grid; grid-template-columns: minmax(0, 1.6fr) 76px .7fr .7fr 1.4fr .6fr;
-  gap: .75rem; align-items: center; padding: .6rem .8rem; border-radius: 10px;
+  gap: .75rem; align-items: center; padding: .6rem .8rem; border-radius: 0;
   font: 400 .95rem/1.3 {TEXT}; color: var(--bvb-ink); background: var(--bvb-card);
   border: 1px solid var(--bvb-line); }}
 .bvb-row-head {{ background: transparent; border-color: transparent; padding-bottom: .2rem;
-  font: 600 11px/1.3 {TEXT}; letter-spacing: .08em; text-transform: uppercase;
+  font: 500 11px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase;
   color: var(--bvb-muted); }}
 .bvb-row-topic {{ font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
 .bvb-row-cat {{ display: block; font-weight: 400; font-size: .78rem; color: var(--bvb-muted);
@@ -268,10 +281,10 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 [class*="st-key-bvbtap-"] [data-testid="stElementContainer"]:has([data-testid="stButton"]) :is(div, button) {{
   width: 100% !important; height: 100% !important; max-width: none !important; }}
 [class*="st-key-bvbtap-"] [data-testid="stButton"] button {{ opacity: 0; cursor: pointer; }}
-[class*="st-key-bvbtap-"] .bvb-card {{ transition: border-color .15s, box-shadow .15s; }}
+[class*="st-key-bvbtap-"] .bvb-card {{ transition: border-color .15s, background-color .15s; }}
 [class*="st-key-bvbtap-"]:hover .bvb-card,
 [class*="st-key-bvbtap-"]:has(button:focus-visible) .bvb-card {{
-  border-color: var(--bvb-ink); box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }}
+  border-color: var(--bvb-ink); outline: 1px solid var(--bvb-ink); outline-offset: -2px; }}
 /* Result page redesign (Nov 6): on wide screens every card in a keyed row is as tall as the
    tallest one (heights follow content, never fixed). Streamlit stacks columns under 640px. */
 @media (min-width: 641px) {{
@@ -314,7 +327,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .bvb-who-name a {{ color: var(--bvb-build-text); text-decoration: none; }}
 .bvb-who-track {{ display: flex; align-items: center; gap: 6px; margin-top: 3px;
   color: var(--bvb-muted); font-variant-numeric: tabular-nums; }}
-.bvb-who-bar {{ height: 12px; border-radius: 3px; min-width: 2px; background: var(--bvb-build); }}
+.bvb-who-bar {{ height: 12px; border-radius: 0; min-width: 2px; background: var(--bvb-build); }}
 .bvb-who-bar.bvb-who-rest {{ background: var(--bvb-muted); opacity: .45; }}
 /* Repos that stuck (Dec 11): legend in the tile's top-right corner, then a column per start
    year with no y-axis. A column's hover (or focus, a tap on phones) shows its numbers. */
@@ -323,7 +336,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
   position: absolute; top: 1rem; right: 1rem; width: auto; z-index: 1; }}
 .bvb-stuck-legend {{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px;
   max-width: 15rem; font: 400 .75rem/1.4 {TEXT}; color: var(--bvb-muted); }}
-.bvb-stuck-key {{ display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+.bvb-stuck-key {{ display: inline-block; width: 10px; height: 10px; border-radius: 0;
   background: var(--bvb-build); margin-right: 5px; vertical-align: -1px; }}
 .bvb-stuck-key.bvb-stuck-key-typ {{ width: 14px; height: 2px; border-radius: 0;
   background: var(--bvb-ink); vertical-align: 3px; }}
@@ -334,7 +347,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .bvb-stuck-col {{ flex: 1 1 0; min-width: 0; position: relative; outline: none; cursor: default; }}
 .bvb-stuck-plot {{ position: relative; height: 84px; border-bottom: 1px solid var(--bvb-muted);
   display: flex; align-items: flex-end; justify-content: center; }}
-.bvb-stuck-bar {{ width: min(62%, 34px); background: var(--bvb-build); border-radius: 4px 4px 0 0; }}
+.bvb-stuck-bar {{ width: min(62%, 34px); background: var(--bvb-build); border-radius: 0; }}
 .bvb-stuck-typ {{ position: absolute; left: 50%; transform: translate(-50%, 1px); height: 2px;
   width: calc(min(62%, 34px) + 10px); background: var(--bvb-ink); }}
 .bvb-stuck-none {{ color: var(--bvb-muted); font-size: .8rem; margin-bottom: 3px; }}
@@ -343,7 +356,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .bvb-stuck-early-label {{ position: absolute; left: 0; right: 0; bottom: 1.9rem; text-align: center;
   font: italic 500 .72rem/1.2 {TEXT}; color: var(--bvb-muted); pointer-events: none; }}
 .bvb-stuck-tip {{ display: none; position: absolute; bottom: calc(100% + 6px); left: 50%;
-  transform: translateX(-50%); white-space: nowrap; padding: 6px 9px; border-radius: 8px;
+  transform: translateX(-50%); white-space: nowrap; padding: 6px 9px; border-radius: 0;
   background: var(--bvb-ink); color: var(--bvb-page); font: 500 .75rem/1.4 {TEXT};
   z-index: 5; pointer-events: none; }}
 .bvb-stuck-col:hover .bvb-stuck-tip, .bvb-stuck-col:focus .bvb-stuck-tip {{ display: block; }}
