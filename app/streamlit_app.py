@@ -844,7 +844,8 @@ def check_owner() -> None:
 def show_bar(key: str) -> None:
     """The one search bar (Home and the topic page's pop-up): box, Suggest terms, Measure →."""
     with st.container(key=f"bvb-bar-{key}"):
-        columns = st.columns([6, 2.3, 1.5] if assist.available() else [6, 1.5],
+        # Dec 17: uppercase mono labels are wider; "MEASURE →" needs ~19% of the bar.
+        columns = st.columns([6, 2.2, 1.9] if assist.available() else [6, 1.6],
                              vertical_alignment="center")
         columns[0].text_input("Topic", key=key, placeholder=f"Search a technology, e.g. {EXAMPLE}",
                               label_visibility="collapsed", on_change=compare, args=(key,))

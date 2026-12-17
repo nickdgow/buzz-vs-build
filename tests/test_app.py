@@ -1110,6 +1110,15 @@ def test_what_matched_folds_into_an_expander_of_ten(sample_app, monkeypatch):
     assert stories.count("\n") <= 9                                # 10 lines at most
 
 
+def test_measure_button_has_room_for_its_label(assist_app):
+    # Dec 17: "MEASURE →" in uppercase mono was cut to "MEASURE…" beside Suggest terms on
+    # the live site; its column needs at least 18% of the bar.
+    at, _ = assist_app
+    at.run()
+    box, suggest, measure = (column.weight for column in at.columns[:3])
+    assert measure / (box + suggest + measure) >= 0.18
+
+
 def test_suggest_sits_left_of_compare(assist_app):
     at, _ = assist_app
     at.run()
