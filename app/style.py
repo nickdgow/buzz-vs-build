@@ -85,7 +85,8 @@ CSS = f"""<style>
 [data-testid="stPopoverBody"] {{ color-scheme: light dark; }}
 html[data-bvb-scheme="light"] [data-testid="stPopoverBody"] {{ color-scheme: light; }}
 html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark; }}
-/* Our data: a thin line above each section heading (Dec 3). */
+/* Our data: a thin line above each section heading (Dec 3); headings wide (Dec 17). */
+.st-key-bvb-ourdata :is(h2, h3) {{ font-variation-settings: "wdth" 112; font-weight: 750; }}
 .st-key-bvb-ourdata h3 {{ border-top: 1px solid var(--bvb-line); padding-top: 1.4rem; margin-top: 1.9rem; }}
 /* The script's empty slot would still take a row gap; it has run by the time this applies. */
 .stElementContainer:has(#bvb-theme-sync) {{ display: none; }}
@@ -104,8 +105,16 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .stApp [data-testid="stCaptionContainer"],
 .stApp [data-baseweb="select"] div,
 .stApp [data-testid="stMetricLabel"] {{ font-family: {TEXT}; }}
-.stApp :is(h1, h2, h3), .stApp [data-testid="stMetricValue"] {{
-  font-family: {DISPLAY}; letter-spacing: -0.015em; }}
+.stApp :is(h1, h2, h3) {{ font-family: {DISPLAY}; letter-spacing: -0.015em; }}
+/* Tile numbers (Dec 17): a readout in Plex Mono with even-width digits; the two growth
+   tiles in their side's color, and each tile's name as a mono label. */
+.stApp [data-testid="stMetricValue"] {{ font-family: {MONO}; font-variant-numeric: tabular-nums;
+  font-weight: 500; font-size: 2.5rem; letter-spacing: -0.02em; color: var(--bvb-ink); }}
+.stApp [data-testid="stMetricValue"] * {{ font-family: inherit; font-weight: inherit; }}
+.st-key-bvbcard-tile-0 [data-testid="stMetricValue"] {{ color: var(--bvb-talk-text); }}
+.st-key-bvbcard-tile-1 [data-testid="stMetricValue"] {{ color: var(--bvb-build-text); }}
+.stApp [data-testid="stMetricLabel"] p {{ font: 500 11px/1.3 {MONO}; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--bvb-muted); }}
 .stApp [data-testid="stCaptionContainer"], .stApp small {{ color: var(--bvb-muted); }}
 .stApp [data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]) {{
   border-color: var(--bvb-rule); }}
@@ -195,15 +204,18 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 }}
 
 /* Page titles (Categories, a table) */
-.bvb-page-title {{ font-family: {DISPLAY} !important; font-weight: 650; font-size: 2.4rem;
+.bvb-page-title {{ font-family: {DISPLAY} !important; font-weight: 800; font-size: 2.4rem;
+  font-variation-settings: "wdth" 122;
   letter-spacing: -0.02em; color: var(--bvb-ink); margin: .5rem 0 .3rem; padding: 0; }}
 .bvb-note {{ font: 400 .85rem/1.5 {TEXT}; color: var(--bvb-muted); margin: 0; }}
 
 /* Categories grid: a tile per category, the whole tile clickable (bvbtap-cat-*). */
 .bvb-ctile {{ padding: 14px 16px; height: 100%; display: flex; flex-direction: column; }}
 .bvb-ctile-head {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }}
-.bvb-ctile-name {{ font: 700 1rem/1.25 {TEXT}; color: var(--bvb-ink); }}
-.bvb-ctile-count {{ font: 400 .8rem/1.4 {TEXT}; color: var(--bvb-muted); margin-top: 3px; }}
+.bvb-ctile-name {{ font: 750 1.05rem/1.25 {DISPLAY}; font-variation-settings: "wdth" 112;
+  color: var(--bvb-ink); }}
+.bvb-ctile-count {{ font: 500 11px/1.4 {MONO}; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--bvb-muted); margin-top: 4px; }}
 .bvb-ctile-spark {{ width: 96px; height: 36px; flex: none; display: block; }}
 .bvb-ctile-gap {{ margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--bvb-line);
   font: 400 .85rem/1.45 {TEXT}; color: var(--bvb-ink); }}
@@ -219,13 +231,14 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 }}
 
 /* The topic page's header (Nov 10): back line, name and "?", terms chip and range. */
-.st-key-bvb-topichead {{ border-bottom: 1px solid var(--bvb-line); padding-bottom: .6rem;
+.st-key-bvb-topichead {{ border-bottom: 2px solid var(--bvb-ink); padding-bottom: .6rem;
   margin-bottom: .4rem; }}
 .st-key-bvb-crumbs [data-testid="stPageLink"] p {{ color: var(--bvb-build-text); font-size: .9rem; }}
 .st-key-bvb-crumbs [data-testid="stElementContainer"] + [data-testid="stElementContainer"]::before {{
   content: "›"; color: var(--bvb-muted); margin: 0 .1rem 0 -.2rem; align-self: center; }}
 .st-key-bvb-crumbs [data-testid="stElementContainer"] {{ flex-direction: row; display: flex; }}
-.bvb-topic {{ font-family: {DISPLAY} !important; font-weight: 650; color: var(--bvb-ink);
+.bvb-topic {{ font-family: {DISPLAY} !important; font-weight: 800; color: var(--bvb-ink);
+  font-variation-settings: "wdth" 122;
   font-size: clamp(2.1rem, 4vw, 2.9rem); line-height: 1.05; letter-spacing: -0.02em;
   margin: 0; padding: 0; }}
 .st-key-how_this_works button {{ border-radius: 0; min-height: 0; padding: .15rem .7rem; }}
@@ -243,19 +256,24 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .st-key-bvb-controls .st-key-bvb-range {{ width: 13rem; }}
 /* Tables */
 .stApp [data-testid="stButtonGroup"] button {{ border-radius: 0; background: var(--bvb-card);
-  border-color: var(--bvb-line); color: var(--bvb-ink); }}
+  border-color: var(--bvb-rule); color: var(--bvb-ink); }}
 .stApp [data-testid="stButtonGroup"] button:hover {{ border-color: var(--bvb-ink); color: var(--bvb-ink); }}
 .stApp [data-testid="stButtonGroup"] button[aria-checked="true"] {{ background: var(--bvb-ink);
   border-color: var(--bvb-ink); color: var(--bvb-page); }}
 .stApp [data-testid="stButtonGroup"] button[aria-checked="true"] * {{ color: var(--bvb-page); }}
 .stApp a, .stApp a:visited {{ color: var(--bvb-build-text); text-decoration-thickness: 1px;
   text-underline-offset: 2px; }}
-.st-key-bvb-table, .st-key-bvb-table [data-testid="stVerticalBlock"] {{ gap: 2px !important; }}
+/* The table (Dec 17): one ruled panel, rows split by hairlines, numbers in mono. */
+.st-key-bvb-table {{ border: 1px solid var(--bvb-rule); background: var(--bvb-card); }}
+.st-key-bvb-table, .st-key-bvb-table [data-testid="stVerticalBlock"] {{ gap: 0 !important; }}
 .bvb-row {{ display: grid; grid-template-columns: minmax(0, 1.6fr) 76px .7fr .7fr 1.4fr .6fr;
   gap: .75rem; align-items: center; padding: .6rem .8rem; border-radius: 0;
-  font: 400 .95rem/1.3 {TEXT}; color: var(--bvb-ink); background: var(--bvb-card);
-  border: 1px solid var(--bvb-line); }}
-.bvb-row-head {{ background: transparent; border-color: transparent; padding-bottom: .2rem;
+  font: 400 .95rem/1.3 {TEXT}; color: var(--bvb-ink); background: transparent;
+  border-bottom: 1px solid var(--bvb-line); }}
+.bvb-row :is(.bvb-talk, .bvb-build), .bvb-row-stories {{ font-family: {MONO};
+  font-variant-numeric: tabular-nums; font-size: .88rem; }}
+.bvb-row-head .bvb-row-stories {{ font: inherit; }}
+.bvb-row-head {{ border-bottom-color: var(--bvb-rule); padding-bottom: .45rem;
   font: 500 11px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase;
   color: var(--bvb-muted); }}
 .bvb-row-topic {{ font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
@@ -267,7 +285,9 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .bvb-row-thin, .bvb-row-thin .bvb-talk, .bvb-row-thin .bvb-build {{ color: var(--bvb-muted); }}
 [class*="st-key-bvbtap-row"]:hover .bvb-row,
 [class*="st-key-bvbtap-row"]:has(button:focus-visible) .bvb-row {{
-  outline: 2px solid color-mix(in srgb, var(--bvb-ink) 30%, transparent); outline-offset: -1px; }}
+  background: color-mix(in srgb, var(--bvb-ink) 5%, transparent); }}
+[class*="st-key-bvbtap-row"]:has(button:focus-visible) .bvb-row {{
+  outline: 2px solid var(--bvb-ink); outline-offset: -2px; }}
 @media (max-width: 480px) {{
   .bvb-row {{ grid-template-columns: minmax(0, 1.3fr) .8fr .8fr 1.3fr; gap: .5rem;
     padding: .55rem .6rem; font-size: .88rem; }}

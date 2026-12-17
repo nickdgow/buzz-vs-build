@@ -186,3 +186,24 @@ def test_logo_is_two_squares_and_the_wordmark():
     svg = Path(__file__).resolve().parents[1].joinpath("app", "static", "logo.svg").read_text()
     assert svg.count("<rect") == 2 and "<circle" not in svg
     assert "Buzz vs. Build" in svg and "Archivo" in svg
+
+
+def test_table_is_one_ruled_panel_with_hairline_rows():
+    from app.style import CSS
+    assert ".st-key-bvb-table { border: 1px solid var(--bvb-rule);" in CSS
+    row = CSS[CSS.index(".bvb-row {"):]
+    row = row[:row.index("}")]
+    assert "border-bottom: 1px solid var(--bvb-line)" in row and "background: transparent" in row
+
+
+def test_numbers_are_mono_with_tabular_figures():
+    from app.style import CSS
+    value = CSS[CSS.index('[data-testid="stMetricValue"]'):]
+    value = value[:value.index("}")]
+    assert "IBM Plex Mono" in value and "tabular-nums" in value
+
+
+def test_table_header_keeps_the_label_font():
+    # The rows' mono numbers rule must not reach the header's Stories cell.
+    from app.style import CSS
+    assert ".bvb-row-head .bvb-row-stories { font: inherit; }" in CSS
