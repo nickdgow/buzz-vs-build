@@ -25,9 +25,13 @@ LIGHT = {"page": "#FFFFF9", "card": "#FFFFFF", "ink": "#1D1D1B", "muted": "#6B6A
 DARK = {"page": "#1A1917", "card": "#24231F", "ink": "#F2F0EA", "muted": "#A9A69E",
         "line": "#34322E", "talk": "#D37E01", "build": "#7575E9",
         "talk_text": "#D37E01", "build_text": "#7D7EF3", "chip": "#2E2D29"}
-PLOT_FONT = "Inter, sans-serif"
-SERIF = "Fraunces, Georgia, serif"
-SANS = "Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+# Instrument look (Dec 17): Archivo for words (a wide cut for headlines, set per rule with
+# font-variation-settings "wdth"), IBM Plex Mono for numbers, labels, and buttons.
+DISPLAY = '"Archivo", "Helvetica Neue", Arial, sans-serif'
+TEXT = DISPLAY
+MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace'
+PLOT_FONT = '"IBM Plex Mono", monospace'
+
 
 
 def rgba(hex_color: str, alpha: float) -> str:
@@ -66,10 +70,14 @@ BACKDROP = ('<script id="bvb-backdrop-script">'
 
 
 CSS = f"""<style>
-@font-face {{ font-family: "Inter"; src: url("/app/static/fonts/Inter-Variable.ttf") format("truetype");
-  font-weight: 100 900; font-display: swap; }}
-@font-face {{ font-family: "Fraunces"; src: url("/app/static/fonts/Fraunces-Variable.ttf") format("truetype");
-  font-weight: 100 900; font-display: swap; }}
+@font-face {{ font-family: "Archivo"; src: url("/app/static/fonts/Archivo-Variable.ttf") format("truetype");
+  font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }}
+@font-face {{ font-family: "IBM Plex Mono"; src: url("/app/static/fonts/IBMPlexMono-Regular.ttf") format("truetype");
+  font-weight: 400; font-display: swap; }}
+@font-face {{ font-family: "IBM Plex Mono"; src: url("/app/static/fonts/IBMPlexMono-Medium.ttf") format("truetype");
+  font-weight: 500; font-display: swap; }}
+@font-face {{ font-family: "IBM Plex Mono"; src: url("/app/static/fonts/IBMPlexMono-SemiBold.ttf") format("truetype");
+  font-weight: 600; font-display: swap; }}
 :root {{ {_variables()} }}
 /* Pop-ups: the device's choice until THEME_SYNC reports the page's. */
 [data-testid="stPopoverBody"] {{ color-scheme: light dark; }}
@@ -90,9 +98,9 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stMarkdownContainer"],
 .stApp [data-testid="stCaptionContainer"],
 .stApp [data-baseweb="select"] div,
-.stApp [data-testid="stMetricLabel"] {{ font-family: {SANS}; }}
+.stApp [data-testid="stMetricLabel"] {{ font-family: {TEXT}; }}
 .stApp :is(h1, h2, h3), .stApp [data-testid="stMetricValue"] {{
-  font-family: {SERIF}; letter-spacing: -0.015em; }}
+  font-family: {DISPLAY}; letter-spacing: -0.015em; }}
 .stApp [data-testid="stCaptionContainer"], .stApp small {{ color: var(--bvb-muted); }}
 .stApp [data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]) {{
   border-color: var(--bvb-line); }}
@@ -115,7 +123,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .bvb-build {{ color: var(--bvb-build-text); }}
 .bvb-muted {{ color: var(--bvb-muted); }}
 .bvb-card {{ background: var(--bvb-card); border: 1px solid var(--bvb-line); border-radius: 14px; }}
-.bvb-label {{ font: 600 11px/1.3 {SANS}; letter-spacing: .08em; text-transform: uppercase;
+.bvb-label {{ font: 600 11px/1.3 {TEXT}; letter-spacing: .08em; text-transform: uppercase;
   color: var(--bvb-muted); }}
 
 .st-key-bvb-range [data-testid="stCaptionContainer"] p {{ white-space: nowrap; }}
@@ -128,10 +136,10 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 /* Home (Nov 10): the tagline and one search bar, centered; no charts. */
 .st-key-bvb-home {{ max-width: 48rem; margin: 0 auto; padding-top: 7vh; }}
 .bvb-home-hero {{ text-align: center; }}
-.bvb-tagline {{ font-family: {SERIF} !important; font-weight: 650; color: var(--bvb-ink);
+.bvb-tagline {{ font-family: {DISPLAY} !important; font-weight: 650; color: var(--bvb-ink);
   font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: 1.02; letter-spacing: -0.025em;
   margin: 0 0 1rem; padding: 0; }}
-.bvb-lede {{ font: 400 1.15rem/1.55 {SANS}; color: var(--bvb-muted); margin: 0 auto 1.6rem;
+.bvb-lede {{ font: 400 1.15rem/1.55 {TEXT}; color: var(--bvb-muted); margin: 0 auto 1.6rem;
   max-width: 36rem; }}
 .st-key-bvb-home [data-testid="stCaptionContainer"] {{ text-align: left; padding-left: .3rem; }}
 .st-key-bvb-home [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) {{
@@ -163,18 +171,18 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 }}
 
 /* Page titles (Categories, a table) */
-.bvb-page-title {{ font-family: {SERIF} !important; font-weight: 650; font-size: 2.4rem;
+.bvb-page-title {{ font-family: {DISPLAY} !important; font-weight: 650; font-size: 2.4rem;
   letter-spacing: -0.02em; color: var(--bvb-ink); margin: .5rem 0 .3rem; padding: 0; }}
-.bvb-note {{ font: 400 .85rem/1.5 {SANS}; color: var(--bvb-muted); margin: 0; }}
+.bvb-note {{ font: 400 .85rem/1.5 {TEXT}; color: var(--bvb-muted); margin: 0; }}
 
 /* Categories grid: a tile per category, the whole tile clickable (bvbtap-cat-*). */
 .bvb-ctile {{ padding: 14px 16px; height: 100%; display: flex; flex-direction: column; }}
 .bvb-ctile-head {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }}
-.bvb-ctile-name {{ font: 700 1rem/1.25 {SANS}; color: var(--bvb-ink); }}
-.bvb-ctile-count {{ font: 400 .8rem/1.4 {SANS}; color: var(--bvb-muted); margin-top: 3px; }}
+.bvb-ctile-name {{ font: 700 1rem/1.25 {TEXT}; color: var(--bvb-ink); }}
+.bvb-ctile-count {{ font: 400 .8rem/1.4 {TEXT}; color: var(--bvb-muted); margin-top: 3px; }}
 .bvb-ctile-spark {{ width: 96px; height: 36px; flex: none; display: block; }}
 .bvb-ctile-gap {{ margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--bvb-line);
-  font: 400 .85rem/1.45 {SANS}; color: var(--bvb-ink); }}
+  font: 400 .85rem/1.45 {TEXT}; color: var(--bvb-ink); }}
 .bvb-ctile-head + .bvb-ctile-gap {{ margin-top: .8rem; }}
 .bvb-ctile-all {{ border-style: dashed; justify-content: center; }}
 .bvb-ctile-all .bvb-ctile-name {{ color: var(--bvb-build-text); }}
@@ -193,7 +201,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .st-key-bvb-crumbs [data-testid="stElementContainer"] + [data-testid="stElementContainer"]::before {{
   content: "›"; color: var(--bvb-muted); margin: 0 .1rem 0 -.2rem; align-self: center; }}
 .st-key-bvb-crumbs [data-testid="stElementContainer"] {{ flex-direction: row; display: flex; }}
-.bvb-topic {{ font-family: {SERIF} !important; font-weight: 650; color: var(--bvb-ink);
+.bvb-topic {{ font-family: {DISPLAY} !important; font-weight: 650; color: var(--bvb-ink);
   font-size: clamp(2.1rem, 4vw, 2.9rem); line-height: 1.05; letter-spacing: -0.02em;
   margin: 0; padding: 0; }}
 .st-key-how_this_works button {{ border-radius: 999px; min-height: 0; padding: .15rem .7rem; }}
@@ -221,10 +229,10 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .st-key-bvb-table, .st-key-bvb-table [data-testid="stVerticalBlock"] {{ gap: 2px !important; }}
 .bvb-row {{ display: grid; grid-template-columns: minmax(0, 1.6fr) 76px .7fr .7fr 1.4fr .6fr;
   gap: .75rem; align-items: center; padding: .6rem .8rem; border-radius: 10px;
-  font: 400 .95rem/1.3 {SANS}; color: var(--bvb-ink); background: var(--bvb-card);
+  font: 400 .95rem/1.3 {TEXT}; color: var(--bvb-ink); background: var(--bvb-card);
   border: 1px solid var(--bvb-line); }}
 .bvb-row-head {{ background: transparent; border-color: transparent; padding-bottom: .2rem;
-  font: 600 11px/1.3 {SANS}; letter-spacing: .08em; text-transform: uppercase;
+  font: 600 11px/1.3 {TEXT}; letter-spacing: .08em; text-transform: uppercase;
   color: var(--bvb-muted); }}
 .bvb-row-topic {{ font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
 .bvb-row-cat {{ display: block; font-weight: 400; font-size: .78rem; color: var(--bvb-muted);
@@ -282,7 +290,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 /* Topic overview card: serif title, plain text, a muted source line at the bottom. */
 .st-key-bvbcard-overview .stHtml, .st-key-bvbcard-overview .bvb-ov {{ height: 100%; }}
 .bvb-ov {{ display: flex; flex-direction: column; }}
-.bvb-ov-title {{ font-family: {SERIF} !important; font-weight: 600; font-size: 1.5rem;
+.bvb-ov-title {{ font-family: {DISPLAY} !important; font-weight: 600; font-size: 1.5rem;
   letter-spacing: -0.01em; margin: 0 0 .4rem; color: var(--bvb-ink); }}
 .bvb-ov-text {{ margin: 0 0 .6rem; line-height: 1.55; color: var(--bvb-ink); }}
 .bvb-ov-src {{ margin: auto 0 0; font-size: .78rem; font-style: italic; color: var(--bvb-muted); }}
@@ -309,7 +317,7 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .st-key-bvbcard-stuck .stElementContainer:has(.bvb-stuck-legend) {{
   position: absolute; top: 1rem; right: 1rem; width: auto; z-index: 1; }}
 .bvb-stuck-legend {{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px;
-  max-width: 15rem; font: 400 .75rem/1.4 {SANS}; color: var(--bvb-muted); }}
+  max-width: 15rem; font: 400 .75rem/1.4 {TEXT}; color: var(--bvb-muted); }}
 .bvb-stuck-key {{ display: inline-block; width: 10px; height: 10px; border-radius: 2px;
   background: var(--bvb-build); margin-right: 5px; vertical-align: -1px; }}
 .bvb-stuck-key.bvb-stuck-key-typ {{ width: 14px; height: 2px; border-radius: 0;
@@ -325,13 +333,13 @@ html[data-bvb-scheme="dark"] [data-testid="stPopoverBody"] {{ color-scheme: dark
 .bvb-stuck-typ {{ position: absolute; left: 50%; transform: translate(-50%, 1px); height: 2px;
   width: calc(min(62%, 34px) + 10px); background: var(--bvb-ink); }}
 .bvb-stuck-none {{ color: var(--bvb-muted); font-size: .8rem; margin-bottom: 3px; }}
-.bvb-stuck-year {{ margin-top: 3px; text-align: center; font: 500 .72rem/1.6 {SANS};
+.bvb-stuck-year {{ margin-top: 3px; text-align: center; font: 500 .72rem/1.6 {TEXT};
   color: var(--bvb-muted); font-variant-numeric: tabular-nums; }}
 .bvb-stuck-early-label {{ position: absolute; left: 0; right: 0; bottom: 1.9rem; text-align: center;
-  font: italic 500 .72rem/1.2 {SANS}; color: var(--bvb-muted); pointer-events: none; }}
+  font: italic 500 .72rem/1.2 {TEXT}; color: var(--bvb-muted); pointer-events: none; }}
 .bvb-stuck-tip {{ display: none; position: absolute; bottom: calc(100% + 6px); left: 50%;
   transform: translateX(-50%); white-space: nowrap; padding: 6px 9px; border-radius: 8px;
-  background: var(--bvb-ink); color: var(--bvb-page); font: 500 .75rem/1.4 {SANS};
+  background: var(--bvb-ink); color: var(--bvb-page); font: 500 .75rem/1.4 {TEXT};
   z-index: 5; pointer-events: none; }}
 .bvb-stuck-col:hover .bvb-stuck-tip, .bvb-stuck-col:focus .bvb-stuck-tip {{ display: block; }}
 .bvb-stuck > .bvb-stuck-col:first-child .bvb-stuck-tip {{ left: 0; transform: none; }}

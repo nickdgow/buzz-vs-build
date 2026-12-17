@@ -462,11 +462,11 @@ def test_page_carries_the_style_and_logo(sample_app, monkeypatch):
     # Dec 3: one set of colors that follows the Settings menu theme, plus the pop-up script.
     assert "--bvb-page: light-dark(#FFFFF9, #1A1917)" in css and "prefers-color-scheme" not in css
     assert "bvbScheme" in css
-    assert "/app/static/fonts/Inter-Variable.ttf" in css and "Fraunces" in css
+    assert "/app/static/fonts/Archivo-Variable.ttf" in css and "IBM Plex Mono" in css   # Dec 17
     assert logos and logos[0][0] == "app/static/logo.svg"
 
 
-def test_charts_use_inter_and_transparent_backgrounds(sample_app):
+def test_charts_use_plex_mono_and_transparent_backgrounds(sample_app):
     import json
     at = sample_app.run()
     set_range(at, JAN, JUN)
@@ -474,7 +474,7 @@ def test_charts_use_inter_and_transparent_backgrounds(sample_app):
     for chart in at.get("plotly_chart"):
         layout = json.loads(chart.proto.spec)["layout"]
         assert layout["paper_bgcolor"] == "rgba(0,0,0,0)" and layout["plot_bgcolor"] == "rgba(0,0,0,0)"
-        assert layout["font"]["family"].startswith("Inter")
+        assert layout["font"]["family"].startswith('"IBM Plex Mono"')
 
 
 def write_categories(folder, rows):

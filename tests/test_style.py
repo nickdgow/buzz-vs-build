@@ -136,3 +136,19 @@ def test_backdrop_sits_behind_the_page_and_takes_no_space():
     assert "#bvb-backdrop {" in CSS and "pointer-events: none" in CSS
     assert ".stElementContainer:has(#bvb-backdrop-script) { display: none; }" in CSS
     assert '[data-testid="stAppViewContainer"] { position: relative; z-index: 1; }' in CSS
+
+
+# Instrument look (docs/specs/2026-12-17-instrument-look-design.md).
+def test_fonts_are_archivo_and_plex_mono():
+    import re
+    from pathlib import Path
+    from app.style import CSS, PLOT_FONT
+    fonts = Path(__file__).resolve().parents[1] / "app" / "static" / "fonts"
+    for name in ("Archivo-Variable.ttf", "IBMPlexMono-Regular.ttf", "IBMPlexMono-Medium.ttf",
+                 "IBMPlexMono-SemiBold.ttf", "OFL-Archivo.txt", "OFL-IBMPlexMono.txt"):
+        assert (fonts / name).exists()
+    assert 'url("/app/static/fonts/Archivo-Variable.ttf")' in CSS
+    assert 'url("/app/static/fonts/IBMPlexMono-Medium.ttf")' in CSS
+    assert "Fraunces" not in CSS and not re.search(r"\bInter\b", CSS)
+    assert not list(fonts.glob("Fraunces*")) and not list(fonts.glob("Inter*"))
+    assert PLOT_FONT.startswith('"IBM Plex Mono"')
