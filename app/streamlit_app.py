@@ -34,6 +34,7 @@ from core.metrics import month_range
 from core.query import parse_query
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
                          term_counts, term_history)
+from core.takeaways import STICK_NEUTRAL
 from core.verdict import (Reference, load_reference, reference_stamp, typical_building_growth,
                           typical_ratio, typical_retention, typical_series)
 from pipeline.build_reference import REFERENCE_TERMS
@@ -264,8 +265,19 @@ def show_chart(result: SearchResult, building: bool = False) -> bool:
                                   "x": 1, "xanchor": "right"},
                           margin={"l": 8, "r": 36, "t": 28, "b": 24})
         show_figure(fig)
+        show_source(result, "bvb-ex-trend")
         show_chart_footer(result)
     return True
+
+
+def show_source(result: SearchResult, exhibit: str) -> None:
+    """The muted source line at the foot of an exhibit (Dec 17; `exhibit` is its anchor)."""
+    st.html(f'<p class="bvb-src">{escape(view.source_line(result, exhibit, len(REFERENCE_TERMS)))}</p>')
+
+
+def show_label(section: view.Section) -> None:
+    """The small ruled label above a section ("EXHIBIT 01 · TREND"), the rail's anchor."""
+    st.html(view.exhibit_label_html(section))
 
 
 def show_chart_footer(result: SearchResult) -> None:
@@ -323,6 +335,7 @@ def show_vs_typical(result: SearchResult, typical: dict[date, float]) -> bool:
                                    for k in powers])
         new_chart_layout(fig, result)
         show_figure(fig)
+        show_source(result, "bvb-ex-typical")
     return True
 
 
@@ -345,6 +358,7 @@ def show_projects(result: SearchResult) -> bool:
         fig.update_yaxes(rangemode="tozero")
         new_chart_layout(fig, result)
         show_figure(fig)
+        show_source(result, "bvb-ex-projects")
     return True
 
 
@@ -357,24 +371,32 @@ def show_whos_building(result: SearchResult) -> bool:
         st.markdown("**Who's building with it**")
         st.caption(view.who_caption(result, rows))
         st.html(view.whos_building_html(rows))
+        show_source(result, "bvb-ex-who")
     return True
 
 
-def show_new_charts(result: SearchResult, typical: dict[date, float], building: bool) -> None:
-    """The row of new charts: thirds, or halves when one doesn't apply (building-only topics)."""
-    shown = [] if building or view.vs_typical_rows(result, typical) is None else ["vs"]
-    if view.projects_rows(result) is not None:
-        shown.append("projects")
-    if view.whos_building(result):
-        shown.append("who")
-    if not shown:
-        return
-    draw = {"vs": lambda: show_vs_typical(result, typical), "projects": lambda: show_projects(result),
-            "who": lambda: show_whos_building(result)}
-    with st.container(key="bvb-newcharts"):
-        for column, name in zip(st.columns(len(shown)), shown):
-            with column:
-                draw[name]()
+# The exhibits after the trend, in pairs (Dec 17): 02 | 03, then 04 | 05.
+EXHIBIT_PAIRS = (("bvb-ex-stick", "bvb-ex-who"), ("bvb-ex-typical", "bvb-ex-projects"))
+
+
+def show_exhibit_pairs(result: SearchResult, contents: tuple[view.Section, ...],
+                       typical: dict[date, float], typical_kept: dict[int, float],
+                       title: str) -> None:
+    """Exhibits 02–05 side by side, each under its label; only those in `contents` are
+    drawn, and a lone exhibit keeps its half width."""
+    draw = {"bvb-ex-stick": lambda: show_stick(result, typical_kept, title),
+            "bvb-ex-who": lambda: show_whos_building(result),
+            "bvb-ex-typical": lambda: show_vs_typical(result, typical),
+            "bvb-ex-projects": lambda: show_projects(result)}
+    for row, pair in enumerate(EXHIBIT_PAIRS, 1):
+        shown = [section for section in contents if section.anchor in pair]
+        if not shown:
+            continue
+        with st.container(key=f"bvb-exrow-{row}"):
+            for column, section in zip(st.columns(2), shown):
+                with column:
+                    show_label(section)
+                    draw[section.anchor]()
 
 
 def show_automated(result: SearchResult) -> None:
@@ -395,52 +417,72 @@ def show_tile(tile: view.Tile, key: str) -> None:
         st.caption(tile.caption)
 
 
-def show_stuck(result: SearchResult, typical_kept: dict[int, float], title: str) -> None:
-    """The Repos that stuck tile: legend top right, number, caption, a column per start year."""
+def show_stuck(result: SearchResult, typical_kept: dict[int, float]) -> None:
+    """The Repos that stuck tile, last in the tile row: its number and caption."""
     tile = view.stuck_tile(result, typical_kept)
     with st.container(border=True, key="bvbcard-stuck"):
-        if tile.columns:
-            st.html(view.stuck_legend_html(tile, title))
         st.metric(view.STUCK_LABEL, tile.value)
         st.caption(tile.caption)
-        if tile.columns:
-            st.html(view.stuck_html(tile))
+
+
+def show_stick(result: SearchResult, typical_kept: dict[int, float], title: str) -> None:
+    """Exhibit 02 (Dec 17; in the tile before): a column per start year, with its legend."""
+    tile = view.stuck_tile(result, typical_kept)
+    with st.container(border=True, key="bvbcard-stick"):
+        st.markdown(f"**{STICK_NEUTRAL}**")
+        st.html(view.stuck_legend_html(tile, title))
+        st.html(view.stuck_html(tile))
+        show_source(result, "bvb-ex-stick")
+
+
+def show_rail(rail, contents: tuple[view.Section, ...]):
+    """The contents rail: a link per section, then the About box's slot (a placeholder line
+    until the overview, which loads last, fills it). Returns that slot."""
+    with rail:
+        st.html(view.rail_html(contents))
+        about = st.empty()
+        about.html(view.overview_loading_html())
+    return about
 
 
 def show_result(result: SearchResult, typical: float | None,
                 typical_by_month: dict[date, float],
                 building_growth: float | None = None,
-                typical_kept: dict[int, float] | None = None, title: str = ""):
-    """The result page (redesign, Nov 6; tiles moved Dec 11): the chart beside the topic
-    overview and the talk-side tile, then the growth tiles with Repos that stuck, the new
-    charts, and what matched. Returns the overview's empty slot, filled last.
+                typical_kept: dict[int, float] | None = None, title: str = "", *, rail):
+    """The report (Dec 17, docs/specs/2026-12-17-report-structure-design.md): one row of
+    four tiles, the takeaways slot, Exhibit 01 full width, then 02 | 03 and 04 | 05, then
+    Method. Fills `rail` (the left column) with the contents; returns its About slot,
+    filled last.
 
     Rows are keyed so the style can give their cards one height on wide screens;
-    Streamlit stacks the columns on phones (the overview moves first).
+    Streamlit stacks the columns on phones.
     """
     building = view.building_only(result)
-    # Talk vs. building (or, building-only, Hacker News stories) is always the third tile.
-    *row_tiles, side_tile = (view.building_only_tiles(result, building_growth) if building
-                             else view.tiles(result, typical))
-    with st.container(key="bvb-toprow"):
-        chart, side = st.columns([2, 1])
-        with chart:
-            if not show_chart(result, building):
-                show_chart_footer(result)
-        with side:
-            overview_slot = st.empty()
-            show_tile(side_tile, "bvbcard-side")
-
+    contents = view.sections(result, building,
+                             vs_typical=view.vs_typical_rows(result, typical_by_month) is not None)
+    about_slot = show_rail(rail, contents)
+    section = {s.anchor: s for s in contents}
+    # Talk vs. building (or, building-only, Hacker News stories) is the third tile.
+    row_tiles = (view.building_only_tiles(result, building_growth) if building
+                 else view.tiles(result, typical))
     with st.container(key="bvb-tiles"):
-        columns = st.columns(3)
+        columns = st.columns(4)
         for i, (column, tile) in enumerate(zip(columns, row_tiles)):
             with column:
                 show_tile(tile, view.tile_key(tile, i))
-        with columns[2]:
-            show_stuck(result, typical_kept or {}, title)
+        with columns[3]:
+            show_stuck(result, typical_kept or {})
 
-    show_new_charts(result, typical_by_month, building)
+    with st.container(key="bvb-takeaways"):       # the takeaways box goes here (Task 7)
+        st.html(f'<div class="bvb-anchor" id="{section["bvb-takeaways"].anchor}"></div>')
 
+    show_label(section["bvb-ex-trend"])
+    if not show_chart(result, building):
+        show_chart_footer(result)
+
+    show_exhibit_pairs(result, contents, typical_by_month, typical_kept or {}, title)
+
+    show_label(section["bvb-method"])
     # Quieter than the charts: secondary text, no bold (Nov 10 feedback; styled by key).
     with st.expander("What matched: top Hacker News stories and GitHub repos", key="bvb-matched"):
         stories, repos = st.columns(2)
@@ -448,7 +490,9 @@ def show_result(result: SearchResult, typical: float | None,
         stories.markdown(view.story_list(result.top_stories))
         repos.markdown(f"Top {view.MATCHES_SHOWN} GitHub repos")
         repos.markdown(view.repo_list(result.top_repos))
-    return overview_slot
+    with st.popover("How this works", type="tertiary", key="how_this_works_method"):
+        st.markdown(view.about_text(len(REFERENCE_TERMS)))
+    return about_slot
 
 
 def request_topic(terms: str, source: str, preset: str | None = None,
@@ -641,12 +685,16 @@ def get_overview(result: SearchResult, terms: str) -> overview.Overview:
     return card
 
 
-def show_overview(slot, result: SearchResult, terms: str) -> None:
-    """Fill the top row's right column with the topic overview card."""
-    with slot.container(border=True, key="bvbcard-overview"):
+def show_overview(about_slot, stand_slot, result: SearchResult, terms: str) -> None:
+    """Fill the rail's About box and the phone standfirst with the topic overview (Dec 17).
+
+    Called last, so an AI call never delays the charts; the spinner shows in the rail.
+    """
+    with about_slot.container():
         with st.spinner("Writing an overview…"):
             card = get_overview(result, terms)
-        st.html(view.overview_html(card))
+    about_slot.html(view.overview_html(card))
+    stand_slot.html(view.standfirst_html(card))
 
 
 def ask_for_suggestions(key: str) -> None:
@@ -1000,16 +1048,24 @@ def topic_page() -> None:
         st.page_link(HOME, label="← Home")
         st.page_link(CATEGORIES, label="Categories →")
         return
-    title = show_topic_header(terms, browse, month_range(FIRST_MONTH, LAST_MONTH))
-    write_address(terms)
-    start, end = st.session_state[START_KEY], st.session_state[END_KEY]
-    with st.columns([2, 1])[0]:
-        show_assist(EDIT_KEY, start, end)
-    show_search_result(terms, start, end, title)
+    # The contents rail first (pinned by app/style.py, hidden under 900px), then the report.
+    rail_column, report = st.columns([1, 5], gap="large")
+    with rail_column:
+        rail = st.container(key="bvb-rail")
+    with report:
+        title = show_topic_header(terms, browse, month_range(FIRST_MONTH, LAST_MONTH))
+        stand_slot = st.empty()            # the phone standfirst, under the topic name
+        write_address(terms)
+        start, end = st.session_state[START_KEY], st.session_state[END_KEY]
+        with st.columns([2, 1])[0]:
+            show_assist(EDIT_KEY, start, end)
+        show_search_result(terms, start, end, title, rail=rail, stand_slot=stand_slot)
 
 
-def show_search_result(terms: str, start: date, end: date, title: str = "") -> None:
-    """Search the terms and draw the result (or say why there's none)."""
+def show_search_result(terms: str, start: date, end: date, title: str = "", *,
+                       rail, stand_slot) -> None:
+    """Search the terms and draw the result (or say why there's none); the overview fills
+    the rail's About box and `stand_slot` last."""
     message = st.columns([2, 1])[0]   # messages before a result sit in two-thirds of the width
     folder = data_dir()
     include_automated = st.session_state.get(INCLUDE_KEY, False)   # the toggle, from the last run
@@ -1030,12 +1086,12 @@ def show_search_result(terms: str, start: date, end: date, title: str = "") -> N
         return
     log_search(terms, start, end, include_automated,
                "building_only" if view.building_only(result) else "normal")
-    overview_slot = show_result(result, typical_ratio(result, reference),
-                                typical_series(result, reference,
-                                               [row.month for row in result.months]),
-                                typical_building_growth(result, reference),
-                                typical_retention(result, reference), title)
-    show_overview(overview_slot, result, terms)     # last, so it never delays the chart
+    about_slot = show_result(result, typical_ratio(result, reference),
+                             typical_series(result, reference,
+                                            [row.month for row in result.months]),
+                             typical_building_growth(result, reference),
+                             typical_retention(result, reference), title, rail=rail)
+    show_overview(about_slot, stand_slot, result, terms)   # last, so it never delays the chart
 
 
 HOME = st.Page(home_page, title="Home", default=True)

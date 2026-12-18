@@ -770,3 +770,104 @@ def test_growth_tiles_are_keyed_by_side_not_position():
     assert tile_key(Tile("GitHub growth", "+5%", ""), 0) == "bvbcard-build"
     assert tile_key(Tile("Hacker News growth", "+5%", ""), 0) == "bvbcard-talk"
     assert tile_key(Tile("Active repos", "1 → 2", ""), 1) == "bvbcard-tile-1"
+
+
+# Report structure (Dec 17, docs/specs/2026-12-17-report-structure-design.md): the topic
+# page's contents rail, exhibit labels, source lines, and the phone standfirst.
+
+def report_result():
+    """A result that draws every exhibit: judged start years, matched repos, GitHub data."""
+    who = who_result()
+    return replace(FIVE_YEARS, top_repos=who.top_repos, months=who.months, gh_range_repos=10)
+
+
+def test_sections_number_every_drawn_section_in_page_order():
+    from app.view import sections
+    assert sections(report_result(), False) == (
+        ("bvb-takeaways", "00", "Takeaways"), ("bvb-ex-trend", "01", "Trend"),
+        ("bvb-ex-stick", "02", "Did it stick"), ("bvb-ex-who", "03", "Who builds it"),
+        ("bvb-ex-typical", "04", "vs. Typical"), ("bvb-ex-projects", "05", "Projects"),
+        ("bvb-method", "06", "Method"))
+
+
+def test_sections_close_up_on_a_building_only_page():
+    from app.view import sections
+    assert [(s.number, s.label) for s in sections(report_result(), True)] == [
+        ("00", "Takeaways"), ("01", "Trend"), ("02", "Did it stick"), ("03", "Who builds it"),
+        ("04", "Projects"), ("05", "Method")]
+
+
+def test_sections_leave_out_exhibits_with_nothing_to_draw():
+    from app.view import sections
+    # BASE: no start year to judge, no matched repos; no typical-topic chart either.
+    assert [(s.number, s.label) for s in sections(BASE, False, vs_typical=False)] == [
+        ("00", "Takeaways"), ("01", "Trend"), ("02", "Projects"), ("03", "Method")]
+    no_gh = replace(BASE, months=(row(JAN, 100.0, None), row(FEB, 150.0, None)))
+    assert "Projects" not in [s.label for s in sections(no_gh, False, vs_typical=False)]
+
+
+def test_source_lines_name_what_each_exhibit_draws_on():
+    from app.view import source_line
+    both = ("Source: Hacker News (Algolia) · GitHub pushes (GH Archive) · automated repos "
+            "left out · Buzz vs. Build analysis")
+    assert source_line(BASE, "bvb-ex-trend") == both
+    assert source_line(replace(BASE, include_automated=True), "bvb-ex-trend") == both.replace(
+        "left out", "included")
+    github = "Source: GitHub pushes (GH Archive) · automated repos left out · Buzz vs. Build analysis"
+    for exhibit in ("bvb-ex-stick", "bvb-ex-who", "bvb-ex-projects"):
+        assert source_line(BASE, exhibit) == github
+    assert source_line(BASE, "bvb-ex-typical") == (
+        "Source: Hacker News (Algolia) · GitHub pushes (GH Archive) · automated repos left out · "
+        "typical topic: 87 everyday tech terms · Buzz vs. Build analysis")
+    # A building-only page's trend chart draws GitHub alone.
+    assert source_line(replace(BASE, hn_start_stories=5), "bvb-ex-trend") == github
+
+
+def test_market_size_in_the_source_line_matches_the_reference_terms():
+    from app.view import MARKET_TERMS
+    from pipeline.build_reference import REFERENCE_TERMS
+    assert MARKET_TERMS == len(REFERENCE_TERMS) == 87
+
+
+def test_rail_links_to_each_section():
+    from app.view import Section, rail_html
+    html_text = rail_html((Section("bvb-takeaways", "00", "Takeaways"),
+                           Section("bvb-ex-trend", "01", "Trend"),
+                           Section("bvb-method", "02", "Method")))
+    assert html_text.count("<a ") == 3
+    assert ('href="#bvb-takeaways"' in html_text and 'href="#bvb-ex-trend"' in html_text
+            and 'href="#bvb-method"' in html_text)
+    assert html_text.index("Takeaways") < html_text.index("Trend") < html_text.index("Method")
+    assert "<b>01</b>" in html_text and 'class="bvb-rail"' in html_text
+
+
+def test_exhibit_labels_carry_their_anchor_and_number():
+    from app.view import Section, exhibit_label_html
+    trend = exhibit_label_html(Section("bvb-ex-trend", "01", "Trend"))
+    assert 'id="bvb-ex-trend"' in trend and "EXHIBIT 01 · TREND" in trend
+    typical = exhibit_label_html(Section("bvb-ex-typical", "04", "vs. Typical"))
+    assert "EXHIBIT 04 · AGAINST THE TYPICAL TOPIC" in typical       # the spec's longer name
+    method = exhibit_label_html(Section("bvb-method", "06", "Method"))
+    assert 'id="bvb-method"' in method and "06 · METHOD" in method and "EXHIBIT" not in method
+
+
+def test_standfirst_shows_the_first_sentence_and_hides_the_rest_behind_more():
+    from app.view import standfirst_html
+    from core.overview import AI_SOURCE, Overview, about_this_search
+    html_text = standfirst_html(Overview("Rust", "Rust is a <language>. It is fast. People like it.",
+                                         AI_SOURCE))
+    assert "About" in html_text and "Rust is a &lt;language&gt;." in html_text
+    assert "<language>" not in html_text
+    first, rest = html_text.index("Rust is a"), html_text.index("It is fast.")
+    assert first < html_text.index("bvb-stand-rest") < rest
+    assert "More" in html_text and 'type="checkbox"' in html_text
+    assert AI_SOURCE in html_text
+    fallback = about_this_search("rust", 5, 5, date(2021, 6, 1), date(2026, 5, 1))
+    short = standfirst_html(fallback)
+    assert "More" not in short and fallback.text in short
+
+
+def test_chart_titles_come_from_the_takeaways_module():
+    from app.view import chart_title
+    from core.takeaways import BUILDING_TITLE, NEUTRAL_TITLE
+    assert chart_title(False) == NEUTRAL_TITLE and chart_title(True) == BUILDING_TITLE

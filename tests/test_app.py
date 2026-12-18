@@ -25,7 +25,7 @@ GH_TOTALS_SCHEMA = "month DATE, pushes BIGINT, prs BIGINT, active_repos BIGINT"
 DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
 
 
-TILES = ["Talk vs. building", "Hacker News growth", "GitHub growth", "Repos that stuck"]   # Dec 11 order: the side tile, then the tile row
+TILES = ["Hacker News growth", "GitHub growth", "Talk vs. building", "Repos that stuck"]   # Dec 17: one row of four
 
 
 def base_label(metric) -> str:
@@ -206,14 +206,56 @@ def test_results_have_no_download_button_for_now(sample_app):
     assert not at.get("download_button")
 
 
-def test_talk_vs_building_sits_under_the_topic_overview(sample_app):
-    # Dec 11: the tile moved from the tile row to the top row's right column.
+def keyed(node, key: str):
+    """The block with this container key under node (depth first), or None."""
+    if getattr(node, "key", None) == key:
+        return node
+    for child in getattr(node, "children", {}).values():
+        found = keyed(child, key)
+        if found is not None:
+            return found
+    return None
+
+
+def test_topic_page_is_a_report_with_a_contents_rail(sample_app):
+    # Dec 17 report structure: a pinned rail of section links, then the report column.
+    import re
     at = sample_app.run()
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
-    side = next(c for c in at.columns if any(base_label(m) == "Talk vs. building" for m in c.metric))
-    assert not side.get("plotly_chart")
-    assert any("bvb-ov" in h.proto.body for h in side.get("html"))
+    assert not at.exception
+    rail = keyed(at._tree, "bvb-rail")
+    assert rail is not None
+    rail_html = " ".join(h.proto.body for h in rail.get("html"))
+    # Jan – Jun 2020: no start year to judge and no typical topic, so those close up.
+    assert re.findall(r'href="#([\w-]+)"', rail_html) == [
+        "bvb-takeaways", "bvb-ex-trend", "bvb-ex-who", "bvb-ex-projects", "bvb-method"]
+    labels = re.findall(r'class="bvb-exl" id="[\w-]+">([^<]+)<', html_text(at))
+    assert labels == ["EXHIBIT 01 · TREND", "EXHIBIT 02 · WHO BUILDS IT",
+                      "EXHIBIT 03 · PROJECTS", "04 · METHOD"]
+    assert keyed(at._tree, "bvb-takeaways") is not None        # Task 7 fills this slot
+    assert keyed(at._tree, "bvb-toprow") is None
+
+
+def test_overview_fills_the_rail_and_the_phone_standfirst(sample_app):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    rail = keyed(at._tree, "bvb-rail")
+    rail_html = " ".join(h.proto.body for h in rail.get("html"))
+    assert "bvb-ov" in rail_html and "About this search" in rail_html
+    assert "bvb-stand" in html_text(at)
+    assert keyed(at._tree, "bvbcard-overview") is None          # no card beside the chart
+
+
+def test_exhibits_carry_source_lines(sample_app):
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    page = html_text(at)
+    assert ("Source: Hacker News (Algolia) · GitHub pushes (GH Archive) · automated repos left "
+            "out · Buzz vs. Build analysis") in page
+    assert "Source: GitHub pushes (GH Archive) · automated repos left out" in page
 
 
 def test_repos_that_stuck_says_too_early_or_too_few(sample_app):
@@ -636,9 +678,9 @@ def test_quiet_search_shows_building_only_view(quiet_app):
             "rated on GitHub building.") in captions
     gh_tile = next(m for m in at.metric if base_label(m) == "GitHub growth")
     assert any(c.value.endswith("Typical topic, same dates: +95%.") for c in at.caption), gh_tile
-    assert [base_label(m) for m in at.metric] == ["Hacker News stories", "GitHub growth",
-                                                  "Active repos", "Repos that stuck"]
-    assert [m.value for m in at.metric][0] == "6" and [m.value for m in at.metric][2] == "35 → 35"
+    assert [base_label(m) for m in at.metric] == ["GitHub growth", "Active repos",
+                                                  "Hacker News stories", "Repos that stuck"]
+    assert [m.value for m in at.metric][2] == "6" and [m.value for m in at.metric][1] == "35 → 35"
     assert RATIO_TITLE not in [md.value for md in at.markdown]
 
 

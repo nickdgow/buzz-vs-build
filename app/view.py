@@ -14,6 +14,7 @@ import math
 import re
 from urllib.parse import quote
 from dataclasses import dataclass
+from typing import NamedTuple
 from datetime import date, datetime
 
 import pandas as pd
@@ -24,8 +25,8 @@ from core.query import parse_query
 from core.search import (CONCENTRATION, LAST_MONTH, MIN_MONTHS, MIN_NEW_REPOS,
                          MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch,
                          last_judged_year)
-from core.takeaways import (GH, HN, WHO_TOP, ahead_runs, format_growth,  # moved Dec 17
-                            stuck_years)
+from core.takeaways import (BUILDING_TITLE, GH, HN, NEUTRAL_TITLE, WHO_TOP,  # moved Dec 17
+                            ahead_runs, format_growth, stuck_years)
 from core.verdict import evidence_reasons
 
 DASH = "—"
@@ -531,7 +532,7 @@ def chart_data(result: SearchResult) -> pd.DataFrame | None:
 
 def chart_title(building: bool) -> str:
     """The main chart's title: what its lines are (Nov 10 feedback: "Buzz vs. code" was vague)."""
-    return "GitHub building" if building else "Hacker News talk vs. GitHub building"
+    return BUILDING_TITLE if building else NEUTRAL_TITLE
 
 
 def chart_units(first: date, building: bool) -> str:
@@ -584,20 +585,51 @@ def csv_file_name(terms: str, start: date, end: date, include_automated: bool) -
             f"{end.strftime('%Y-%m')}{extra}.csv")
 
 
+OVERVIEW_LOADING = "The overview loads after the charts…"
+ABOUT = '<div class="bvb-label bvb-ov-tag">About</div>'
+
+
 def overview_html(card) -> str:
-    """The topic overview card's body: serif title, text, a phone-only More control, source.
+    """The rail's About box (Dec 17; the card beside the chart before): an ABOUT label, the
+    title, the text, a More control, and the source line.
 
     Every string is escaped (the text may come from Claude). The More control is a CSS-only
-    checkbox: on phones the text is capped at 3 lines until it's ticked.
+    checkbox: the text is capped at about 8 lines until it's ticked, so the pinned rail
+    never hides its own bottom.
     """
     if not card.source:          # the "About this search" fallback: one short line, no cap
-        return (f'<div class="bvb-ov"><h3 class="bvb-ov-title">{html.escape(card.title)}</h3>'
+        return (f'<div class="bvb-ov">{ABOUT}<h3 class="bvb-ov-title">{html.escape(card.title)}</h3>'
                 f'<p class="bvb-ov-text bvb-ov-short">{html.escape(card.text)}</p></div>')
-    return (f'<div class="bvb-ov"><h3 class="bvb-ov-title">{html.escape(card.title)}</h3>'
+    return (f'<div class="bvb-ov">{ABOUT}<h3 class="bvb-ov-title">{html.escape(card.title)}</h3>'
             '<input type="checkbox" id="bvb-ov-more" class="bvb-ov-toggle">'
             f'<p class="bvb-ov-text">{html.escape(card.text)}</p>'
             '<label for="bvb-ov-more" class="bvb-ov-more">More</label>'
             f'<p class="bvb-ov-src">{html.escape(card.source)}</p></div>')
+
+
+def overview_loading_html() -> str:
+    """The rail's About box before the overview arrives (it loads last, after the charts)."""
+    return f'<div class="bvb-ov">{ABOUT}<p class="bvb-ov-text bvb-ov-short bvb-muted">{OVERVIEW_LOADING}</p></div>'
+
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def standfirst_html(card) -> str:
+    """The phone standfirst under the topic name (Dec 17; shown under 900px, where the rail
+    is hidden): an ABOUT tag, the overview's first sentence, a CSS-only More that opens
+    the rest, and the source. Every string is escaped."""
+    first, *rest = _SENTENCE_END.split(card.text.strip(), maxsplit=1)
+    source = (f' <span class="bvb-stand-src">{html.escape(card.source)}</span>'
+              if card.source else "")
+    if not rest:
+        return (f'<div class="bvb-stand"><p class="bvb-stand-text"><span class="bvb-stand-tag">'
+                f'About</span>{html.escape(first)}{source}</p></div>')
+    return ('<div class="bvb-stand"><input type="checkbox" id="bvb-stand-more" '
+            'class="bvb-stand-toggle"><p class="bvb-stand-text"><span class="bvb-stand-tag">'
+            f'About</span>{html.escape(first)}<span class="bvb-stand-rest"> '
+            f'{html.escape(rest[0])}</span> <label for="bvb-stand-more" '
+            f'class="bvb-stand-more">More</label>{source}</p></div>')
 
 
 def plain_notes(result: SearchResult) -> tuple[str, ...]:
@@ -1000,3 +1032,71 @@ def stuck_html(tile: StuckTile) -> str:
              '<span class="bvb-stuck-early-label">too early</span></div>' if early else "")
     return ('<div class="bvb-stuck" role="list" aria-label="Share of new repos still active '
             f'a year later, by start year">{"".join(judged)}{group}</div>')
+
+
+# The report structure (Dec 17, docs/specs/2026-12-17-report-structure-design.md): the
+# topic page's contents rail, exhibit labels, and source lines.
+class Section(NamedTuple):
+    """One section of the topic page: its anchor (an HTML id), number, and rail label."""
+
+    anchor: str
+    number: str
+    label: str
+
+
+# Exhibit labels use the spec's longer name where the rail's would be too terse.
+EXHIBIT_NAMES = {"bvb-ex-typical": "Against the typical topic"}
+MARKET_TERMS = 87            # the typical topic's terms (pipeline.build_reference; tested)
+GITHUB_ONLY = ("bvb-ex-stick", "bvb-ex-who", "bvb-ex-projects")
+
+
+def sections(result: SearchResult, building: bool, *,
+             vs_typical: bool = True) -> tuple[Section, ...]:
+    """The page's sections in page order, numbered 00, 01, … over only those drawn.
+
+    Takeaways (there is always a trend takeaway), Trend (its card holds the notes and
+    the toggle even without a chart) and Method always show. Did it stick needs a judged
+    start year, Who builds it matched repos, Projects GitHub data; vs. Typical never shows
+    on a building-only page, nor when `vs_typical` is False (no typical-topic chart to draw).
+    """
+    drawn = [("bvb-takeaways", "Takeaways"), ("bvb-ex-trend", "Trend")]
+    if stuck_tile(result, {}).columns:
+        drawn.append(("bvb-ex-stick", "Did it stick"))
+    if whos_building(result):
+        drawn.append(("bvb-ex-who", "Who builds it"))
+    if vs_typical and not building:
+        drawn.append(("bvb-ex-typical", "vs. Typical"))
+    if projects_rows(result) is not None:
+        drawn.append(("bvb-ex-projects", "Projects"))
+    drawn.append(("bvb-method", "Method"))
+    return tuple(Section(anchor, f"{i:02d}", label) for i, (anchor, label) in enumerate(drawn))
+
+
+def rail_html(rows: tuple[Section, ...]) -> str:
+    """The contents rail's links, one per section, each jumping to its anchor."""
+    links = "".join(f'<a href="#{html.escape(s.anchor)}"><b>{html.escape(s.number)}</b>'
+                    f"{html.escape(s.label)}</a>" for s in rows)
+    return f'<nav class="bvb-rail" aria-label="Contents">{links}</nav>'
+
+
+def exhibit_label_html(section: Section) -> str:
+    """The small ruled label above a section ("EXHIBIT 01 · TREND"), carrying its anchor."""
+    name = EXHIBIT_NAMES.get(section.anchor, section.label)
+    prefix = "Exhibit " if section.anchor.startswith("bvb-ex-") else ""
+    text = f"{prefix}{section.number} · {name}".upper()
+    return f'<div class="bvb-exl" id="{html.escape(section.anchor)}">{html.escape(text)}</div>'
+
+
+def source_line(result: SearchResult, exhibit: str, market_terms: int = MARKET_TERMS) -> str:
+    """The muted line under an exhibit (spec "Source lines"). `exhibit` is its anchor.
+
+    GitHub-only exhibits (and a building-only page's trend chart, which draws GitHub
+    alone) drop the Hacker News part; the typical-topic chart names the typical topic.
+    """
+    hn = exhibit not in GITHUB_ONLY and not (exhibit == "bvb-ex-trend" and building_only(result))
+    sources = (["Hacker News (Algolia)"] if hn else []) + ["GitHub pushes (GH Archive)"]
+    sources.append(f"automated repos {'included' if result.include_automated else 'left out'}")
+    if exhibit == "bvb-ex-typical":
+        sources.append(f"typical topic: {market_terms} everyday tech terms")
+    sources.append("Buzz vs. Build analysis")
+    return "Source: " + " · ".join(sources)

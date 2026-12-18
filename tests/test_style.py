@@ -109,17 +109,43 @@ def test_long_topic_names_wrap_on_phones():
     assert ".bvb-row-topic" in phone and "white-space: normal" in phone
 
 
-def test_top_row_cards_share_one_bottom_edge():
-    # Dec 11: the chart card and the overview both stretch, so the chart's bottom lines up
-    # with the Talk vs. building tile under the overview.
+def test_exhibit_pairs_share_one_bottom_edge():
+    # Dec 17 report layout: the tile row and each pair of exhibits stretch to one height.
     from app.style import CSS
-    assert '[class*="st-key-bvbcard-chart"]' in CSS[CSS.index("@media (min-width: 641px)"):]
+    wide = CSS[CSS.index("@media (min-width: 641px)"):]
+    assert ".st-key-bvb-tiles" in wide and '[class*="st-key-bvb-exrow"]' in wide
+    assert "bvb-toprow" not in CSS                  # the old chart-and-overview row is gone
+
+
+def test_contents_rail_is_pinned_and_hidden_on_narrow_screens():
+    # Dec 17: sticky works only on the column itself (.stMain scrolls), not an inner box.
+    import re
+    from app.style import CSS
+    rail = '[data-testid="stColumn"]:has(.st-key-bvb-rail)'
+    rule = CSS[CSS.index(rail + " {"):]
+    rule = rule[:rule.index("}")]
+    for part in ("position: sticky", "top: 4rem", "align-self: flex-start", "flex: 0 0 200px"):
+        assert part in rule
+    narrow = re.search(r"@media \(max-width: 899px\) \{(.*?)\n\}", CSS, re.S).group(1)
+    assert rail in narrow and "display: none" in narrow
+    assert ".bvb-stand" in narrow                           # the standfirst shows only here
+    assert re.search(r"\.stElementContainer:has\(\.bvb-stand\) \{ display: none; \}", CSS)
+
+
+def test_rail_and_exhibit_labels_are_mono_uppercase():
+    from app.style import CSS
+    for selector in (".bvb-exl {", ".bvb-rail a {", ".bvb-stand-tag {"):
+        rule = CSS[CSS.index(selector):]
+        rule = rule[:rule.index("}")]
+        assert "IBM Plex Mono" in rule and "uppercase" in rule and "11px" in rule
+    assert ".bvb-src {" in CSS                                  # the muted source lines
+    # The rail's About text is capped at about 8 lines until More is ticked.
+    assert "-webkit-line-clamp: 8" in CSS and ".bvb-ov-toggle:checked ~ .bvb-ov-text" in CSS
 
 
 def test_repos_that_stuck_tile_has_its_legend_columns_and_hover():
     from app.style import CSS
-    assert ".st-key-bvbcard-stuck { position: relative; }" in CSS
-    assert ".stElementContainer:has(.bvb-stuck-legend)" in CSS      # top-right corner
+    assert ".bvb-stuck-legend {" in CSS               # Exhibit 02's legend, under its title
     for rule in (".bvb-stuck-bar", ".bvb-stuck-typ", ".bvb-stuck-year", ".bvb-stuck-early-label"):
         assert rule in CSS
     # Hover on a computer, tap (focus) on a phone.
