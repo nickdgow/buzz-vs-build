@@ -366,6 +366,17 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
   :is(.st-key-bvb-tiles, [class*="st-key-bvb-exrow"]) [data-testid="stColumn"] [class*="st-key-bvbcard"] {{
     flex: 1 1 auto; }}
 }}
+/* The tile row (Dec 17): four across beside the rail, so readouts shrink and wrap, never clip.
+   white-space: normal, not overflow-wrap: anywhere, so "246 → 412" breaks at a space, never
+   inside a number. Between phone and wide screens the tiles go two across. */
+.st-key-bvb-tiles [data-testid="stMetricValue"] {{ font-size: clamp(1.35rem, 1.9vw, 1.85rem); }}
+.st-key-bvb-tiles :is([data-testid="stMetricValue"], [data-testid="stMetricLabel"]) :is(div, p) {{
+  white-space: normal; overflow: visible; text-overflow: clip; }}
+@media (min-width: 641px) and (max-width: 1279px) {{
+  .st-key-bvb-tiles [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; row-gap: 1rem; }}
+  .st-key-bvb-tiles [data-testid="stColumn"] {{ flex: 1 1 calc(50% - 1rem) !important;
+    min-width: calc(50% - 1rem) !important; }}
+}}
 
 /* The report (Dec 17, docs/specs/2026-12-17-report-structure-design.md). The contents rail
    is the topic page's first column, pinned while the page scrolls. Sticky works only on the

@@ -321,3 +321,18 @@ def test_home_findings_panel_is_ruled_with_a_mono_header_and_clickable_rows():
     assert '[class*="st-key-bvbtap-find"]:hover .bvb-frow' in CSS
     vals = CSS[CSS.index(".bvb-frow-vals {"):]
     assert "tabular-nums" in vals[:vals.index("}")]
+
+
+def test_tile_row_readouts_shrink_and_wrap_never_clip():
+    # Final review: four tiles beside the rail clipped "Too ear…" and "246 → 4…".
+    from app.style import CSS
+    assert ('.st-key-bvb-tiles [data-testid="stMetricValue"] { font-size: '
+            "clamp(1.35rem, 1.9vw, 1.85rem); }") in CSS
+    wrap = CSS[CSS.index('.st-key-bvb-tiles :is([data-testid="stMetricValue"]'):]
+    rule = wrap[:wrap.index("}")]
+    assert "white-space: normal" in rule and "text-overflow: clip" in rule
+    assert "overflow-wrap: anywhere" not in rule      # "246 → 412" breaks at a space only
+    middle = CSS[CSS.index("@media (min-width: 641px) and (max-width: 1279px)"):]
+    middle = middle[:middle.index("\n}")]
+    assert ".st-key-bvb-tiles" in middle and "flex-wrap: wrap" in middle
+    assert "calc(50% - 1rem)" in middle                # two across between phone and wide
