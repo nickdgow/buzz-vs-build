@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buzz vs. Build: where the topic overview goes (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ---------- Mockup chrome (not part of any design) ---------- */
+* { box-sizing: border-box; }
+body { margin: 0; background: #d9dbdc; font: 14px/1.5 -apple-system, system-ui, sans-serif; color: #222; }
+.mock-bar { position: sticky; top: 0; z-index: 50; background: #222; color: #eee; display: flex; gap: 6px;
+  align-items: center; padding: 10px 18px; flex-wrap: wrap; }
+.mock-bar b { margin-right: 14px; font-weight: 600; }
+.mock-bar button { background: #3a3a3a; color: #eee; border: 0; padding: 6px 12px; border-radius: 4px; cursor: pointer; font: inherit; }
+.mock-bar button.on { background: #fff; color: #111; }
+.mock-bar .sp { flex: 1; }
+.mock-bar label { font-size: 12px; color: #bbb; }
+.dir { display: none; padding: 22px 18px 60px; }
+.dir.on { display: block; }
+.mock-note { max-width: 1240px; margin: 0 auto 18px; background: #fff; border-left: 4px solid #222; padding: 14px 18px; }
+.mock-note h2 { margin: 0 0 4px; font-size: 18px; }
+.mock-note .cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 8px; }
+.mock-note h4 { margin: 0 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #777; }
+.mock-note ul { margin: 0; padding-left: 16px; }
+.mock-cap { max-width: 1240px; margin: 26px auto 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #555; }
+.frame { max-width: 1240px; margin: 0 auto; position: relative; overflow: hidden; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 8px 30px rgba(0,0,0,.10); }
+.notes { max-width: 1000px; margin: 0 auto; background: #fff; padding: 26px 32px; }
+.notes h2 { margin-top: 0; } .notes h3 { margin-top: 28px; }
+.notes table { border-collapse: collapse; width: 100%; } .notes td, .notes th { border-bottom: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: top; }
+.notes th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #666; }
+.notes .tl { font-size: 19px; font-weight: 600; }
+canvas.waves { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+svg text { font-variant-numeric: tabular-nums; }
+
+/* ======================================================================
+   A · BENCH INSTRUMENT (light)
+   Archivo (wide cut) + IBM Plex Mono · cool paper, graph grid, square edges
+   ====================================================================== */
+.A { --bg: #EEF0EF; --panel: #F8F9F8; --ink: #121417; --muted: #59606A; --rule: #C3C8CB; --soft: #DCE0E1;
+  --talk: #D37E01; --build: #6263E4; --talk-t: #A86302; --build-t: #4943C1;
+  background: var(--bg); color: var(--ink); font-family: "IBM Plex Mono", monospace;
+  background-image: linear-gradient(rgba(18,20,23,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(18,20,23,.045) 1px, transparent 1px);
+  background-size: 16px 16px; }
+.A .disp { font-family: "Archivo", sans-serif; font-variation-settings: "wdth" 118; }
+.A nav { position: relative; z-index: 2; display: flex; align-items: center; gap: 28px; padding: 14px 28px;
+  border-bottom: 1px solid var(--ink); background: var(--bg); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.A .logo { display: flex; align-items: center; gap: 8px; font-family: "Archivo"; font-variation-settings: "wdth" 125; font-weight: 800; font-size: 16px; letter-spacing: -.01em; text-transform: none; }
+.A .logo i { width: 10px; height: 10px; display: inline-block; } .A .logo i:first-child { background: var(--talk); } .A .logo i:nth-child(2) { background: var(--build); margin-left: -6px; mix-blend-mode: multiply; }
+.A nav a { color: var(--muted); text-decoration: none; } .A nav a.on { color: var(--ink); border-bottom: 2px solid var(--ink); padding-bottom: 2px; }
+.A nav .r { margin-left: auto; color: var(--muted); }
+.A .hero { position: relative; min-height: 620px; padding: 70px 0 56px; }
+.A .col { position: relative; z-index: 2; width: 720px; margin: 0 auto; }
+.A .chan { display: flex; gap: 22px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 22px; }
+.A .chan span::before { content: ""; display: inline-block; width: 18px; height: 2px; vertical-align: middle; margin-right: 7px; }
+.A .chan .t::before { background: var(--talk); } .A .chan .b::before { background: var(--build); }
+.A h1 { font-family: "Archivo"; font-variation-settings: "wdth" 116; font-weight: 780; font-size: 74px; line-height: .94; letter-spacing: -.025em; margin: 0 0 22px; }
+.A .sub { font-family: "Archivo"; font-variation-settings: "wdth" 100; font-size: 18px; line-height: 1.5; color: var(--muted); margin: 0 0 30px; max-width: 600px; }
+.A .search { display: flex; border: 2px solid var(--ink); background: var(--panel); }
+.A .search input { flex: 1; border: 0; background: transparent; padding: 16px 16px; font: 15px "IBM Plex Mono"; color: var(--ink); outline: none; }
+.A .search button { border: 0; border-left: 2px solid var(--ink); background: var(--ink); color: var(--bg); font: 600 13px "IBM Plex Mono"; letter-spacing: .06em; padding: 0 22px; cursor: pointer; }
+.A .aux { display: flex; gap: 18px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.A .aux u { text-decoration: none; border-bottom: 1px solid var(--rule); color: var(--ink); cursor: pointer; }
+.A .aux .r { margin-left: auto; }
+.A .readout { margin-top: 46px; border: 1px solid var(--ink); background: var(--panel); }
+.A .readout .hd { display: flex; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--ink); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.A .readout .cells { display: grid; grid-template-columns: repeat(4, 1fr); }
+.A .readout .cell { padding: 12px; border-right: 1px solid var(--soft); cursor: pointer; }
+.A .readout .cell:last-child { border-right: 0; } .A .readout .cell:hover { background: #fff; }
+.A .readout .nm { font-family: "Archivo"; font-variation-settings: "wdth" 110; font-weight: 700; font-size: 15px; }
+.A .readout .vals { display: flex; justify-content: space-between; font-size: 13px; margin-top: 4px; }
+.A .tt { color: var(--talk-t); } .A .bt { color: var(--build-t); }
+/* topic page */
+.A .page { position: relative; padding: 26px 40px 46px; }
+.A .crumb { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.A .crumb a { color: var(--ink); text-decoration: none; }
+.A .ttl { display: flex; align-items: flex-end; gap: 22px; margin: 10px 0 6px; }
+.A .ttl h2 { font-family: "Archivo"; font-variation-settings: "wdth" 122; font-weight: 800; font-size: 60px; line-height: 1; letter-spacing: -.02em; margin: 0; }
+.A .spec { font-size: 12px; color: var(--muted); padding-bottom: 8px; }
+.A .ranges { margin-left: auto; display: flex; border: 1px solid var(--ink); }
+.A .ranges span { padding: 6px 10px; font-size: 12px; border-right: 1px solid var(--ink); cursor: pointer; }
+.A .ranges span:last-child { border-right: 0; } .A .ranges span.on { background: var(--ink); color: var(--bg); }
+.A .meters { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); margin-top: 16px; background: var(--panel); }
+.A .meter { padding: 14px 16px 16px; border-right: 1px solid var(--soft); }
+.A .meter:last-child { border-right: 0; }
+.A .meter .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.A .meter .v { font-size: 40px; font-weight: 500; letter-spacing: -.03em; line-height: 1.15; margin-top: 4px; }
+.A .meter .n { font-size: 12px; color: var(--muted); }
+.A .grid2 { display: grid; grid-template-columns: 2fr 1fr; gap: 0; border-bottom: 1px solid var(--ink); background: var(--panel); }
+.A .pane { padding: 16px 18px 14px; border-right: 1px solid var(--soft); }
+.A .pane:last-child { border-right: 0; }
+.A .pane h3 { font-family: "Archivo"; font-variation-settings: "wdth" 104; font-weight: 700; font-size: 19px; line-height: 1.25; margin: 0 0 3px; }
+.A .pane .k { font-size: 11px; color: var(--muted); }
+.A .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--ink); background: var(--panel); }
+.A .ov { font-family: "Archivo"; font-variation-settings: "wdth" 100; font-size: 14.5px; line-height: 1.55; color: #2a2f35; }
+.A .src { font-size: 11px; color: var(--muted); margin-top: 8px; }
+/* F · A + report */
+.F .rep { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 34px; padding: 26px 40px 46px; position: relative; }
+.F .toc { align-self: start; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; padding-top: 88px; }
+.F .toc .i { padding: 8px 0; border-bottom: 1px solid var(--soft); color: var(--muted); display: flex; gap: 10px; }
+.F .toc .i b { color: var(--ink); font-weight: 500; } .F .toc .i.on { color: var(--ink); border-bottom: 2px solid var(--ink); }
+.F .takeaways { border: 1px solid var(--ink); background: var(--panel); margin-top: 18px; }
+.F .takeaways .hd { padding: 8px 12px; border-bottom: 1px solid var(--ink); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; display: flex; justify-content: space-between; }
+.F .tk { display: grid; grid-template-columns: 44px 1fr; align-items: start; padding: 12px; border-bottom: 1px solid var(--soft); font-family: "Archivo"; font-variation-settings: "wdth" 100; font-size: 15.5px; line-height: 1.45; }
+.F .tk:last-child { border-bottom: 0; }
+.F .no { font: 500 12px "IBM Plex Mono"; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--bg); }
+.F .exl { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 30px 0 8px; display: flex; gap: 12px; align-items: center; }
+.F .exl::after { content: ""; flex: 1; border-top: 1px solid var(--ink); }
+.F .exbox { background: var(--panel); border: 1px solid var(--ink); padding: 16px 18px 12px; }
+.F .exbox h3 { font-family: "Archivo"; font-variation-settings: "wdth" 104; font-weight: 700; font-size: 20px; margin: 0 0 3px; line-height: 1.25; }
+.F .exbox .k { font-size: 11px; color: var(--muted); }
+.F .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.F .frow { display: grid; grid-template-columns: 44px 1fr 150px 210px; align-items: center; gap: 10px; padding: 12px; border-bottom: 1px solid var(--soft); cursor: pointer; }
+.F .frow:last-child { border-bottom: 0; } .F .frow:hover { background: #fff; }
+.F .frow .s { font-family: "Archivo"; font-variation-settings: "wdth" 104; font-weight: 600; font-size: 16px; }
+.F .frow .vals { font-size: 12.5px; text-align: right; }
+
+
+/* F dark: cool near-black (not the old warm charcoal), faint light graph lines, same layout */
+.A.dk { --bg: #111416; --panel: #171B1E; --ink: #E6EAEC; --muted: #9AA3AA; --rule: #3A4247; --soft: #252B2F;
+  --talk: #D37E01; --build: #7575E9; --talk-t: #D37E01; --build-t: #7D7EF3;
+  background-image: linear-gradient(rgba(230,235,238,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(230,235,238,.035) 1px, transparent 1px); }
+.A.dk .logo i:nth-child(2) { mix-blend-mode: screen; }
+.A.dk .readout .cell:hover, .F.dk .frow:hover { background: #1c2124; }
+.A.dk .ov { color: #c9cfd3; }
+
+/* ---------- overview placement options (Dec 17) ---------- */
+.F .rep { align-items: start; }
+.F .toc { position: sticky; top: 64px; }
+.mock-bar .grp { display:flex; gap:6px; }
+.F .ovbox { background: var(--panel); border: 1px solid var(--ink); padding: 16px 18px 14px; }
+.F .ovbox h3 { font-family: "Archivo"; font-variation-settings: "wdth" 104; font-weight: 700; font-size: 18px; margin: 0 0 8px; }
+.F .ovk { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 8px; display:flex; justify-content:space-between; }
+.F .ovt { font-family: "Archivo"; font-variation-settings: "wdth" 100; font-size: 14.5px; line-height: 1.55; margin: 0; }
+.F .ovs { font-size: 11px; color: var(--muted); margin-top: 10px; font-style: italic; font-family: "Archivo"; }
+.F .dek { font-family: "Archivo"; font-variation-settings: "wdth" 100; font-size: 17px; line-height: 1.5; color: var(--muted); max-width: 820px; margin: 4px 0 14px; }
+.F .dek b { color: var(--ink); font-weight: 600; }
+.F .dek .more { font: 12px "IBM Plex Mono"; text-transform: uppercase; letter-spacing: .04em; color: var(--ink); border-bottom: 1px solid var(--rule); margin-left: 6px; cursor: pointer; }
+.F .dek .ai { font: 11px "IBM Plex Mono"; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border: 1px solid var(--rule); padding: 1px 6px; margin-right: 8px; vertical-align: 2px; }
+.F .dek .rest { display: none; } .F .dek.open .rest { display: inline; } .F .dek.open .more { display: none; }
+.F .pair { display: grid; grid-template-columns: 1fr 1.6fr; gap: 16px; margin-top: 18px; }
+.F .pair .takeaways { margin-top: 0; }
+.F .chartrow { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+.F .railov { margin-top: 22px; border-top: 2px solid var(--ink); padding-top: 10px; text-transform: none; letter-spacing: 0; }
+.F .railov .ovt { font-size: 13px; }
+.F .ph { background: repeating-linear-gradient(135deg, transparent 0 8px, var(--soft) 8px 9px); height: 150px; display:flex; align-items:center; justify-content:center; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing:.05em; }
+.F .tk .bt { font-weight: 600; }
+.F .src2 { font-size: 11px; color: var(--muted); margin-top: 8px; border-top: 1px solid var(--soft); padding-top: 6px; }
+.F .badge { font-size: 10.5px; border: 1px solid var(--rule); padding: 1px 6px; color: var(--muted); }
+
+</style></head><body>
+<div class="mock-bar"><b>Where does the topic overview go?</b>
+<div class="grp" id="tabs"></div><span class="sp"></span>
+<div class="grp"><button id="lt" class="on">Light</button><button id="dk">Dark</button></div></div>
+<div id="dirs"></div>
+<script>
+const K = {"months": ["2021-05", "2021-06", "2021-07", "2021-08", "2021-09", "2021-10", "2021-11", "2021-12", "2022-01", "2022-02", "2022-03", "2022-04", "2022-05", "2022-06", "2022-07", "2022-08", "2022-09", "2022-10", "2022-11", "2022-12", "2023-01", "2023-02", "2023-03", "2023-04", "2023-05", "2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2023-12", "2024-01", "2024-02", "2024-03", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2024-10", "2024-11", "2024-12", "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "hi": [100.0, 99.1, 89.3, 82.0, 93.7, 104.3, 110.8, 100.3, 95.1, 90.5, 94.7, 83.2, 86.7, 81.3, 90.0, 87.5, 94.1, 85.7, 82.7, 69.3, 70.7, 68.8, 72.4, 73.8, 67.0, 62.5, 63.4, 64.7, 66.5, 64.1, 66.2, 64.8, 55.8, 59.9, 65.2, 68.9, 65.2, 63.1, 70.7, 78.5, 80.3, 73.4, 64.3, 58.4, 55.9, 57.0, 55.4, 54.9, 53.4, 57.8, 56.4, 55.1, 48.7, 47.3, 46.6, 48.8, 53.8, 55.9, 60.5, 57.5, 61.4], "gi": [100.0, 101.6, 105.0, 111.9, 111.4, 100.0, 90.4, 83.0, 89.0, 95.6, 105.5, 106.0, 102.5, 95.7, 94.1, 95.2, 97.4, 95.5, 88.7, 84.3, 89.2, 97.5, 104.8, 105.1, 108.1, 112.9, 122.0, 123.9, 120.0, 110.7, 101.2, 95.3, 94.9, 101.1, 107.4, 110.5, 106.8, 101.4, 98.8, 99.7, 100.8, 97.3, 89.7, 83.9, 84.9, 93.1, 97.2, 93.9, 87.8, 84.7, 85.8, 87.0, 86.3, 83.6, 78.0, 76.0, 77.6, 82.9, 84.3, 81.5, 77.9], "hn_g": -0.38649553220024024, "gh_g": -0.22060308002539497, "ratio": 0.7871527999106662, "typ_ratio": 1.4721241382738566, "hs": [251, 188], "gr": [2120, 2131], "nrepos": 10636, "cohorts": [[2016, 685, 309], [2017, 1182, 531], [2018, 1504, 685], [2019, 1815, 753], [2020, 1900, 736], [2021, 1644, 730], [2022, 1733, 703], [2023, 1651, 640], [2024, 1418, 401], [2025, 1392, 95], [2026, 593, 0]], "typ_keep": {"2016": 0.3911290322580645, "2017": 0.3362637362637363, "2018": 0.33728776346604217, "2019": 0.33482142857142855, "2020": 0.30572195468540303, "2021": 0.2969234156365178, "2022": 0.2574132104454685, "2023": 0.2357843137254902, "2024": 0.18417413598191215, "2025": 0.04736024844720497, "2026": 0.0}, "top": [["networkservicemesh/deployments-k8s", 0.015530551837877868], ["hashicorp/consul-k8s", 0.015221928544366653], ["kubernetes/website", 0.010792848010127028], ["nginx/kubernetes-ingress", 0.010623964561377552], ["szinn/k8s-homelab", 0.00950455125948942], ["kubernetes/kubernetes", 0.00943430770115999]], "top_share": 0.015530551837877868, "overview": "Kubernetes (often abbreviated k8s) is an open-source system for deploying, scaling, and managing containerized applications across clusters of servers. Organizations use it to automate tasks such as scheduling workloads, routing network traffic, rolling out updates, and restarting failed services. It originated at Google and is now maintained under the Cloud Native Computing Foundation, and it runs both on cloud providers and on company-owned hardware."};
+const OPTS = [
+ { id: "O1", name: "1 · Appendix", rec: false,
+   what: "As in mockup F: the overview becomes section 06, after the exhibits. The chart runs full width.",
+   pros: ["Takeaways and exhibits lead; nothing competes with them", "The AI-written text sits far from the rule-written takeaways"],
+   cons: ["A visitor who doesn't know the topic (Zephyr? Iceberg?) reads the data before learning what it is", "Most visitors never scroll that far"],
+   phone: "Same order, at the bottom." },
+ { id: "O2", name: "2 · Beside the chart", rec: false,
+   what: "Today's spot: Exhibit 01 takes two-thirds of the width and the overview card sits to its right.",
+   pros: ["Familiar: the Dec 11 layout", "Context sits next to the line it explains"],
+   cons: ["The main chart shrinks to two-thirds width, so callouts get cramped", "Two different kinds of text (AI and rules) sit side by side at the top of the report"],
+   phone: "The overview stacks above the chart, as today." },
+ { id: "O3", name: "3 · Standfirst under the title", rec: true,
+   what: "The overview's first sentence becomes a one-line standfirst (the subtitle under a report's headline), with More to open the rest. Its source shows as a small tag.",
+   pros: ["Context first, in one line, then the data: how a report opens", "The chart stays full width", "Clearly labeled, and apart from the takeaways box"],
+   cons: ["Only the first sentence shows until More is clicked", "For typed searches the AI text arrives a moment after the page, so the line needs a reserved height"],
+   phone: "Same place: under the topic name, first sentence only." },
+ { id: "O4", name: "4 · Paired with the takeaways", rec: false,
+   what: "One row: \"What it is\" (the overview) on the left, \"Key takeaways\" (written from the numbers) on the right.",
+   pros: ["Reads like a report's executive summary: background, then findings", "Shows the difference between what the topic is and what the data says"],
+   cons: ["The takeaways box narrows, so each takeaway wraps to more lines", "Pushes Exhibit 01 further down the page"],
+   phone: "Stacks: What it is, then Key takeaways." },
+ { id: "O5", name: "5 · In the rail", rec: false,
+   what: "The contents rail holds the overview under its section list, pinned while you scroll.",
+   pros: ["Always visible, never pushes the report down", "Uses the rail's empty space below the contents"],
+   cons: ["The rail is narrow (180px), so the text runs long and small", "The rail is hidden on phones, so the overview needs a second home there"],
+   phone: "Rail hidden: the overview falls back to option 3's standfirst." }];
+
+const fmtG = v => (v >= 0 ? "+" : "−") + Math.abs(Math.round(v * 100)) + "%";
+const mon = m => new Date(m + "-15T12:00").toLocaleString("en", { month: "short" }) + " " + m.slice(0, 4);
+const PAL = { light: { talk: "#D37E01", build: "#6263E4", talkT: "#9A5A00", buildT: "#4943C1", ink: "#121417", grid: "#DCE0E1", lab: "#59606A", panel: "#FFFFFF", rib: .16 },
+              dark:  { talk: "#D37E01", build: "#7575E9", talkT: "#D37E01", buildT: "#7D7EF3", ink: "#E6EAEC", grid: "#2A3135", lab: "#9AA3AA", panel: "#171B1E", rib: .16 } };
+const firstSentence = K.overview.split(/(?<=\.)\s/)[0], rest = K.overview.slice(firstSentence.length);
+const keep23 = K.cohorts.find(c => c[0] === 2023), share23 = keep23[2] / keep23[1];
+const top6 = K.top.reduce((a, r) => a + r[1], 0);
+
+function lineChart(el, o) {
+  const W = o.w, H = o.h, m = { l: 40, r: 64, t: 16, b: 26 }, n = o.months.length, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const all = o.series.flatMap(s => s.vals); let lo = Math.min(...all, 100), hi = Math.max(...all, 100); const pad = (hi - lo) * .08; lo -= pad; hi += pad;
+  const x = i => m.l + i / (n - 1) * iw, y = v => m.t + (1 - (v - lo) / (hi - lo)) * ih;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;overflow:visible" font-family="IBM Plex Mono" font-size="11">`;
+  for (let v = Math.ceil(lo / 20) * 20; v <= hi; v += 20) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 100 ? "#9AA0A6" : o.P.grid}"/><text x="${m.l - 8}" y="${y(v) + 4}" fill="${o.P.lab}" text-anchor="end">${v}</text>`;
+  o.months.forEach((mm, i) => { if (mm.endsWith("-01")) s += `<text x="${x(i) + 3}" y="${H - 8}" fill="${o.P.lab}">${mm.slice(0, 4)}</text><line x1="${x(i)}" x2="${x(i)}" y1="${H - m.b}" y2="${H - m.b + 4}" stroke="${o.P.lab}"/>`; });
+  const [a, b] = o.series;
+  for (let i = 0; i < n - 1; i++) { const ah = (a.vals[i] + a.vals[i + 1]) > (b.vals[i] + b.vals[i + 1]) ? a : b;
+    s += `<polygon points="${x(i)},${y(a.vals[i])} ${x(i + 1)},${y(a.vals[i + 1])} ${x(i + 1)},${y(b.vals[i + 1])} ${x(i)},${y(b.vals[i])}" fill="${ah.c}" fill-opacity="${o.P.rib}"/>`; }
+  o.series.forEach(se => { s += `<polyline points="${se.vals.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" ")}" fill="none" stroke="${se.c}" stroke-width="2"/>`;
+    const L = se.vals.length - 1; s += `<circle cx="${x(L)}" cy="${y(se.vals[L])}" r="3" fill="${se.c}"/><text x="${x(L) + 7}" y="${y(se.vals[L]) + se.dy + 4}" fill="${se.tc}" font-weight="600">${se.label} ${Math.round(se.vals[L])}</text>`; });
+  (o.notes || []).forEach(nt => { const se = o.series[nt.s], v = se.vals[nt.i], px = x(nt.i), py = y(v), bx = px + nt.dx, by = py + nt.dy, tw = nt.text.length * 6.8 + 14;
+    s += `<line x1="${px}" y1="${py}" x2="${bx}" y2="${by}" stroke="${se.c}"/><circle cx="${px}" cy="${py}" r="3.5" fill="${se.c}"/><rect x="${bx}" y="${by - 10.5}" width="${tw}" height="21" fill="${o.P.panel}" stroke="${se.c}"/><text x="${bx + 7}" y="${by + 4}" fill="${se.tc}" font-weight="500">${nt.text}</text>`; });
+  el.innerHTML = s + "</svg>";
+}
+function stuckBars(P) {
+  const ys = K.cohorts.filter(c => c[0] >= 2016 && c[0] <= 2025), W = 380, H = 150, bw = (W - 8) / ys.length, y = v => 14 + (1 - v / .6) * (H - 34);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" font-family="IBM Plex Mono" font-size="10.5">`;
+  ys.forEach((c, i) => { const x0 = 4 + i * bw + bw * .18, w = bw * .64, sh = c[2] / c[1], t = K.typ_keep[c[0]];
+    if (c[0] <= 2023) { s += `<rect x="${x0}" y="${y(sh)}" width="${w}" height="${y(0) - y(sh)}" fill="${P.build}" opacity="${c[0] === 2023 ? 1 : .55}"/><line x1="${x0 - 3}" x2="${x0 + w + 3}" y1="${y(t)}" y2="${y(t)}" stroke="${P.ink}" stroke-width="2"/>`;
+      if (c[0] === 2023) s += `<text x="${x0 + w / 2}" y="${y(sh) - 5}" text-anchor="middle" fill="${P.buildT}" font-weight="600">${Math.round(sh * 100)}%</text>`; }
+    else s += `<text x="${x0 + w / 2}" y="${y(.05)}" text-anchor="middle" fill="${P.lab}" font-size="9">soon</text>`;
+    s += `<text x="${x0 + w / 2}" y="${H - 5}" text-anchor="middle" fill="${P.lab}">${String(c[0]).slice(2)}</text>`; });
+  return s + `<line x1="4" x2="${W - 4}" y1="${y(0)}" y2="${y(0)}" stroke="${P.lab}"/></svg>`;
+}
+function whoBars(P) {
+  let h = ""; K.top.forEach(([nm, sh]) => { h += `<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:7px"><span>${nm}</span><span>${(sh * 100).toFixed(1)}%</span></div><div style="height:5px;background:var(--soft);margin-top:2px"><div style="height:5px;width:${sh * 100 * 12}%;background:${P.build}"></div></div>`; });
+  return h + `<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:9px;color:var(--muted)"><span>Everyone else (${(K.nrepos - 6).toLocaleString()} repos)</span><span>${Math.round((1 - top6) * 100)}%</span></div>`;
+}
+const TITLE = "Building has stayed ahead of talk since Feb 2022";
+const TK = [
+  `Since May 2021, talk's share of Hacker News fell <span class="tt">${Math.round(-K.hn_g * 100)}%</span> and building's share of GitHub fell <span class="bt">${Math.round(-K.gh_g * 100)}%</span>, so building did ${(1 / K.ratio).toFixed(1)}× better than talk (typical topic: talk did ${K.typ_ratio.toFixed(1)}× better).`,
+  `<span class="bt">${Math.round(share23 * 100)}%</span> of the repos started in 2023 were still active a year later (typical topic: ${Math.round(K.typ_keep[2023] * 100)}%).`,
+  `The biggest repo holds ${(K.top[0][1] * 100).toFixed(1)}% of matched pushes and the top six ${Math.round(top6 * 100)}%, across ${K.nrepos.toLocaleString()} repos.`];
+const meters = () => `<div class="meters">
+  <div class="meter"><div class="k">Hacker News growth</div><div class="v tt">${fmtG(K.hn_g)}</div><div class="n">${K.hs[0]} → ${K.hs[1]} stories (3-mo)</div></div>
+  <div class="meter"><div class="k">GitHub growth</div><div class="v bt">${fmtG(K.gh_g)}</div><div class="n">${K.gr[0].toLocaleString()} → ${K.gr[1].toLocaleString()} repos (3-mo)</div></div>
+  <div class="meter"><div class="k">Talk vs. building</div><div class="v">${K.ratio.toFixed(2)}×</div><div class="n">Typical topic, same dates: ${K.typ_ratio.toFixed(2)}×</div></div>
+  <div class="meter"><div class="k">Repos that stuck · 2023</div><div class="v bt">${Math.round(share23 * 100)}%</div><div class="n">Typical topic: ${Math.round(K.typ_keep[2023] * 100)}%</div></div></div>`;
+const takeaways = () => `<div class="takeaways"><div class="hd"><span>Key takeaways</span><span>Written from the numbers below</span></div>${TK.map((t, i) => `<div class="tk"><span class="no">${String(i + 1).padStart(2, "0")}</span><span>${t}</span></div>`).join("")}</div>`;
+const SRC = `<div class="src2">Source: Hacker News (Algolia) · GitHub pushes (GH Archive) · automated repos left out · Buzz vs. Build analysis</div>`;
+const ex1 = (id) => `<div class="exl">Exhibit 01 · Trend</div><div class="exbox"><h3>${TITLE}</h3><div class="k">Index (May 2021 = 100) · 3-month average share of all Hacker News stories and all GitHub pushes</div><div id="${id}"></div>${SRC}</div>`;
+const ovCard = (title) => `<div class="ovbox"><div class="ovk"><span>${title}</span><span class="badge">Written for Buzz vs. Build</span></div><p class="ovt">${K.overview}</p></div>`;
+const rest2 = () => `<div class="two"><div><div class="exl">Exhibit 02 · Did it stick</div><div class="exbox"><h3>Repos that stuck, by start year</h3><div class="k">New repos still pushing a year later. Tick = typical topic.</div>${"__STUCK__"}${SRC.replace("Hacker News (Algolia) · ", "")}</div></div>
+  <div><div class="exl">Exhibit 03 · Who builds it</div><div class="exbox"><h3>Who's building with it</h3><div class="k">Share of matched pushes, May 2021 – May 2026, top 6 repos</div>${"__WHO__"}${SRC.replace("Hacker News (Algolia) · ", "")}</div></div></div>
+  <div class="two"><div><div class="exl">Exhibit 04 · Against the typical topic</div><div class="exbox"><div class="ph">Talk vs. building against the typical topic (today's chart)</div></div></div>
+  <div><div class="exl">Exhibit 05 · Projects</div><div class="exbox"><div class="ph">How many projects are building with it (today's chart)</div></div></div></div>`;
+const toc = (extra) => `<div class="toc"><div class="i on"><b>00</b>Takeaways</div><div class="i"><b>01</b>Trend</div><div class="i"><b>02</b>Did it stick</div><div class="i"><b>03</b>Who builds it</div><div class="i"><b>04</b>vs. Typical</div><div class="i"><b>05</b>Projects</div>${extra || ""}<div class="i"><b>${extra === "" ? "06" : "07"}</b>Method</div>${extra === undefined ? "" : ""}</div>`;
+const head = (dek) => `<div class="crumb"><a>← Categories</a> / Cloud &amp; Infrastructure</div>
+  <div class="ttl"><h2>Kubernetes</h2><div class="spec">QUERY kubernetes, k8s · MAY 2021 – MAY 2026</div><div class="ranges"><span>1Y</span><span>2Y</span><span>3Y</span><span class="on">5Y</span><span>10Y</span><span>ALL</span></div></div>${dek || ""}`;
+
+function body(o) {
+  const ovItem = `<div class="i"><b>06</b>Overview</div>`;
+  if (o.id === "O1") return `${toc(ovItem)}<div>${head()}${meters()}${takeaways()}${ex1(o.id + "-c")}${rest2()}<div class="exl">06 · Overview</div>${ovCard("About Kubernetes")}</div>`;
+  if (o.id === "O2") return `${toc()}<div>${head()}${meters()}${takeaways()}<div class="chartrow"><div>${ex1(o.id + "-c")}</div><div><div class="exl">Overview</div>${ovCard("About Kubernetes")}</div></div>${rest2()}</div>`;
+  if (o.id === "O3") return `${toc()}<div>${head(`<p class="dek"><span class="ai">About</span>${firstSentence}<span class="rest">${rest}</span><span class="more" onclick="this.parentNode.classList.add('open')">More ▾</span></p>`)}${meters()}${takeaways()}${ex1(o.id + "-c")}${rest2()}</div>`;
+  if (o.id === "O4") return `${toc()}<div>${head()}${meters()}<div class="pair">${ovCard("What it is")}${takeaways()}</div>${ex1(o.id + "-c")}${rest2()}</div>`;
+  if (o.id === "O5") return `<div class="toc"><div class="i on"><b>00</b>Takeaways</div><div class="i"><b>01</b>Trend</div><div class="i"><b>02</b>Did it stick</div><div class="i"><b>03</b>Who builds it</div><div class="i"><b>04</b>vs. Typical</div><div class="i"><b>05</b>Projects</div><div class="i"><b>06</b>Method</div><div class="railov"><div class="ovk"><span>About</span></div><p class="ovt">${K.overview}</p><div class="ovs">Written for Buzz vs. Build.</div></div></div><div>${head()}${meters()}${takeaways()}${ex1(o.id + "-c")}${rest2()}</div>`;
+}
+function render(mode) {
+  const P = PAL[mode], dirs = document.getElementById("dirs"); dirs.innerHTML = "";
+  OPTS.forEach(o => {
+    const sec = document.createElement("section"); sec.className = "dir" + (o.id === (window.cur || "O3") ? " on" : ""); sec.id = o.id;
+    sec.innerHTML = `<div class="mock-note"><h2>${o.name}${o.rec ? " · recommended" : ""}</h2><div>${o.what}</div><div class="cols">
+      <div><h4>Pros</h4><ul>${o.pros.map(p => `<li>${p}</li>`).join("")}</ul></div><div><h4>Cons</h4><ul>${o.cons.map(p => `<li>${p}</li>`).join("")}</ul></div>
+      <div><h4>On phones</h4>${o.phone}</div><div><h4>Same in every option</h4>Real Kubernetes numbers, May 2021 – May 2026 (the year-over-year 5Y). Title and takeaways written by the spike's rules; no callouts, because neither peak clears the 1.25× rule.</div></div></div>
+      <div class="mock-cap">Topic page · ${mode}</div>
+      <div class="frame A F${mode === "dark" ? " dk" : ""}"><nav><span class="logo"><i></i><i></i>Buzz vs. Build</span><a>Home</a><a class="on">Categories</a><a>Our data</a><span class="r">HN + GitHub · Jan 2015 – May 2026</span></nav>
+      <div class="rep">${body(o).replace(/__STUCK__/g, stuckBars(P)).replace(/__WHO__/g, whoBars(P))}</div></div>`;
+    dirs.appendChild(sec);
+    const w = o.id === "O2" ? 620 : 900;
+    lineChart(document.getElementById(o.id + "-c"), { P, w, h: 320, months: K.months,
+      series: [{ vals: K.hi, c: P.talk, tc: P.talkT, label: "HN", dy: 9 }, { vals: K.gi, c: P.build, tc: P.buildT, label: "GH", dy: -7 }],
+      notes: [{ s: 1, i: 9, text: "Building ahead from Feb 2022", dx: 30, dy: -34 }] });
+  });
+}
+const tabs = document.getElementById("tabs");
+OPTS.forEach(o => { const b = document.createElement("button"); b.textContent = o.name + (o.rec ? " ★" : ""); b.dataset.id = o.id;
+  if (o.id === "O3") b.className = "on";
+  b.onclick = () => { window.cur = o.id; document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b)); document.querySelectorAll(".dir").forEach(d => d.classList.toggle("on", d.id === o.id)); };
+  tabs.appendChild(b); });
+let mode = "light";
+document.getElementById("lt").onclick = () => { mode = "light"; lt.className = "on"; dk.className = ""; render(mode); };
+document.getElementById("dk").onclick = () => { mode = "dark"; dk.className = "on"; lt.className = ""; render(mode); };
+render(mode);
+</script></body></html>
