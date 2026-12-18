@@ -560,16 +560,22 @@ def test_charts_use_plex_mono_and_transparent_backgrounds(sample_app):
         assert layout["font"]["family"].startswith('"IBM Plex Mono"')
 
 
-def write_categories(folder, rows):
-    """A hand-made category file in the sample folder, stamped with its build IDs."""
+def write_categories(folder, rows, patterns=None):
+    """A hand-made category file in the sample folder, stamped with its build IDs.
+
+    patterns: label → (talk_pattern, build_pattern), the Past-year patterns Home's
+    findings read; other rows have none."""
     from core.browse import TopicRow
     from core.momentum import Cuts
     from core.search import open_data
     from pipeline.build_categories import write_category_file
+    patterns = patterns or {}
     full = [TopicRow(category=c, label=label, terms=terms, talk=talk, build=build,
                      talk_pct=pcts[0] if pcts else 0.5, build_pct=pcts[1] if pcts else 0.5,
                      stories_12m=200, repos_12m=200, signal=signal, best_preset=preset,
-                     talk_series=(0.1,) * 24, build_series=(0.2,) * 24)
+                     talk_series=(0.1,) * 24, build_series=(0.2,) * 24,
+                     talk_pattern=patterns.get(label, (None, None))[0],
+                     build_pattern=patterns.get(label, (None, None))[1])
             for c, label, terms, talk, build, signal, preset, *pcts in rows]
     cuts = Cuts(-0.43, -0.17, 0.19)
     write_category_file(open_data(folder), folder / "category_topics.parquet", full, cuts, cuts)
@@ -1236,7 +1242,50 @@ def test_our_data_says_owner_searches_are_labeled():
     assert "Searches by the site's owner are labeled so they can be left out." in our_data_text(87)
 
 
-# Dec 17 report structure, Task 7: takeaways and finding titles on the topic page.
+# Dec 17 report structure, Task 7: takeaways on the topic page, findings on Home.
+
+FINDINGS = {"ROS": (None, "high"), "SLAM": ("high", "high"), "Nav": (None, "low"),
+            "Lidar": (None, "high")}
+
+
+@pytest.fixture
+def findings_app(sample_app):
+    """The sample page with a category file whose four topics each have a Past-year pattern."""
+    import os
+    write_categories(Path(os.environ["BUZZ_VS_BUILD_DATA_DIR"]), FEATURED, FINDINGS)
+    return sample_app
+
+
+def test_home_shows_three_findings(findings_app):
+    at = findings_app.run()
+    assert not at.exception
+    page = html_text(at)
+    assert "Findings · May 2026 vs. May 2025" in page
+    assert "All 4 topics →" in links(at)
+    # The biggest gaps, one per category: ROS, SLAM, Nav (Lidar's gap is smaller).
+    assert [b.key for b in at.button if b.key and b.key.startswith("find_open_")] == [
+        "find_open_0", "find_open_1", "find_open_2"]
+    assert page.index("ROS: building grew faster than") < page.index("SLAM: talk and building both")
+    assert "Nav: building fell further than for 9 in 10 everyday tech topics" in page
+    assert "Lidar:" not in page
+    assert "Typical topic, same months: talk" in page
+
+
+def test_home_has_no_findings_without_patterns(browse_app):
+    at = browse_app.run()
+    assert not at.exception
+    assert "Findings ·" not in html_text(at)
+    assert not [b for b in at.button if b.key and b.key.startswith("find_open_")]
+
+
+def test_a_finding_opens_its_topic_over_the_past_year(findings_app):
+    at = findings_app.run()
+    at.button(key="find_open_0").click().run()                     # ROS
+    assert not at.exception
+    assert dict(at.query_params) == {"q": "ros", "range": "1y", "from": "home"}
+    assert at.selectbox(key="range_preset").value == "Past year"
+    assert logged()[-1]["source"] == "home_finding"
+
 
 def test_topic_page_shows_takeaways_and_the_report_titles(sample_app):
     import os

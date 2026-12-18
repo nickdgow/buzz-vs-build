@@ -179,6 +179,36 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .st-key-bvb-home [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) {{
   width: 100% !important; display: flex; justify-content: flex-start; margin-top: 1.5rem; }}
 .st-key-bvb-home [data-testid="stPageLink"] p {{ color: var(--bvb-build-text); font-weight: 500; }}
+/* Home's findings (Task 7): one ruled panel under the bar; a mono header with the All topics
+   link, a clickable row per finding (bvbtap-find-*), and a muted foot line. */
+.st-key-bvb-findings {{ margin-top: 1.6rem; gap: 0; background: var(--bvb-card);
+  border: 1px solid var(--bvb-ink); }}
+.st-key-bvb-findhead {{ justify-content: space-between; padding: 6px 12px;
+  border-bottom: 1px solid var(--bvb-ink); }}
+.bvb-fhead {{ font: 500 11px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--bvb-ink); }}
+.st-key-bvb-home .st-key-bvb-findhead [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) {{
+  width: auto !important; margin: 0; }}
+.st-key-bvb-findhead [data-testid="stPageLink"] p {{ font: 500 11px/1.3 {MONO}; letter-spacing: .04em;
+  text-transform: uppercase; }}
+.bvb-frow {{ display: grid; grid-template-columns: 44px minmax(0, 1fr) 140px auto; align-items: center;
+  gap: 10px; padding: 12px; border-bottom: 1px solid var(--bvb-line);
+  transition: background-color .15s; }}
+.bvb-frow-text {{ font: 600 1rem/1.4 {TEXT}; color: var(--bvb-ink); }}
+.bvb-frow-spark {{ width: 140px; height: 30px; display: block; }}
+.bvb-frow-vals {{ font: 400 12.5px/1.4 {MONO}; font-variant-numeric: tabular-nums;
+  text-align: right; white-space: nowrap; }}
+[class*="st-key-bvbtap-find"]:hover .bvb-frow,
+[class*="st-key-bvbtap-find"]:has(button:focus-visible) .bvb-frow {{
+  background: color-mix(in srgb, var(--bvb-ink) 5%, transparent); }}
+[class*="st-key-bvbtap-find"]:has(button:focus-visible) .bvb-frow {{
+  outline: 2px solid var(--bvb-ink); outline-offset: -2px; }}
+.stApp .bvb-ffoot {{ margin: 0; padding: 8px 12px; font: 400 .8rem/1.5 {TEXT}; color: var(--bvb-muted); }}
+@media (max-width: 640px) {{
+  .bvb-frow {{ grid-template-columns: 34px minmax(0, 1fr); }}
+  .bvb-frow-spark {{ display: none; }}
+  .bvb-frow-vals {{ grid-column: 2; text-align: left; }}
+}}
 /* The search bar: the box and its buttons read as one control. */
 [class*="st-key-bvb-bar-"] {{ background: var(--bvb-card); border: 2px solid var(--bvb-ink);
   border-radius: 0; padding: .45rem .5rem .45rem .6rem;

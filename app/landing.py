@@ -1,4 +1,4 @@
-"""Home's hero, the Categories grid, and the topic tables (Nov 10 split).
+"""Home's hero and findings, the Categories grid, and the topic tables (Nov 10 split).
 
 HTML builders plus the Streamlit blocks that place them. Every word comes from our
 own constants and the category file, and is escaped anyway.
@@ -7,12 +7,14 @@ own constants and the category file, and is escaped anyway.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 from html import escape
 
 import streamlit as st
 
 from app import view
-from core.browse import CategoryTile, TopicRow
+from core.browse import CategoryTile, Finding, TopicRow
+from core.metrics import add_months
 
 TAGLINE = "Is anyone actually building it?"   # Dec 17 instrument look
 LEDE = ("Type a technology. We measure how much Hacker News talks about it against how much "
@@ -101,3 +103,48 @@ def show_table(rows: list[TopicRow], show_category: bool,
             with st.container(key=f"bvbtap-row-{i}"):
                 st.html(row_html(row, show_category))
                 st.button(f"Open {row.label}", key=f"row_open_{i}", on_click=on_open, args=(row,))
+
+
+# Home's findings (Dec 17, spec "Home findings"): a ruled panel under the search bar.
+
+FINDINGS_RULE = ("A finding is shown only when it beats 9 in 10 everyday tech topics for three "
+                 "months running and rests on enough data.")
+
+
+def findings_title(end: date) -> str:
+    """The panel's header: the last month against the same month a year earlier."""
+    return f"Findings · {view.month_label(end)} vs. {view.month_label(add_months(end, -12))}"
+
+
+def findings_link(total: int) -> str:
+    """The header's link to every topic (`total` comes from the category file)."""
+    return f"All {total} topics →"
+
+
+def findings_foot_html(typical_talk: float, typical_build: float) -> str:
+    """The muted line under the rows: the typical topic's changes and when a finding shows."""
+    return ('<p class="bvb-ffoot">Typical topic, same months: talk '
+            f'<span class="bvb-talk">{view.format_growth(typical_talk)}</span>, building '
+            f'<span class="bvb-build">{view.format_growth(typical_build)}</span>. {FINDINGS_RULE}</p>')
+
+
+def show_findings(findings: list[Finding], typical_talk: float, typical_build: float, end: date,
+                  total: int, categories, on_open: Callable[[TopicRow], None]) -> None:
+    """The findings panel: header (with a link to `categories`, All topics), a clickable row
+    per finding, and the foot line. Draws nothing when there are no findings.
+
+    The panel is built in parts, not one HTML string: each row carries its own invisible
+    button (the tables' button-over-row), and the header link is a Streamlit page link.
+    """
+    if not findings:
+        return
+    with st.container(key="bvb-findings"):
+        with st.container(horizontal=True, vertical_alignment="center", key="bvb-findhead"):
+            st.html(f'<span class="bvb-fhead">{escape(findings_title(end))}</span>')
+            st.page_link(categories, label=findings_link(total), query_params={"cat": "all"})
+        for i, finding in enumerate(findings):
+            with st.container(key=f"bvbtap-find-{i}"):
+                st.html(view.finding_html(finding, i + 1))
+                st.button(f"Open {finding.row.label}", key=f"find_open_{i}", on_click=on_open,
+                          args=(finding.row,))
+        st.html(findings_foot_html(typical_talk, typical_build))

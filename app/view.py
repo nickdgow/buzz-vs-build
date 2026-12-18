@@ -20,6 +20,7 @@ from datetime import date, datetime
 import pandas as pd
 
 from app.style import LIGHT, PLOT_FONT
+from core.browse import Finding
 from core.metrics import add_months
 from core.query import parse_query
 from core.search import (CONCENTRATION, LAST_MONTH, MIN_MONTHS, MIN_NEW_REPOS,
@@ -1097,7 +1098,7 @@ def source_line(result: SearchResult, exhibit: str, market_terms: int = MARKET_T
     return "Source: " + " · ".join(sources)
 
 
-# The report's words (Dec 17, Task 7): the takeaways box and the chart callouts.
+# The report's words (Dec 17, Task 7): the takeaways box, Home's finding rows, callouts.
 
 SIDE_CLASS = {"talk": "bvb-talk", "build": "bvb-build"}
 
@@ -1121,6 +1122,18 @@ def takeaways_html(takeaways: tuple[Takeaway, ...]) -> str:
                    for i, t in enumerate(takeaways, 1))
     return ('<div class="bvb-tk"><div class="bvb-tk-hd"><span>KEY TAKEAWAYS</span>'
             f"<span>WRITTEN FROM THE NUMBERS BELOW</span></div>{rows}</div>")
+
+
+def finding_html(finding: Finding, number: int) -> str:
+    """One Home finding row: its badge, "{Topic}: {phrase}", 24 months of lines, and the
+    Past-year changes in the tiles' format (so they match the topic page exactly)."""
+    row = finding.row
+    lines = sparkline_img(row.talk_series, row.build_series, 140, 30, row.label,
+                          css_class="bvb-frow-spark")
+    return (f'<div class="bvb-frow">{_badge(number)}'
+            f'<span class="bvb-frow-text">{html.escape(row.label)}: {html.escape(finding.phrase)}</span>'
+            f'{lines}<span class="bvb-frow-vals"><span class="bvb-talk">Talk {format_growth(row.talk)}'
+            f'</span> · <span class="bvb-build">Build {format_growth(row.build)}</span></span></div>')
 
 
 CALLOUT_COLORS = {HN: LIGHT["talk"], GH: LIGHT["build"]}   # the chart's line colors, both modes

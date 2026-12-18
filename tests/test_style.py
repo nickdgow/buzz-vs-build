@@ -309,3 +309,15 @@ def test_takeaways_box_is_ruled_with_mono_header_and_square_badges():
     assert "background: var(--bvb-ink)" in badge[:badge.index("}")]
     # Callout boxes take the card color in either mode (Plotly can't read the mode).
     assert "g.annotation rect.bg { fill: var(--bvb-card)" in CSS
+
+
+def test_home_findings_panel_is_ruled_with_a_mono_header_and_clickable_rows():
+    from app.style import CSS
+    panel = CSS[CSS.index(".st-key-bvb-findings {"):]
+    assert "border: 1px solid var(--bvb-ink)" in panel[:panel.index("}")]
+    head = CSS[CSS.index(".bvb-fhead {"):]
+    head = head[:head.index("}")]
+    assert "IBM Plex Mono" in head and "uppercase" in head and "11px" in head
+    assert '[class*="st-key-bvbtap-find"]:hover .bvb-frow' in CSS
+    vals = CSS[CSS.index(".bvb-frow-vals {"):]
+    assert "tabular-nums" in vals[:vals.index("}")]

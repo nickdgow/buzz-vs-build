@@ -865,7 +865,7 @@ def test_standfirst_shows_the_first_sentence_and_hides_the_rest_behind_more():
     assert "More" not in short and fallback.text in short
 
 
-# Dec 17 report structure, Task 7: the takeaways box and chart callouts.
+# Dec 17 report structure, Task 7: the takeaways box, Home's finding rows, chart callouts.
 
 def test_takeaways_box_numbers_and_colors_each_takeaway():
     from app.view import takeaways_html
@@ -889,6 +889,36 @@ def test_takeaways_box_escapes_every_piece():
 def test_no_takeaways_no_box():
     from app.view import takeaways_html
     assert takeaways_html(()) == ""
+
+
+def finding(label="Vibe coding", talk=-0.42, build=2.24,
+            phrase="building grew faster than for 9 in 10 everyday tech topics"):
+    from core.browse import Finding, TopicRow
+    row = TopicRow(category="Agentic AI", label=label, terms=label.lower(), talk=talk, build=build,
+                   talk_pct=0.5, build_pct=0.99, stories_12m=300, repos_12m=900,
+                   signal="Building outpacing", best_preset="Past 2 years",
+                   talk_series=tuple(range(24)), build_series=tuple(range(24, 0, -1)),
+                   build_pattern="high")
+    return Finding(row, phrase)
+
+
+def test_finding_row_has_badge_sentence_lines_and_numbers():
+    from app.view import finding_html
+    html_text = finding_html(finding(), 1)
+    assert '<span class="bvb-no">01</span>' in html_text
+    assert ("Vibe coding: building grew faster than for 9 in 10 everyday tech topics"
+            in html_text)
+    assert "data:image/svg+xml;base64," in html_text                 # the 24-month lines
+    assert ('<span class="bvb-talk">Talk −42%</span> · <span class="bvb-build">Build +224%</span>'
+            in html_text)
+
+
+def test_finding_numbers_match_the_tiles_and_text_is_escaped():
+    from app.view import finding_html
+    big = finding_html(finding(label="<i>A</i>", build=12.346), 3)
+    assert "Build +1,235%" in big                                    # the tile's format, not "> +999%"
+    assert "<i>A</i>" not in big and "&lt;i&gt;A&lt;/i&gt;" in big
+    assert '<span class="bvb-no">03</span>' in big
 
 
 def test_callout_points_at_its_month_and_value_in_its_side_color():

@@ -28,7 +28,7 @@ from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ct
 
 from app import landing, owner, searchlog, style, view
 from core.browse import (SORTS, Browse, TopicRow, all_topics, browse_stamp, category_tiles,
-                         featured, load_browse, sort_rows)
+                         featured, home_findings, load_browse, sort_rows)
 from core import assist, overview
 from core.metrics import month_range
 from core.query import parse_query
@@ -581,6 +581,11 @@ def all_categories() -> None:
     st.query_params.pop("cat", None)
 
 
+def open_finding(row: TopicRow) -> None:
+    """A Home finding's click: the topic page over the past year, where its numbers match."""
+    request_topic(row.terms, "home_finding", "Past year", ("home", None))
+
+
 def open_row(row: TopicRow) -> None:
     """A table row's click: the topic page over the topic's best range."""
     cat = st.query_params.get("cat")
@@ -944,7 +949,8 @@ def show_assist(key: str, start: date, end: date) -> None:
 
 
 def home_page() -> None:
-    """Home (Nov 10): the tagline, one search bar, and a link to Categories. No charts."""
+    """Home (Nov 10): the tagline, one search bar, up to three findings (Dec 17), and a link
+    to Categories. No charts."""
     browse = page_browse(data_dir())
     if st.query_params.get("q"):             # an old-style link (/?q=...): open its topic page
         st.session_state[PENDING_SOURCE_KEY] = "link"
@@ -959,6 +965,8 @@ def home_page() -> None:
         show_bar(HOME_TERMS_KEY)
         show_assist(HOME_TERMS_KEY, st.session_state[START_KEY], st.session_state[END_KEY])
         if browse is not None:
+            landing.show_findings(home_findings(browse), browse.talk.median, browse.build.median,
+                                  LAST_MONTH, len(browse.rows), CATEGORIES, open_finding)
             count = len({row.category for row in browse.rows})
             label = f"Or browse {len(browse.rows)} topics in {count} categories →"
         else:
