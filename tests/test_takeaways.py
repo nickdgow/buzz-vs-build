@@ -237,9 +237,26 @@ def test_pieces_mark_the_sides():
 
 # side_patterns and pattern_phrase (shared with Home) ---------------------------------
 
-def test_side_patterns_skip_only_the_thin_side():
+def test_thin_talk_blocks_the_building_pattern_on_a_two_line_page():
+    # One gate everywhere: any thin flag on a two-line page blocks both sides.
     result = make_result(flat_then(150.0), flat_then(130.0), hn_start_stories=10)
-    assert side_patterns(result, REF) == (SidePattern("build", "high", result.gh_growth),)
+    assert side_patterns(result, REF) == ()
+    assert "9 in 10" not in plain(trend_takeaway(result, REF, False))
+
+
+def test_thin_repos_blocks_the_talk_pattern():
+    result = make_result(flat_then(150.0), flat_then(130.0), gh_start_repos=10)
+    assert side_patterns(result, REF) == ()
+    assert "9 in 10" not in plain(trend_takeaway(result, REF, False))
+
+
+def test_building_only_side_patterns_rate_building_alone():
+    # Talk is thin and extreme, building extreme: only building's pattern counts.
+    result = make_result(flat_then(300.0), flat_then(115.0), hn_start_stories=10)
+    assert side_patterns(result, REF, building=True) == (
+        SidePattern("build", "high", result.gh_growth),)
+    assert side_patterns(replace(result, gh_start_repos=10), REF, building=True) == ()
+    assert side_patterns(replace(result, top_repo_share=0.6), REF, building=True) == ()
 
 
 def test_side_patterns_blocked_by_missing_index_or_concentration():
@@ -314,6 +331,23 @@ def test_stick_pattern_needs_two_standard_errors():
     result = replace(STICK_BASE, cohorts=(Cohort(2023, 60, 18),))
     assert plain(stick_takeaway(result, REF, 2023)) == (
         "30% of the repos started in 2023 were still active a year later (typical topic: 24%).")
+
+
+def test_stick_no_pattern_on_thin_data():
+    # A qualifying cohort, but building rests on too few repos at the start.
+    result = replace(STICK_BASE, cohorts=(Cohort(2023, 200, 78),), gh_start_repos=10)
+    assert plain(stick_takeaway(result, REF, 2023)) == (
+        "39% of the repos started in 2023 were still active a year later (typical topic: 24%).")
+    thin_talk = replace(STICK_BASE, cohorts=(Cohort(2023, 200, 78),), hn_start_stories=10)
+    assert "9 in 10" not in plain(stick_takeaway(thin_talk, REF, 2023))
+
+
+def test_stick_building_only_ignores_thin_talk():
+    result = replace(STICK_BASE, cohorts=(Cohort(2023, 200, 78),), hn_start_stories=10)
+    assert plain(stick_takeaway(result, REF, 2023, building=True)).endswith(
+        " A bigger share stuck than for 9 in 10 everyday tech topics.")
+    thin = replace(result, gh_start_repos=10)
+    assert "9 in 10" not in plain(stick_takeaway(thin, REF, 2023, building=True))
 
 
 def test_stick_skips_years_with_too_few_new_repos():

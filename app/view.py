@@ -24,7 +24,8 @@ from core.query import parse_query
 from core.search import (CONCENTRATION, LAST_MONTH, MIN_MONTHS, MIN_NEW_REPOS,
                          MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch,
                          last_judged_year)
-from core.takeaways import GH, HN, WHO_TOP, ahead_runs, stuck_years  # moved Dec 17
+from core.takeaways import (GH, HN, WHO_TOP, ahead_runs, format_growth,  # moved Dec 17
+                            stuck_years)
 from core.verdict import evidence_reasons
 
 DASH = "—"
@@ -62,16 +63,6 @@ class Tile:
 def escape_markdown(text: str) -> str:
     """Text with Markdown and LaTeX characters backslash-escaped, so it shows as typed."""
     return _MARKDOWN.sub(r"\\\1", text)
-
-
-def format_growth(growth: float | None) -> str:
-    """A growth fraction as a signed whole percent (0.42 → '+42%'); '—' if None."""
-    if growth is None:
-        return DASH
-    percent = round(growth * 100)
-    if percent == 0:
-        return "0%"
-    return f"{'+' if percent > 0 else '−'}{abs(percent):,}%"
 
 
 def format_ratio(ratio: float | None) -> str:

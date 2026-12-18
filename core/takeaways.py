@@ -29,7 +29,6 @@ TOGETHER = 1.1               # talk ÷ building within 1/1.1 – 1.1: "moved abo
 STEADY = 5                   # a change under 5% either way "held about steady"
 PATTERN_TAIL = "for 9 in 10 everyday tech topics"
 STABLE_ENDS = 3              # the end month and the two before it
-SIDE_THIN = {"talk": "thin_hn", "build": "thin_repos"}
 SIDE_WORD = {"talk": "talk", "build": "building"}
 NUMBER_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 
@@ -90,9 +89,14 @@ def _percent(change: float) -> int:
     return abs(round(change * 100))
 
 
-def _signed(change: float) -> str:
-    """A change as a signed whole percent with a true minus ('+3%', '−39%', '0%')."""
-    percent = round(change * 100)
+def format_growth(growth: float | None) -> str:
+    """A growth fraction as a signed whole percent (0.42 → '+42%'); '—' if None.
+
+    The tiles use it too (app/view.py imports it), so a takeaway's number matches its tile.
+    """
+    if growth is None:
+        return "—"
+    percent = round(growth * 100)
     if percent == 0:
         return "0%"
     return f"{'+' if percent > 0 else '−'}{abs(percent):,}%"
@@ -153,21 +157,33 @@ def _growth(result: SearchResult, side: str) -> float | None:
     return result.hn_growth if side == "talk" else result.gh_growth
 
 
-def side_patterns(result: SearchResult, reference: Reference | None,
-                  sides: tuple[str, ...] = ("talk", "build")) -> tuple[SidePattern, ...]:
-    """The sides whose change is beyond 9 in 10 of the typical topic, stably, on solid data.
+def patterns_allowed(result: SearchResult, building: bool = False) -> bool:
+    """The one thin-data gate for every pattern (trend and stick, topic page and Home).
 
-    A side is skipped when its own thin flag is set (thin_hn, thin_repos);
-    missing_index or concentrated blocks both. Home uses this exact test, so a Home
-    finding is always repeated on its topic page.
+    Two-line pages: no evidence_reasons at all. Building-only pages are rated on
+    building alone: no thin_repos, no concentrated, and a GitHub index at the start.
     """
     reasons = set(evidence_reasons(result))
-    if {"missing_index", "concentrated"} & reasons:
+    if not building:
+        return bool(result.months) and not reasons
+    return (bool(result.months) and result.months[0].gh_index is not None
+            and not {"thin_repos", "concentrated"} & reasons)
+
+
+def side_patterns(result: SearchResult, reference: Reference | None,
+                  building: bool = False) -> tuple[SidePattern, ...]:
+    """The sides whose change is beyond 9 in 10 of the typical topic, stably, on solid data.
+
+    Gated by patterns_allowed; on building-only pages (`building`) only building is
+    considered. Home uses this exact test with the same flag, so a Home finding is
+    always repeated on its topic page.
+    """
+    if not patterns_allowed(result, building):
         return ()
     patterns = []
-    for side in sides:
+    for side in ("build",) if building else ("talk", "build"):
         growth = _growth(result, side)
-        if SIDE_THIN[side] in reasons or growth is None:
+        if growth is None:
             continue
         direction = _stable_direction(result, reference, side)
         if direction is not None:
@@ -228,7 +244,7 @@ def _side_text(result: SearchResult, side: str, thin: bool) -> Takeaway:
     change = _growth(result, side)
     subject = f"{word}'s share of {HN if side == 'talk' else GH}"
     if _percent(change) < STEADY:
-        return ((f"{subject} held about steady (", None), (_signed(change), side), (")", None))
+        return ((f"{subject} held about steady (", None), (format_growth(change), side), (")", None))
     verb = "rose" if change > 0 else "fell"
     return ((f"{subject} {verb} ", None), (f"{_percent(change):,}%", side))
 
@@ -276,8 +292,7 @@ def _two_line_trend(result: SearchResult, reference: Reference | None) -> Takeaw
         pieces.append((".", None))
     else:
         pieces.extend(_comparison(result, reference))
-    if not reasons:                    # a pattern only when nothing at all is thin
-        pieces.extend(_pattern_sentences(side_patterns(result, reference)))
+    pieces.extend(_pattern_sentences(side_patterns(result, reference)))
     return tuple(pieces)
 
 
@@ -298,18 +313,11 @@ def _building_only_trend(result: SearchResult, reference: Reference | None) -> T
         pieces.append((since, None))
         typical = typical_building_growth(result, reference)
         if typical is not None:
-            pieces.append((f" (typical topic: {_signed(typical)})", None))
+            pieces.append((f" (typical topic: {format_growth(typical)})", None))
         pieces.append((".", None))
     pieces.append((f" Hacker News talk is too thin to compare ({stories:,} "
                    f"{'story' if stories == 1 else 'stories'} in this range).", None))
-    reasons = set(evidence_reasons(result))
-    # Building-only pages are rated on building alone: talk's thinness (or a missing
-    # HN index) doesn't block building's pattern, but thin repos or one big repo does.
-    if change is not None and not {"thin_repos", "concentrated"} & reasons \
-            and result.months and result.months[0].gh_index is not None:
-        direction = _stable_direction(result, reference, "build")
-        if direction is not None:
-            pieces.extend(_pattern_sentences((SidePattern("build", direction, change),)))
+    pieces.extend(_pattern_sentences(side_patterns(result, reference, building=True)))
     return tuple(pieces)
 
 
@@ -325,13 +333,15 @@ def trend_takeaway(result: SearchResult, reference: Reference | None,
 # Takeaway 02: did it stick -----------------------------------------------------------
 
 def stick_takeaway(result: SearchResult, reference: Reference | None,
-                   last_judged: int) -> Takeaway | None:
+                   last_judged: int, *, building: bool = False) -> Takeaway | None:
     """Takeaway 02: the newest judged start year's share of repos still active a year later.
 
     The year is the one the Repos that stuck tile reports (in the range, judged, with
     MIN_NEW_REPOS new repos). A pattern needs the share beyond 9 in 10 of the typical
     topic's and at least 2 standard errors (√(p(1−p)/n)) from its median; cohorts don't
-    move with the end month, so there's no stability check. None without a judged year.
+    move with the end month, so there's no stability check. The pattern passes the same
+    thin-data gate as the trend (patterns_allowed, with the page's `building` flag).
+    None without a judged year.
     """
     cohorts = {c.year: c for c in result.cohorts}
     years = [year for year in stuck_years(result)
@@ -351,7 +361,8 @@ def stick_takeaway(result: SearchResult, reference: Reference | None,
     others = typical_keep_shares(result, reference, cohort.year)
     direction = beyond(share, others)
     error = math.sqrt(share * (1 - share) / cohort.new_repos)
-    if direction is not None and abs(share - median(others)) >= 2 * error:
+    if (direction is not None and patterns_allowed(result, building)
+            and abs(share - median(others)) >= 2 * error):
         size = "bigger" if direction == "high" else "smaller"
         pieces.append((f" A {size} share stuck than {PATTERN_TAIL}.", None))
     return tuple(pieces)
