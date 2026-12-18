@@ -455,7 +455,7 @@ def test_each_new_search_is_logged_once(sample_app):
     entries = logged()
     assert [(e["terms"], e["source"], e["automated"]) for e in entries] == [
         ("ros", "typed", False), ("ros", "typed", True)]
-    assert entries[0]["start"] == "2021-06" and entries[0]["end"] == "2026-05"
+    assert entries[0]["start"] == "2021-05" and entries[0]["end"] == "2026-05"
 
 
 def test_assist_searches_are_logged_as_assist(assist_app):
@@ -855,7 +855,7 @@ def test_home_search_opens_the_topic_page_with_its_address(sample_app):
     assert dict(at.query_params) == {"q": "ros", "range": "5y", "from": "home"}
     assert [box.label for box in at.selectbox] == ["Time range"]
     assert at.selectbox(key="range_preset").value == "Past 5 years"
-    assert any(c.value == "Jun 2021 – May 2026" for c in at.caption)
+    assert any(c.value == "May 2021 – May 2026" for c in at.caption)
     assert links(at) == ["← Home"] and "back_home" not in [b.key for b in at.button]
     assert not at.get("button_group")                              # the chips are gone
 
@@ -884,7 +884,7 @@ def test_a_preset_updates_the_range_and_the_address(sample_app):
     at = sample_app.run()
     at.text_input[0].input("ros").run()
     at.selectbox(key="range_preset").set_value("Past year").run()
-    assert (at.session_state["start"], at.session_state["end"]) == (date(2025, 6, 1), date(2026, 5, 1))
+    assert (at.session_state["start"], at.session_state["end"]) == (date(2025, 5, 1), date(2026, 5, 1))
     assert at.query_params["range"] == "1y"
     at.selectbox(key="range_preset").set_value("All (since 2015)").run()
     assert at.session_state["start"] == date(2015, 1, 1) and at.query_params["range"] == "all"

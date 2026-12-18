@@ -289,12 +289,12 @@ def test_preset_names_carry_no_verdict_notes():
                                    "Past 10 years", "All (since 2015)"]
 
 
-def test_presets_count_back_from_the_last_month():
+def test_preset_ranges_are_year_over_year():
     from app.view import preset_range
     first, last = date(2015, 1, 1), date(2026, 5, 1)
-    assert preset_range("Past year", first, last) == (date(2025, 6, 1), last)
-    assert preset_range("Past 3 years", first, last) == (date(2023, 6, 1), last)
-    assert preset_range("Past 5 years", first, last) == (date(2021, 6, 1), last)
+    assert preset_range("Past year", first, last) == (date(2025, 5, 1), last)
+    assert preset_range("Past 3 years", first, last) == (date(2023, 5, 1), last)
+    assert preset_range("Past 5 years", first, last) == (date(2021, 5, 1), last)
     assert preset_range("All (since 2015)", first, last) == (first, last)
     # Never before the first month of data.
     assert preset_range("Past 10 years", date(2018, 1, 1), last) == (date(2018, 1, 1), last)
@@ -581,7 +581,7 @@ def test_malformed_address_falls_back_to_5_years(params):
 
 def test_preset_for_names_the_matching_preset():
     from app.view import CUSTOM, preset_for
-    assert preset_for(date(2021, 6, 1), LAST, FIRST, LAST) == "Past 5 years"
+    assert preset_for(date(2021, 5, 1), LAST, FIRST, LAST) == "Past 5 years"
     assert preset_for(date(2020, 1, 1), date(2020, 6, 1), FIRST, LAST) == CUSTOM
 
 

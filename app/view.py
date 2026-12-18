@@ -135,9 +135,9 @@ def window_label(end: date) -> str:
 
 
 def preset_range(preset: str, first: date, last: date) -> tuple[date, date]:
-    """A preset's (start, end): the last N months of data, or all of it."""
+    """A preset's (start, end): the same month N months back through the last month (N months of change), or all of it."""
     months = RANGE_PRESETS[preset]
-    start = first if months is None else max(first, add_months(last, -(months - 1)))
+    start = first if months is None else max(first, add_months(last, -months))
     return start, last
 
 
