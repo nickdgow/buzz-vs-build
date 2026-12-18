@@ -21,14 +21,14 @@ import pandas as pd
 from app.style import LIGHT
 from core.metrics import add_months
 from core.query import parse_query
-from core.search import (COHORT_START, CONCENTRATION, LAST_MONTH, MIN_MONTHS, MIN_NEW_REPOS,
+from core.search import (CONCENTRATION, LAST_MONTH, MIN_MONTHS, MIN_NEW_REPOS,
                          MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch,
                          last_judged_year)
+from core.takeaways import GH, HN, WHO_TOP, ahead_runs, stuck_years  # moved Dec 17
 from core.verdict import evidence_reasons
 
 DASH = "—"
 NO_MATCHES = "No matches."
-HN, GH = "Hacker News", "GitHub"
 # The buzz chart's legend names what each line counts (Dec 3 feedback).
 LEGEND = {HN: "Hacker News stories", GH: "GitHub pushes"}
 # One-click searches for first-time visitors, each with its time range (chosen
@@ -494,31 +494,6 @@ Searches by the site's owner are labeled so they can be left out.
 """
 
 
-def ahead_runs(talk: list[float], build: list[float]) -> list[tuple[int, int, str]]:
-    """Runs of months where one line is above the other: (first, last, leader), leader HN or GH.
-
-    The main chart shades each run in its leader's color (Dec 17). Each run after the
-    first starts at the previous run's last month, so the shading has no gaps where the
-    lines cross. A tie stays with the side that led before it; ties at the very start
-    go to the first side that leads. Empty if a line is missing, the two differ in
-    length, or they tie everywhere.
-    """
-    if not talk or len(talk) != len(build):
-        return []
-    leaders: list[str | None] = [HN if t > b else GH if b > t else None for t, b in zip(talk, build)]
-    first = next((leader for leader in leaders if leader), None)
-    if first is None:
-        return []
-    runs: list[tuple[int, int, str]] = []
-    current, start = first, 0
-    for i, leader in enumerate(leaders):
-        if leader and leader != current:
-            runs.append((start, i - 1, current))
-            current, start = leader, i - 1
-    runs.append((start, len(leaders) - 1, current))
-    return runs
-
-
 def lead_segments(months: list, talk: list[float], build: list[float]
                   ) -> list[tuple[list, list[float], list[float], str]]:
     """The shading's pieces: (months, talk, building, leader) per run of ahead_runs.
@@ -740,7 +715,6 @@ VS_TYPICAL_CAPTION = ("Each month: above the line, talk is ahead of the typical 
                       "same dates; below it, building is. Gaps are months with no matched stories.")
 PROJECTS_CAPTION = "Repos with pushes in the past 3 months, month by month: {first} → {last}."
 WHO_CAPTION = "Share of matched GitHub pushes, {start} – {end}. The top {k} of {n} repos hold {share}."
-WHO_TOP = 6
 
 
 def vs_typical_rows(result: SearchResult, typical: dict[date, float]) -> pd.DataFrame | None:
@@ -952,13 +926,6 @@ class StuckTile:
     value: str
     caption: str
     columns: tuple[StuckColumn, ...]
-
-
-def stuck_years(result: SearchResult) -> list[int]:
-    """The start years in the range, from 2016, leaving out a final year the data only
-    partly covers (2026 in data through May)."""
-    last = result.end.year if result.end.month == 12 else result.end.year - 1
-    return list(range(max(result.start.year, COHORT_START.year), last + 1))
 
 
 def stuck_tile(result: SearchResult, typical: dict[int, float],

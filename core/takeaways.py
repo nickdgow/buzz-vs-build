@@ -1,0 +1,386 @@
+"""The report's takeaways, written by fixed rules from the numbers (no AI).
+
+Spec: docs/specs/2026-12-17-report-structure-design.md ("Shared terms", "Takeaway
+01/02/03"). A sentence must never overstate: a pattern ("… than for 9 in 10 everyday
+tech topics") is named only when the data isn't thin, the side is beyond 9 in 10 of
+the typical topic, and it stays so for ranges ending 1 and 2 months earlier.
+
+Pure functions: no Streamlit, no database. A takeaway is a tuple of pieces, each
+(text, side) with side None, "talk" or "build"; the page escapes every text and
+colors the talk and building pieces.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from datetime import date
+from statistics import median
+
+from core.momentum import beyond
+from core.search import (COHORT_START, CONCENTRATION, MIN_NEW_REPOS, MIN_REPOS, MIN_STORIES,
+                         MonthRow, SearchResult)
+from core.verdict import (Reference, evidence_reasons, typical_building_growth, typical_changes,
+                          typical_keep_shares, typical_ratio, typical_retention)
+
+HN, GH = "Hacker News", "GitHub"
+WHO_TOP = 6                  # repos named in "Who's building with it" (and "the top six")
+TOGETHER = 1.1               # talk ÷ building within 1/1.1 – 1.1: "moved about together"
+STEADY = 5                   # a change under 5% either way "held about steady"
+PATTERN_TAIL = "for 9 in 10 everyday tech topics"
+STABLE_ENDS = 3              # the end month and the two before it
+SIDE_THIN = {"talk": "thin_hn", "build": "thin_repos"}
+SIDE_WORD = {"talk": "talk", "build": "building"}
+NUMBER_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+
+Piece = tuple[str, str | None]
+Takeaway = tuple[Piece, ...]
+
+
+@dataclass(frozen=True)
+class SidePattern:
+    """One side beyond 9 in 10 of the typical topic, stable over three end months."""
+
+    side: str        # "talk" | "build"
+    direction: str   # "high" | "low"
+    change: float    # the side's change in share over the range (the tile's number)
+
+
+def ahead_runs(talk: list[float], build: list[float]) -> list[tuple[int, int, str]]:
+    """Runs of months where one line is above the other: (first, last, leader), leader HN or GH.
+
+    The main chart shades each run in its leader's color (Dec 17). Each run after the
+    first starts at the previous run's last month, so the shading has no gaps where the
+    lines cross. A tie stays with the side that led before it; ties at the very start
+    go to the first side that leads. Empty if a line is missing, the two differ in
+    length, or they tie everywhere.
+    """
+    if not talk or len(talk) != len(build):
+        return []
+    leaders: list[str | None] = [HN if t > b else GH if b > t else None for t, b in zip(talk, build)]
+    first = next((leader for leader in leaders if leader), None)
+    if first is None:
+        return []
+    runs: list[tuple[int, int, str]] = []
+    current, start = first, 0
+    for i, leader in enumerate(leaders):
+        if leader and leader != current:
+            runs.append((start, i - 1, current))
+            current, start = leader, i - 1
+    runs.append((start, len(leaders) - 1, current))
+    return runs
+
+
+def stuck_years(result: SearchResult) -> list[int]:
+    """The start years in the range, from 2016, leaving out a final year the data only
+    partly covers (2026 in data through May)."""
+    last = result.end.year if result.end.month == 12 else result.end.year - 1
+    return list(range(max(result.start.year, COHORT_START.year), last + 1))
+
+
+# Number formats ----------------------------------------------------------------------
+
+def _month(month: date) -> str:
+    """A month as 'May 2021'."""
+    return month.strftime("%b %Y")
+
+
+def _percent(change: float) -> int:
+    """A change as a whole percent, unsigned (−0.386 → 39)."""
+    return abs(round(change * 100))
+
+
+def _signed(change: float) -> str:
+    """A change as a signed whole percent with a true minus ('+3%', '−39%', '0%')."""
+    percent = round(change * 100)
+    if percent == 0:
+        return "0%"
+    return f"{'+' if percent > 0 else '−'}{abs(percent):,}%"
+
+
+def _share(share: float) -> str:
+    """A share of pushes: whole percents from 10%, one decimal below ('1.6%', '7%'),
+    two significant digits under 1% ('0.41%')."""
+    percent = float(f"{share * 100:.2g}") if share < 0.1 else round(share * 100)
+    if percent >= 10 or percent == 0:
+        return f"{percent:.0f}%"
+    if percent >= 1:
+        return f"{percent:.1f}".removesuffix(".0") + "%"
+    return f"{percent:.{1 - math.floor(math.log10(percent))}f}%"
+
+
+# The per-side pattern (shared with Home) ---------------------------------------------
+
+def _avg(row: MonthRow, side: str) -> float:
+    """A month's 3-month average share on one side (the search already followed the
+    automated toggle for GitHub)."""
+    return row.hn_avg if side == "talk" else row.gh_avg
+
+
+def _enough(months: tuple[MonthRow, ...], i: int, side: str) -> bool:
+    """True when the 3-month window ending at months[i] has enough matches to measure:
+    MIN_STORIES stories for talk, MIN_REPOS repos for building (the thin rules)."""
+    if i < 2:
+        return False
+    if side == "talk":
+        return sum(r.hn_stories for r in months[i - 2:i + 1]) >= MIN_STORIES
+    return months[i].gh_repos >= MIN_REPOS
+
+
+def _stable_direction(result: SearchResult, reference: Reference | None,
+                      side: str) -> str | None:
+    """"high" or "low" when the side is beyond 9 in 10 of the typical topic at the end
+    month and at the two ends before it (same start), else None.
+
+    The earlier ends must also have enough matches in their end windows; where an
+    earlier comparison can't be made, there is no pattern.
+    """
+    months = result.months
+    if reference is None or len(months) < STABLE_ENDS or _avg(months[0], side) <= 0:
+        return None
+    directions = set()
+    for i in range(len(months) - STABLE_ENDS, len(months)):
+        if i < len(months) - 1 and not _enough(months, i, side):
+            return None
+        change = _avg(months[i], side) / _avg(months[0], side) - 1
+        talk, build = typical_changes(result, reference, months[i].month)
+        directions.add(beyond(change, talk if side == "talk" else build))
+    return directions.pop() if len(directions) == 1 else None
+
+
+def _growth(result: SearchResult, side: str) -> float | None:
+    """The side's change over the range, as its tile shows it."""
+    return result.hn_growth if side == "talk" else result.gh_growth
+
+
+def side_patterns(result: SearchResult, reference: Reference | None,
+                  sides: tuple[str, ...] = ("talk", "build")) -> tuple[SidePattern, ...]:
+    """The sides whose change is beyond 9 in 10 of the typical topic, stably, on solid data.
+
+    A side is skipped when its own thin flag is set (thin_hn, thin_repos);
+    missing_index or concentrated blocks both. Home uses this exact test, so a Home
+    finding is always repeated on its topic page.
+    """
+    reasons = set(evidence_reasons(result))
+    if {"missing_index", "concentrated"} & reasons:
+        return ()
+    patterns = []
+    for side in sides:
+        growth = _growth(result, side)
+        if SIDE_THIN[side] in reasons or growth is None:
+            continue
+        direction = _stable_direction(result, reference, side)
+        if direction is not None:
+            patterns.append(SidePattern(side, direction, growth))
+    return tuple(patterns)
+
+
+def _verb(pattern: SidePattern) -> str:
+    """The verb follows the sign: a side can beat 9 in 10 topics while its share fell.
+
+    The sign is the whole percent the sentence shows, so a change shown as 0% never
+    "grew" or "fell".
+    """
+    percent = round(pattern.change * 100)
+    if pattern.direction == "high":
+        return "grew faster than" if percent > 0 else "held up better than"
+    return "fell further than" if percent < 0 else "grew less than"
+
+
+def _clauses(patterns: tuple[SidePattern, ...]) -> list[str]:
+    """Lowercase pattern clauses: one shared clause when both sides take the same verb,
+    else one per side, building first."""
+    ordered = sorted(patterns, key=lambda p: p.side != "build")
+    verbs = {_verb(p) for p in ordered}
+    if len(ordered) == 2 and len(verbs) == 1:
+        return [f"talk and building both {verbs.pop()} {PATTERN_TAIL}"]
+    return [f"{SIDE_WORD[p.side]} {_verb(p)} {PATTERN_TAIL}" for p in ordered]
+
+
+def pattern_phrase(patterns: tuple[SidePattern, ...]) -> str:
+    """The patterns as one lowercase phrase (Home's findings use it verbatim).
+
+    Two clauses are joined by "; ", building first. Empty without patterns.
+    """
+    return "; ".join(_clauses(patterns))
+
+
+def _pattern_sentences(patterns: tuple[SidePattern, ...]) -> Takeaway:
+    """The patterns as sentences, each after a space: "Building grew faster than …"."""
+    return tuple((f" {clause[0].upper()}{clause[1:]}.", None) for clause in _clauses(patterns))
+
+
+# Takeaway 01: the trend --------------------------------------------------------------
+
+MISSING_INDEX = ("No talk or no building at the start of this range, so the two can't be "
+                 "compared. Try a later start.")
+
+
+def _side_text(result: SearchResult, side: str, thin: bool) -> Takeaway:
+    """One side's clause: counts when thin, "held about steady" under 5%, else rose/fell."""
+    word = SIDE_WORD[side]
+    if thin:
+        start, end, unit = ((result.hn_start_stories, result.hn_end_stories, "stories")
+                            if side == "talk"
+                            else (result.gh_start_repos, result.gh_end_repos, "repos"))
+        return ((f"{word} went from ", None), (f"{start:,}", side), (" to ", None),
+                (f"{end:,}", side), (f" {unit} a quarter, too few to measure its change", None))
+    change = _growth(result, side)
+    subject = f"{word}'s share of {HN if side == 'talk' else GH}"
+    if _percent(change) < STEADY:
+        return ((f"{subject} held about steady (", None), (_signed(change), side), (")", None))
+    verb = "rose" if change > 0 else "fell"
+    return ((f"{subject} {verb} ", None), (f"{_percent(change):,}%", side))
+
+
+def _ratio_words(ratio: float) -> str:
+    """Talk ÷ building in words: "the two moved about together" or "building did 1.3× better
+    than talk". Described, never ranked."""
+    if 1 / TOGETHER <= ratio <= TOGETHER:
+        return "the two moved about together"
+    if ratio > 1:
+        return f"talk did {ratio:.1f}× better than building"
+    return f"building did {1 / ratio:.1f}× better than talk"
+
+
+def _comparison(result: SearchResult, reference: Reference | None) -> Takeaway:
+    """", so building did 1.3× better than talk (typical topic: talk did 1.5× better)."""
+    ratio = result.signal_to_code_now
+    if not ratio or ratio <= 0:
+        return ((".", None),)
+    words = _ratio_words(ratio)
+    if words.startswith("the two"):
+        return ((f", so {words}.", None),)
+    typical = typical_ratio(result, reference)
+    pieces: list[Piece] = [(f", so {words}", None)]
+    if typical is not None and typical > 0:
+        typical_words = _ratio_words(typical)
+        if not typical_words.startswith("the two"):
+            typical_words = typical_words.rsplit(" than ", 1)[0]
+        pieces.append((f" (typical topic: {typical_words})", None))
+    pieces.append((".", None))
+    return tuple(pieces)
+
+
+def _two_line_trend(result: SearchResult, reference: Reference | None) -> Takeaway:
+    """The trend for a topic with both lines (spec: "Two-line topics")."""
+    reasons = set(evidence_reasons(result))
+    if ("missing_index" in reasons or not result.months
+            or result.hn_growth is None or result.gh_growth is None):
+        return ((MISSING_INDEX, None),)
+    talk_thin, build_thin = "thin_hn" in reasons, "thin_repos" in reasons
+    pieces: list[Piece] = [(f"Since {_month(result.start)}, ", None),
+                           *_side_text(result, "talk", talk_thin), (" and ", None),
+                           *_side_text(result, "build", build_thin)]
+    if talk_thin or build_thin:
+        pieces.append((".", None))
+    else:
+        pieces.extend(_comparison(result, reference))
+    if not reasons:                    # a pattern only when nothing at all is thin
+        pieces.extend(_pattern_sentences(side_patterns(result, reference)))
+    return tuple(pieces)
+
+
+def _building_only_trend(result: SearchResult, reference: Reference | None) -> Takeaway:
+    """The trend for a building-only topic (spec: "Building-only topics")."""
+    change = result.gh_growth
+    stories = sum(r.hn_stories for r in result.months)
+    since = f" since {_month(result.start)}"
+    if change is None:
+        pieces: list[Piece] = [("No GitHub building at the start of this range.", None)]
+    else:
+        if _percent(change) == 0:
+            pieces = [("Building's share of GitHub pushes has held steady", None)]
+        else:
+            verb = "grew" if change > 0 else "fell"
+            pieces = [(f"Building's share of GitHub pushes {verb} ", None),
+                      (f"{_percent(change):,}%", "build")]
+        pieces.append((since, None))
+        typical = typical_building_growth(result, reference)
+        if typical is not None:
+            pieces.append((f" (typical topic: {_signed(typical)})", None))
+        pieces.append((".", None))
+    pieces.append((f" Hacker News talk is too thin to compare ({stories:,} "
+                   f"{'story' if stories == 1 else 'stories'} in this range).", None))
+    reasons = set(evidence_reasons(result))
+    # Building-only pages are rated on building alone: talk's thinness (or a missing
+    # HN index) doesn't block building's pattern, but thin repos or one big repo does.
+    if change is not None and not {"thin_repos", "concentrated"} & reasons \
+            and result.months and result.months[0].gh_index is not None:
+        direction = _stable_direction(result, reference, "build")
+        if direction is not None:
+            pieces.extend(_pattern_sentences((SidePattern("build", direction, change),)))
+    return tuple(pieces)
+
+
+def trend_takeaway(result: SearchResult, reference: Reference | None,
+                   building: bool) -> Takeaway:
+    """Takeaway 01: how each side's share moved, the talk-vs-building comparison, and any
+    stable pattern. `building` is True on building-only pages."""
+    if building:
+        return _building_only_trend(result, reference)
+    return _two_line_trend(result, reference)
+
+
+# Takeaway 02: did it stick -----------------------------------------------------------
+
+def stick_takeaway(result: SearchResult, reference: Reference | None,
+                   last_judged: int) -> Takeaway | None:
+    """Takeaway 02: the newest judged start year's share of repos still active a year later.
+
+    The year is the one the Repos that stuck tile reports (in the range, judged, with
+    MIN_NEW_REPOS new repos). A pattern needs the share beyond 9 in 10 of the typical
+    topic's and at least 2 standard errors (√(p(1−p)/n)) from its median; cohorts don't
+    move with the end month, so there's no stability check. None without a judged year.
+    """
+    cohorts = {c.year: c for c in result.cohorts}
+    years = [year for year in stuck_years(result)
+             if year <= last_judged and year in cohorts
+             and cohorts[year].new_repos >= MIN_NEW_REPOS]
+    if not years:
+        return None
+    cohort = cohorts[years[-1]]
+    share = cohort.kept / cohort.new_repos
+    pieces: list[Piece] = [
+        (f"{share:.0%}", "build"),
+        (f" of the repos started in {cohort.year} were still active a year later", None)]
+    typical = typical_retention(result, reference).get(cohort.year)
+    if typical is not None:
+        pieces.append((f" (typical topic: {typical:.0%})", None))
+    pieces.append((".", None))
+    others = typical_keep_shares(result, reference, cohort.year)
+    direction = beyond(share, others)
+    error = math.sqrt(share * (1 - share) / cohort.new_repos)
+    if direction is not None and abs(share - median(others)) >= 2 * error:
+        size = "bigger" if direction == "high" else "smaller"
+        pieces.append((f" A {size} share stuck than {PATTERN_TAIL}.", None))
+    return tuple(pieces)
+
+
+# Takeaway 03: who builds it ----------------------------------------------------------
+
+def who_takeaway(result: SearchResult) -> Takeaway | None:
+    """Takeaway 03: how concentrated the building is. Described, never ranked.
+
+    One repo above CONCENTRATION gets the one-project warning; otherwise the biggest
+    repo's and the top six's shares of matched pushes, as in "Who's building with it".
+    None without matched repos.
+    """
+    total = sum(r.gh_pushes for r in result.months)
+    if not result.top_repos or total <= 0:
+        return None
+    top = result.top_repos[0]
+    concentration = result.top_repo_share
+    if concentration is not None and concentration > CONCENTRATION:
+        return ((f"One repo, {top.name}, holds ", None), (f"{concentration:.0%}", "build"),
+                (" of matched pushes, so this trend may reflect one project.", None))
+    shown = result.top_repos[:WHO_TOP]
+    repos = max(result.gh_range_repos, len(shown))
+    pieces: list[Piece] = [("The biggest repo holds ", None), (_share(top.pushes / total), "build"),
+                           (" of matched pushes", None)]
+    if len(shown) > 1:
+        pieces += [(f" and the top {NUMBER_WORDS[len(shown)]} ", None),
+                   (_share(sum(r.pushes for r in shown) / total), "build")]
+    pieces += [(", across ", None), (f"{repos:,}", "build"),
+               (f" {'repo' if repos == 1 else 'repos'}.", None)]
+    return tuple(pieces)
