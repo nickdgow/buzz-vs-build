@@ -1,7 +1,9 @@
 """Build data/category_topics.parquet: each category topic's 12-month momentum and label.
 
 Runs every topic in pipeline/categories.py, and the 87 reference topics as the
-typical baseline, through search() locally. Rebuild after any data rebuild, or
+typical baseline, through search() locally. Each topic's Past-year range (the one
+Home's findings link to) also gets its thin flag and stable patterns, from the
+topic page's own test. Rebuild after any data rebuild (after build_reference), or
 after editing the categories. About 10 minutes, local only.
 
 Usage:
@@ -15,12 +17,14 @@ from pathlib import Path
 
 import duckdb
 
-from app.view import preset_range
+from app.view import building_only, preset_range
 from core.browse import CATEGORY_FILE, TopicRow
 from core.metrics import add_months
 from core.momentum import Cuts, cuts, momentum, percentile, side_state, signal
-from core.search import DATA_DIR, FIRST_MONTH, LAST_MONTH, open_data, search, topic_counts
-from core.verdict import evidence_reasons
+from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
+                         topic_counts)
+from core.takeaways import side_patterns
+from core.verdict import Reference, evidence_reasons, load_reference
 from pipeline.build_gh_names import sql_path
 from pipeline.build_reference import REFERENCE_TERMS
 from pipeline.categories import CATEGORIES
@@ -85,12 +89,31 @@ def best_preset(con: duckdb.DuckDBPyConnection, terms: str, end: date,
     return next((p for p, r in results.items() if lines_start(r, quiet)), PRESET_ORDER[-1])
 
 
+def year_flags(result: SearchResult,
+               reference: Reference | None) -> tuple[bool, str | None, str | None]:
+    """(year_thin, talk_pattern, build_pattern) for a topic's Past-year result.
+
+    year_thin is any thin flag the topic page would show; the patterns ("high" / "low",
+    or None) come from the same side_patterns call the page makes, building-only test
+    included, so a Home finding is always repeated on its topic page.
+    """
+    patterns = {p.side: p.direction
+                for p in side_patterns(result, reference, building=building_only(result))}
+    return bool(evidence_reasons(result)), patterns.get("talk"), patterns.get("build")
+
+
 def build_categories(con: duckdb.DuckDBPyConnection, path: Path, categories=CATEGORIES,
                      reference: tuple[str, ...] = REFERENCE_TERMS, end: date = LAST_MONTH) -> int:
     """Write one row per category topic to `path`, stamped with build IDs and cut-offs.
 
+    The typical topic for the Past-year patterns is loaded from path's folder; it must
+    be current (rebuild order build_gh_names → build_reference → build_categories).
     Returns the number of rows written.
     """
+    typical = load_reference(con, Path(path).parent)
+    if typical is None:
+        print("  No current reference file: no Home findings. Run build_reference first.",
+              flush=True)
     typical_talk, typical_build = [], []
     for term in reference:
         _, talk, build = momenta(con, term, end)
@@ -105,6 +128,8 @@ def build_categories(con: duckdb.DuckDBPyConnection, path: Path, categories=CATE
             stories = sum(m.hn_stories for m in result.months[-12:])
             repos = topic_counts(con, terms, year_start, end)[1]
             thin, quiet = data_rules(stories, repos, result.top_repo_share)
+            year_thin, talk_pattern, build_pattern = year_flags(
+                search(terms, *preset_range("Past year", FIRST_MONTH, end), con), typical)
             label_text = signal(side_state(talk, talk_cuts), side_state(build, build_cuts), thin,
                                 quiet)
             rows.append(TopicRow(
@@ -114,7 +139,8 @@ def build_categories(con: duckdb.DuckDBPyConnection, path: Path, categories=CATE
                 stories_12m=stories, repos_12m=repos, signal=label_text,
                 best_preset=best_preset(con, terms, end, quiet),
                 talk_series=tuple(m.hn_avg for m in result.months),
-                build_series=tuple(m.gh_avg for m in result.months), quiet=quiet))
+                build_series=tuple(m.gh_avg for m in result.months), quiet=quiet,
+                year_thin=year_thin, talk_pattern=talk_pattern, build_pattern=build_pattern))
             print(f"  {category} · {label}: {label_text}", flush=True)
     write_category_file(con, path, rows, talk_cuts, build_cuts)
     return len(rows)
@@ -129,11 +155,13 @@ def write_category_file(con: duckdb.DuckDBPyConnection, path: Path, rows: list[T
     out.execute("CREATE TABLE c (ord INTEGER, category VARCHAR, label VARCHAR, terms VARCHAR, "
                 "talk DOUBLE, build DOUBLE, talk_pct DOUBLE, build_pct DOUBLE, "
                 "stories_12m BIGINT, repos_12m BIGINT, signal VARCHAR, best_preset VARCHAR, "
-                "talk_series DOUBLE[], build_series DOUBLE[], quiet BOOLEAN)")
-    out.executemany("INSERT INTO c VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "talk_series DOUBLE[], build_series DOUBLE[], quiet BOOLEAN, "
+                "year_thin BOOLEAN, talk_pattern VARCHAR, build_pattern VARCHAR)")
+    out.executemany("INSERT INTO c VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     [(i, r.category, r.label, r.terms, r.talk, r.build, r.talk_pct, r.build_pct,
                       r.stories_12m, r.repos_12m, r.signal, r.best_preset, list(r.talk_series),
-                      list(r.build_series), r.quiet) for i, r in enumerate(rows)])
+                      list(r.build_series), r.quiet, r.year_thin, r.talk_pattern,
+                      r.build_pattern) for i, r in enumerate(rows)])
     # Every value below comes from our own files and arithmetic, never from users.
     meta = {"hn_build_id": builds["hn_stories"], "gh_build_id": builds["gh_repo_names"],
             **{f"talk_{k}": repr(getattr(talk, k)) for k in ("low", "median", "high")},

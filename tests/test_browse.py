@@ -309,3 +309,139 @@ def test_files_built_before_the_rename_load_with_the_new_preset_names(built):
                 f"FROM read_parquet('{path}')) TO '{path}.tmp' (FORMAT parquet, KV_METADATA {{{kv}}})")
     Path(f"{path}.tmp").replace(path)
     assert {r.best_preset for r in load_browse(open_data(built), built).rows} == {"Past 2 years"}
+
+
+# Home findings (report structure, Dec 17): picked at category build, repeated on the
+# topic page at Past year.
+
+def finding_row(label, category, talk, build, talk_pattern=None, build_pattern=None,
+                year_thin=False, **changes):
+    """A labeled row with its Past-year flags for the Home findings tests."""
+    return replace(ranked(label, category, talk, build), year_thin=year_thin,
+                   talk_pattern=talk_pattern, build_pattern=build_pattern, **changes)
+
+
+def test_home_findings_skip_thin_unlabeled_quiet_and_no_pattern():
+    from core.browse import home_findings
+    rows = (finding_row("vibe", "A", -0.42, 2.24, build_pattern="high"),
+            finding_row("thin", "B", -0.9, 9.0, build_pattern="high", year_thin=True),
+            finding_row("new", "C", -0.9, 9.0, build_pattern="high", signal="New this year"),
+            finding_row("sparse", "D", -0.9, 9.0, build_pattern="high", signal="Thin data"),
+            finding_row("quiet", "E", -0.9, 9.0, build_pattern="high", quiet=True),
+            finding_row("plain", "F", -0.9, 9.0))
+    findings = home_findings(Browse(rows, CUTS, CUTS))
+    assert [f.row.label for f in findings] == ["vibe"]
+    assert findings[0].phrase == "building grew faster than for 9 in 10 everyday tech topics"
+
+
+def test_home_findings_one_per_category_biggest_gap_first():
+    from core.browse import home_findings
+    rows = (finding_row("cursor", "AI", -0.28, 1.65, build_pattern="high"),
+            finding_row("vibe", "AI", -0.42, 2.24, build_pattern="high"),
+            finding_row("clickhouse", "DB", 0.0, 0.8, build_pattern="high"),
+            finding_row("deepseek", "AI2", -0.5, 0.3, talk_pattern="low"),
+            finding_row("small", "X", 0.0, 0.1, build_pattern="high"))
+    findings = home_findings(Browse(rows, CUTS, CUTS))
+    assert [f.row.label for f in findings] == ["vibe", "deepseek", "clickhouse"]
+    assert findings[1].phrase == "talk fell further than for 9 in 10 everyday tech topics"
+    assert [f.row.label for f in home_findings(Browse(rows, CUTS, CUTS), limit=1)] == ["vibe"]
+
+
+def test_home_findings_empty_when_none_qualify():
+    from core.browse import home_findings
+    browse_without_patterns = Browse((finding_row("a", "A", -0.5, 2.0),
+                                      finding_row("b", "B", 0.1, 0.3)), CUTS, CUTS)
+    assert home_findings(browse_without_patterns) == []
+
+
+def test_load_browse_rejects_file_without_new_columns(built):
+    # A category file from before the Home findings columns is stale: rebuild it.
+    from core.browse import CATEGORY_FILE
+    path = built / CATEGORY_FILE
+    con = open_data(built)
+    assert load_browse(con, built) is not None
+    meta = con.execute("SELECT decode(key), decode(value) FROM parquet_kv_metadata(?)",
+                       [str(path)]).fetchall()
+    kv = ", ".join(f"'{k}': '{v}'" for k, v in meta)
+    con.execute(f"COPY (SELECT * EXCLUDE (year_thin, talk_pattern, build_pattern) "
+                f"FROM read_parquet('{path}')) TO '{path}.tmp' (FORMAT parquet, KV_METADATA {{{kv}}})")
+    Path(f"{path}.tmp").replace(path)
+    assert load_browse(open_data(built), built) is None
+
+
+def test_build_stores_the_past_year_flags(built):
+    browse = load_browse(open_data(built), built)
+    ros = next(r for r in browse.rows if r.label == "ROS")
+    # No reference file in the sample folder, so no patterns; the flags still round-trip.
+    assert isinstance(ros.year_thin, bool)
+    assert (ros.talk_pattern, ros.build_pattern) == (None, None)
+
+
+# A hand-built Past-year result and typical topic (the style of tests/test_takeaways.py).
+YEAR_START = date(2025, 5, 1)
+YEAR_MONTHS = [date(2025 + (4 + i) // 12, (4 + i) % 12 + 1, 1) for i in range(13)]
+REF_TERMS = 25
+
+
+def year_result(talk_end: float, build_end: float):
+    """A Past-year result: both indexes at 100, then straight to their ends; solid data."""
+    from core.query import parse_query
+    from core.search import MonthRow, SearchResult
+    talk = [100.0] + [talk_end] * 12
+    build = [100.0] + [build_end] * 12
+    rows = tuple(MonthRow(month=m, hn_stories=100, gh_pushes=1000, hn_share=0.01,
+                          gh_share=0.01, hn_avg=0.01 * t / 100, gh_avg=0.01 * b / 100,
+                          hn_index=t, gh_index=b, signal_to_code=t / b, gh_repos=100)
+                 for m, t, b in zip(YEAR_MONTHS, talk, build))
+    return SearchResult(
+        query=parse_query("vibe coding"), start=YEAR_START, end=rows[-1].month, months=rows,
+        hn_growth=talk[-1] / 100 - 1, gh_growth=build[-1] / 100 - 1,
+        signal_to_code_now=talk[-1] / build[-1], notes=(),
+        hn_start_stories=300, hn_end_stories=300, gh_start_pushes=3000, gh_end_pushes=3000,
+        gh_start_repos=100, gh_end_repos=100, top_stories=(), top_repos=(),
+        top_repo_share=None, include_automated=False, automated_repos=0,
+        automated_share=None, automated_names=(), gh_range_repos=100)
+
+
+def year_reference():
+    """25 typical terms: talk −19% to −1%, building −45% to −33% after the start month."""
+    from core.verdict import Reference, RefMonth
+    terms = {}
+    for i in range(REF_TERMS):
+        spread = 0.9 + 0.2 * i / (REF_TERMS - 1)
+        terms[f"term{i:02d}"] = {
+            m: RefMonth(hn_stories=100, hn_avg=0.01 * (1.0 if j == 0 else 0.9 * spread),
+                        gh_avg=0.01 * (1.0 if j == 0 else 0.61 * spread),
+                        gh_avg_all=0.01 * (1.0 if j == 0 else 0.61 * spread))
+            for j, m in enumerate(YEAR_MONTHS)}
+    return Reference(terms, {})
+
+
+def test_home_finding_matches_topic_page(built):
+    # The hard rule: a Home finding is always repeated on its topic page at Past year.
+    from app.view import building_only
+    from core.browse import home_findings
+    from core.search import FIRST_MONTH, search
+    from core.takeaways import pattern_phrase, report, side_patterns
+    ref = year_reference()
+    result = year_result(60.0, 200.0)         # talk −40% (low), building +100% (high)
+    building = building_only(result)
+    year_thin, talk_pattern, build_pattern = bc.year_flags(result, ref)
+    assert (year_thin, talk_pattern, build_pattern) == (False, "low", "high")
+    row = finding_row("Vibe coding", "AI", result.hn_growth, result.gh_growth,
+                      talk_pattern=talk_pattern, build_pattern=build_pattern,
+                      year_thin=year_thin)
+    [finding] = home_findings(Browse((row,), CUTS, CUTS))
+    # (1) Home's phrase is the page's own test on the same Past-year result.
+    assert finding.phrase == pattern_phrase(side_patterns(result, ref, building=building))
+    # (2) Every clause of it is in the page's trend takeaway.
+    page = "".join(text for text, _ in report(result, ref, building, 2023).takeaways[0]).lower()
+    clauses = finding.phrase.split("; ")
+    assert len(clauses) == 2
+    assert all(clause in page for clause in clauses)
+    # (3) The built row's talk and building changes are the Past-year result's growth.
+    con = open_data(built)
+    ros = next(r for r in load_browse(con, built).rows if r.label == "ROS")
+    past_year = search("ros", *bc.preset_range("Past year", FIRST_MONTH, END), con)
+    assert ros.talk == pytest.approx(past_year.hn_growth)
+    assert ros.build == pytest.approx(past_year.gh_growth)

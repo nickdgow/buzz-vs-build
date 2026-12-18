@@ -1,4 +1,5 @@
-"""Load the prebuilt category momentum file; pick each table's order, the grid tiles, and the featured topics.
+"""Load the prebuilt category momentum file; pick each table's order, the grid tiles, the
+featured topics, and Home's findings.
 
 The file comes from `python -m pipeline.build_categories` and carries the HN and
 GitHub build IDs it was made from. A missing, unreadable, or stale file returns
@@ -13,6 +14,7 @@ from pathlib import Path
 import duckdb
 
 from core.momentum import Cuts, gap_size, strength
+from core.takeaways import SidePattern, pattern_phrase
 
 CATEGORY_FILE = "category_topics.parquet"
 UNLABELED = ("New this year", "Thin data")
@@ -39,6 +41,11 @@ class TopicRow:
     talk_series: tuple[float, ...]
     build_series: tuple[float, ...]
     quiet: bool = False        # too little HN talk: rated on GitHub building alone
+    # The Past-year range the topic page shows (Home findings): any thin flag on it, and
+    # each side's stable pattern against the typical topic ("high" / "low"), if any.
+    year_thin: bool = False
+    talk_pattern: str | None = None
+    build_pattern: str | None = None
 
 
 @dataclass(frozen=True)
@@ -65,14 +72,16 @@ def load_browse(con: duckdb.DuckDBPyConnection, data_dir: Path) -> Browse | None
             return None
         rows = con.execute(
             "SELECT category, label, terms, talk, build, talk_pct, build_pct, stories_12m, "
-            "repos_12m, signal, best_preset, talk_series, build_series, quiet "
-            "FROM read_parquet(?) ORDER BY ord", [str(path)]).fetchall()
+            "repos_12m, signal, best_preset, talk_series, build_series, quiet, year_thin, "
+            "talk_pattern, build_pattern FROM read_parquet(?) ORDER BY ord",
+            [str(path)]).fetchall()
         talk, build = (Cuts(float(meta[f"{side}_low"]), float(meta[f"{side}_median"]),
                             float(meta[f"{side}_high"])) for side in ("talk", "build"))
     except (duckdb.Error, KeyError, ValueError):
         return None
     return Browse(tuple(TopicRow(*r[:10], OLD_PRESETS.get(r[10], r[10]), tuple(r[11]),
-                                 tuple(r[12]), bool(r[13])) for r in rows), talk, build)
+                                 tuple(r[12]), bool(r[13]), bool(r[14]), r[15], r[16])
+                        for r in rows), talk, build)
 
 
 def browse_stamp(data_dir: Path) -> int | None:
@@ -160,3 +169,40 @@ def featured(browse: Browse) -> tuple[TopicRow | None, list[TopicRow]]:
             used.add(r.category)
     gaps += [r for r in rest if r not in gaps][:3 - len(gaps)]
     return story, gaps
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One Home finding: the topic's row and its lowercase pattern phrase."""
+
+    row: TopicRow
+    phrase: str
+
+
+def _patterns(row: TopicRow) -> tuple[SidePattern, ...]:
+    """The row's stored Past-year patterns, each with its side's change (the tile's number)."""
+    sides = (("talk", row.talk_pattern, row.talk), ("build", row.build_pattern, row.build))
+    return tuple(SidePattern(side, direction, change) for side, direction, change in sides
+                 if direction is not None and change is not None)
+
+
+def home_findings(browse: Browse, limit: int = 3) -> list[Finding]:
+    """Up to `limit` findings for Home: the biggest talk-vs-building gaps, one per category.
+
+    A topic qualifies when it is labeled and not quiet, has no thin flag on the Past-year
+    range, and has at least one side beyond 9 in 10 of the typical topic, stably (the
+    flags the category build stored from the topic page's own test). Fewer qualify,
+    fewer findings.
+    """
+    eligible = sorted((r for r in browse.rows
+                       if r.signal not in UNLABELED and not r.quiet and not r.year_thin
+                       and r.talk is not None and r.build is not None and _patterns(r)),
+                      key=lambda r: -gap_size(r.talk, r.build))
+    findings, used = [], set()
+    for r in eligible:
+        if len(findings) == limit:
+            break
+        if r.category not in used:
+            findings.append(Finding(r, pattern_phrase(_patterns(r))))
+            used.add(r.category)
+    return findings
