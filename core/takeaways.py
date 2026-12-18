@@ -1,7 +1,7 @@
 """The report's takeaways, written by fixed rules from the numbers (no AI).
 
 Spec: docs/specs/2026-12-17-report-structure-design.md ("Shared terms", "Takeaway
-01/02/03"). A sentence must never overstate: a pattern ("… than for 9 in 10 everyday
+01/02/03", "Exhibit titles", "Callouts on the main chart"). A sentence must never overstate: a pattern ("… than for 9 in 10 everyday
 tech topics") is named only when the data isn't thin, the side is beyond 9 in 10 of
 the typical topic, and it stays so for ranges ending 1 and 2 months earlier.
 
@@ -31,6 +31,18 @@ PATTERN_TAIL = "for 9 in 10 everyday tech topics"
 STABLE_ENDS = 3              # the end month and the two before it
 SIDE_WORD = {"talk": "talk", "build": "building"}
 NUMBER_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+LEVEL = 0.10                 # lines ending within 10% of each other "end level"
+LONG_LEAD = 6                # a lead of 6+ months is "stayed ahead … since"
+MANY_CROSSINGS = 4           # 4+ crossings "keep trading the lead"
+PEAK_MIN = 125               # a peak callout needs an index of at least 125 …
+PEAK_OVER_LAST = 1.25        # … and at least 1.25× the side's last value
+RECENT = 3                   # no peak callout in the last 3 months
+MAX_CALLOUTS = 3
+NEUTRAL_TITLE = "Hacker News talk vs. GitHub building"
+BUILDING_TITLE = "GitHub building"           # the building-only chart's neutral title
+STICK_NEUTRAL = "Repos that stuck, by start year"
+WHO_NEUTRAL = "Who's building with it"
+LINE_WORD = {HN: "talk", GH: "building"}
 
 Piece = tuple[str, str | None]
 Takeaway = tuple[Piece, ...]
@@ -332,6 +344,38 @@ def trend_takeaway(result: SearchResult, reference: Reference | None,
 
 # Takeaway 02: did it stick -----------------------------------------------------------
 
+@dataclass(frozen=True)
+class _Stick:
+    """The newest judged start year's numbers behind Takeaway 02 and Exhibit 02's title."""
+
+    year: int
+    share: float             # kept ÷ new repos
+    typical: float | None    # the typical topic's share that year
+    size: str | None         # "bigger" | "smaller" when the pattern fires, else None
+
+
+def _stick(result: SearchResult, reference: Reference | None, last_judged: int,
+           building: bool) -> _Stick | None:
+    """The stick numbers and pattern (see stick_takeaway); None without a judged year."""
+    cohorts = {c.year: c for c in result.cohorts}
+    years = [year for year in stuck_years(result)
+             if year <= last_judged and year in cohorts
+             and cohorts[year].new_repos >= MIN_NEW_REPOS]
+    if not years:
+        return None
+    cohort = cohorts[years[-1]]
+    share = cohort.kept / cohort.new_repos
+    typical = typical_retention(result, reference).get(cohort.year)
+    others = typical_keep_shares(result, reference, cohort.year)
+    direction = beyond(share, others)
+    error = math.sqrt(share * (1 - share) / cohort.new_repos)
+    size = None
+    if (direction is not None and patterns_allowed(result, building)
+            and abs(share - median(others)) >= 2 * error):
+        size = "bigger" if direction == "high" else "smaller"
+    return _Stick(cohort.year, share, typical, size)
+
+
 def stick_takeaway(result: SearchResult, reference: Reference | None,
                    last_judged: int, *, building: bool = False) -> Takeaway | None:
     """Takeaway 02: the newest judged start year's share of repos still active a year later.
@@ -343,32 +387,28 @@ def stick_takeaway(result: SearchResult, reference: Reference | None,
     thin-data gate as the trend (patterns_allowed, with the page's `building` flag).
     None without a judged year.
     """
-    cohorts = {c.year: c for c in result.cohorts}
-    years = [year for year in stuck_years(result)
-             if year <= last_judged and year in cohorts
-             and cohorts[year].new_repos >= MIN_NEW_REPOS]
-    if not years:
+    stick = _stick(result, reference, last_judged, building)
+    if stick is None:
         return None
-    cohort = cohorts[years[-1]]
-    share = cohort.kept / cohort.new_repos
     pieces: list[Piece] = [
-        (f"{share:.0%}", "build"),
-        (f" of the repos started in {cohort.year} were still active a year later", None)]
-    typical = typical_retention(result, reference).get(cohort.year)
-    if typical is not None:
-        pieces.append((f" (typical topic: {typical:.0%})", None))
+        (f"{stick.share:.0%}", "build"),
+        (f" of the repos started in {stick.year} were still active a year later", None)]
+    if stick.typical is not None:
+        pieces.append((f" (typical topic: {stick.typical:.0%})", None))
     pieces.append((".", None))
-    others = typical_keep_shares(result, reference, cohort.year)
-    direction = beyond(share, others)
-    error = math.sqrt(share * (1 - share) / cohort.new_repos)
-    if (direction is not None and patterns_allowed(result, building)
-            and abs(share - median(others)) >= 2 * error):
-        size = "bigger" if direction == "high" else "smaller"
-        pieces.append((f" A {size} share stuck than {PATTERN_TAIL}.", None))
+    if stick.size:
+        pieces.append((f" A {stick.size} share stuck than {PATTERN_TAIL}.", None))
     return tuple(pieces)
 
 
 # Takeaway 03: who builds it ----------------------------------------------------------
+
+def _one_repo(result: SearchResult) -> bool:
+    """True when matched repos exist and the top one holds more than CONCENTRATION of pushes."""
+    share = result.top_repo_share
+    return (bool(result.top_repos) and sum(r.gh_pushes for r in result.months) > 0
+            and share is not None and share > CONCENTRATION)
+
 
 def who_takeaway(result: SearchResult) -> Takeaway | None:
     """Takeaway 03: how concentrated the building is. Described, never ranked.
@@ -381,9 +421,8 @@ def who_takeaway(result: SearchResult) -> Takeaway | None:
     if not result.top_repos or total <= 0:
         return None
     top = result.top_repos[0]
-    concentration = result.top_repo_share
-    if concentration is not None and concentration > CONCENTRATION:
-        return ((f"One repo, {top.name}, holds ", None), (f"{concentration:.0%}", "build"),
+    if _one_repo(result):
+        return ((f"One repo, {top.name}, holds ", None), (f"{result.top_repo_share:.0%}", "build"),
                 (" of matched pushes, so this trend may reflect one project.", None))
     shown = result.top_repos[:WHO_TOP]
     repos = max(result.gh_range_repos, len(shown))
@@ -395,3 +434,183 @@ def who_takeaway(result: SearchResult) -> Takeaway | None:
     pieces += [(", across ", None), (f"{repos:,}", "build"),
                (f" {'repo' if repos == 1 else 'repos'}.", None)]
     return tuple(pieces)
+
+
+
+# Exhibit titles ----------------------------------------------------------------------
+
+def _lines(result: SearchResult) -> tuple[list[float], list[float]]:
+    """The main chart's two lines: talk and building indexes, month by month."""
+    return ([r.hn_index for r in result.months], [r.gh_index for r in result.months])
+
+
+def _level(talk: float, build: float) -> str | None:
+    """Rule 3: the "end level" title when the lines end within LEVEL of each other.
+
+    "both up/down about N%" uses the two ends' average; "both near where they started"
+    when that rounds under STEADY; no "both" clause when one side rose and the other
+    fell, since "both" would then overstate one of them.
+    """
+    larger = max(talk, build)
+    if larger > 0 and abs(talk - build) / larger >= LEVEL:
+        return None
+    title = "Talk and building end level"
+    average = (talk + build) / 2 - 100
+    if abs(round(average)) < STEADY:
+        return f"{title}, both near where they started"
+    if (talk - 100) * (build - 100) <= 0:
+        return title
+    return f"{title}, both {'up' if average > 0 else 'down'} about {abs(round(average))}%"
+
+
+def _two_line_title(result: SearchResult) -> tuple[str, tuple[int, str] | None]:
+    """Exhibit 01's title on a two-line page (rules 2–7), and where the current lead began
+    (month index, leader) when the title is rule 5, for the lead-change callout."""
+    if not patterns_allowed(result):                         # rule 2: thin or no index
+        return NEUTRAL_TITLE, None
+    talk, build = _lines(result)
+    level = _level(talk[-1], build[-1])                      # rule 3
+    if level:
+        return level, None
+    runs = ahead_runs(talk, build)
+    first, last, leader = runs[-1]
+    ahead, behind = LINE_WORD[leader], LINE_WORD[GH if leader == HN else HN]
+    if len(runs) == 1:                                       # rule 4
+        return f"{ahead.capitalize()} has stayed ahead of {behind} the whole time", None
+    began = first + 1                                        # the first month after the crossing
+    month = _month(result.months[began].month)
+    if last - first >= LONG_LEAD:                            # rule 5
+        return f"{ahead.capitalize()} has stayed ahead of {behind} since {month}", (began, leader)
+    if len(runs) - 1 >= MANY_CROSSINGS:                      # rule 6
+        return "Talk and building keep trading the lead", None
+    return f"{ahead.capitalize()} moved ahead of {behind} in {month}", None   # rule 7
+
+
+def trend_title(result: SearchResult, building: bool) -> str:
+    """Exhibit 01's title, stating the finding by the spec's rules 1–7, in order.
+
+    "Ahead" means the higher index, as in the chart's shading; leads and crossings
+    come from ahead_runs. Building-only pages (rule 1) state building's change; where
+    building is thin or missing there, the building-only chart's neutral title.
+    """
+    if building:
+        change = result.gh_growth
+        if change is None or not patterns_allowed(result, True):
+            return BUILDING_TITLE
+        verb = ("held steady" if _percent(change) == 0
+                else f"{'grew' if change > 0 else 'fell'} {_percent(change):,}%")
+        return f"Building {verb} since {_month(result.start)}"
+    return _two_line_title(result)[0]
+
+
+def stick_title(result: SearchResult, reference: Reference | None, last_judged: int,
+                *, building: bool = False) -> str:
+    """Exhibit 02's title: Takeaway 02's pattern when it fires, else the neutral title.
+
+    Same inputs and gate as stick_takeaway, so the two never disagree.
+    """
+    stick = _stick(result, reference, last_judged, building)
+    if stick is None or stick.size is None:
+        return STICK_NEUTRAL
+    return f"A {stick.size} share of its repos stuck than {PATTERN_TAIL}"
+
+
+def who_title(result: SearchResult) -> str:
+    """Exhibit 03's title: the one-repo warning when concentrated, else the neutral title."""
+    return "One repo does most of the building" if _one_repo(result) else WHO_NEUTRAL
+
+
+# Callouts on the main chart ----------------------------------------------------------
+
+@dataclass(frozen=True)
+class Callout:
+    """A labeled point on the main chart: a side's peak or where the current lead began."""
+
+    month: date
+    side: str        # HN or GH
+    value: float     # the side's index that month (where the label points)
+    text: str
+
+
+def _chart_drawn(result: SearchResult, building: bool) -> bool:
+    """True when the main chart is drawn: both indexes at the start, or building's alone
+    on a building-only page."""
+    if not result.months or result.months[0].gh_index is None:
+        return False
+    return building or result.months[0].hn_index is not None
+
+
+def _peak(result: SearchResult, side: str) -> Callout | None:
+    """The side's peak callout, or None unless it's a real peak on solid data.
+
+    The highest index (its first month) must be before the last RECENT months, at
+    least PEAK_MIN and PEAK_OVER_LAST × the last value, with enough matches in its
+    own 3-month window. The caller checks the side isn't thin.
+    """
+    months = result.months
+    values = [r.hn_index if side == "talk" else r.gh_index for r in months]
+    i = max(range(len(values)), key=lambda k: (values[k], -k))
+    peak = values[i]
+    if (i >= len(values) - RECENT or peak < PEAK_MIN or peak < PEAK_OVER_LAST * values[-1]
+            or not _enough(months, i, side)):
+        return None
+    label = "Talk" if side == "talk" else "Building"
+    return Callout(months[i].month, HN if side == "talk" else GH, float(peak),
+                   f"{label} peak · {_month(months[i].month)} · {round(peak):,}")
+
+
+def callouts(result: SearchResult, building: bool) -> tuple[Callout, ...]:
+    """At most three callouts: each side's real peak, then where the current lead began.
+
+    No peak on a thin side (talk: thin_hn; building: thin_repos or concentrated). The
+    lead-change mark appears only with Exhibit 01's rule-5 title. Building-only pages
+    get building's peak alone; no callouts when the chart isn't drawn.
+    """
+    if not _chart_drawn(result, building):
+        return ()
+    reasons = set(evidence_reasons(result))
+    sides = [] if building or "thin_hn" in reasons else ["talk"]
+    if not {"thin_repos", "concentrated"} & reasons:
+        sides.append("build")
+    found = [peak for side in sides if (peak := _peak(result, side)) is not None]
+    if not building:
+        lead = _two_line_title(result)[1]
+        if lead is not None:
+            began, leader = lead
+            row = result.months[began]
+            found.append(Callout(row.month, leader,
+                                 float(row.hn_index if leader == HN else row.gh_index),
+                                 f"{LINE_WORD[leader].capitalize()} ahead from "
+                                 f"{_month(row.month)}"))
+    return tuple(found[:MAX_CALLOUTS])
+
+
+# The report --------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Report:
+    """Everything the topic page writes from the numbers."""
+
+    takeaways: tuple[Takeaway, ...]      # 0–3, in order: trend, stick, who
+    trend_title: str                     # Exhibit 01's title
+    stick_title: str                     # Exhibit 02's title
+    who_title: str                       # Exhibit 03's title
+    callouts: tuple[Callout, ...]        # 0–3, on the main chart
+
+
+def report(result: SearchResult, reference: Reference | None, building: bool,
+           last_judged: int) -> Report:
+    """The topic page's report: takeaways, exhibit titles and callouts.
+
+    `building` is True on building-only pages and is passed to every rule that
+    depends on it, so titles and takeaways always agree.
+    """
+    takeaways = (trend_takeaway(result, reference, building),
+                 stick_takeaway(result, reference, last_judged, building=building),
+                 who_takeaway(result))
+    return Report(
+        takeaways=tuple(t for t in takeaways if t is not None),
+        trend_title=trend_title(result, building),
+        stick_title=stick_title(result, reference, last_judged, building=building),
+        who_title=who_title(result),
+        callouts=callouts(result, building))
