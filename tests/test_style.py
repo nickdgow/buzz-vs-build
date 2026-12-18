@@ -296,3 +296,16 @@ def test_dialog_text_rule_leaves_button_labels_alone():
     label = _rule(CSS, '[data-testid="stDialog"] [role="dialog"] [data-testid="stBaseButton-primary"] '
                        '[data-testid="stMarkdownContainer"] p')
     assert "var(--bvb-page)" in label
+
+
+def test_takeaways_box_is_ruled_with_mono_header_and_square_badges():
+    from app.style import CSS
+    box = CSS[CSS.index(".bvb-tk {"):]
+    assert "border: 1px solid var(--bvb-ink)" in box[:box.index("}")]
+    head = CSS[CSS.index(".bvb-tk-hd {"):]
+    head = head[:head.index("}")]
+    assert "IBM Plex Mono" in head and "uppercase" in head and "11px" in head
+    badge = CSS[CSS.index(".bvb-no {"):]
+    assert "background: var(--bvb-ink)" in badge[:badge.index("}")]
+    # Callout boxes take the card color in either mode (Plotly can't read the mode).
+    assert "g.annotation rect.bg { fill: var(--bvb-card)" in CSS

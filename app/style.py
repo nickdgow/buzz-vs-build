@@ -362,6 +362,23 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .bvb-exl, .bvb-anchor {{ scroll-margin-top: 4.5rem; }}
 .stApp .bvb-src {{ margin: .2rem 0 0; padding-top: .4rem; border-top: 1px solid var(--bvb-line);
   font: 400 11px/1.45 {MONO}; letter-spacing: .02em; color: var(--bvb-muted); }}
+/* 00 · Key takeaways (Task 7): a ruled box, a mono header, numbered rows in Archivo. The
+   number badges (.bvb-no) are shared with Home's findings. */
+.bvb-tk {{ background: var(--bvb-card); border: 1px solid var(--bvb-ink); }}
+.bvb-tk-hd {{ display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px;
+  border-bottom: 1px solid var(--bvb-ink); font: 500 11px/1.3 {MONO}; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--bvb-ink); }}
+.bvb-tk-hd span + span {{ color: var(--bvb-muted); }}
+.bvb-tk-row {{ display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start;
+  padding: 12px; border-bottom: 1px solid var(--bvb-line); }}
+.bvb-tk-row:last-child {{ border-bottom: none; }}
+.stApp .bvb-tk-row p {{ margin: 0; font: 400 1rem/1.5 {TEXT}; color: var(--bvb-ink); }}
+.bvb-no {{ display: inline-flex; align-items: center; justify-content: center; width: 26px;
+  height: 26px; font: 500 12px/1 {MONO}; background: var(--bvb-ink); color: var(--bvb-card); }}
+/* Exhibit 01's callouts: Plotly draws each label's box in one fixed color (it can't read the
+   mode), so the box takes the card color here; the arrow and border keep the line color. Only
+   callouts have a filled box: the line-end labels' boxes stay see-through. */
+.st-key-bvbcard-chart g.annotation rect.bg {{ fill: var(--bvb-card) !important; }}
 /* The rail's About box: the topic overview, its text capped at about 8 lines until More. */
 .st-key-bvb-rail .bvb-ov {{ margin-top: 1.4rem; border-top: 2px solid var(--bvb-ink); padding-top: .6rem; }}
 .bvb-ov-tag {{ margin-bottom: .45rem; }}

@@ -755,7 +755,8 @@ def test_missing_reference_hides_vs_typical_chart(sample_app):
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     md = markdown_text(at)
-    assert VS_TYPICAL_TITLE not in md and "**Who's building with it**" in md
+    # One matched repo (the other is automated): Exhibit 03's title says so (Task 7).
+    assert VS_TYPICAL_TITLE not in md and "**One repo does most of the building**" in md
 
 
 def test_tiles_show_flags(sample_app):
@@ -1233,3 +1234,38 @@ def test_owner_off_clears_the_mark(sample_app, monkeypatch):
 def test_our_data_says_owner_searches_are_labeled():
     from app.view import our_data_text
     assert "Searches by the site's owner are labeled so they can be left out." in our_data_text(87)
+
+
+# Dec 17 report structure, Task 7: takeaways and finding titles on the topic page.
+
+def test_topic_page_shows_takeaways_and_the_report_titles(sample_app):
+    import os
+    from core.search import open_data, search
+    from core.takeaways import trend_title, who_title
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    box = " ".join(h.proto.body for h in keyed(at._tree, "bvb-takeaways").get("html"))
+    assert "KEY TAKEAWAYS" in box and '<span class="bvb-no">01</span>' in box
+    result = search("ros", JAN, JUN, con=open_data(Path(os.environ["BUZZ_VS_BUILD_DATA_DIR"])))
+    md = [m.value for m in at.markdown]
+    assert f"**{trend_title(result, False)}**" in md and f"**{who_title(result)}**" in md
+
+
+def test_main_chart_draws_the_report_callouts(sample_app, monkeypatch):
+    # The sample is too thin for a real peak, so the report's callouts are stood in for.
+    import json
+    from app.style import LIGHT
+    from core import takeaways
+    note = takeaways.Callout(date(2020, 3, 1), takeaways.HN, 100.0, "Talk peak · Mar 2020 · 100")
+    monkeypatch.setattr(takeaways, "callouts", lambda result, building: (note,))
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    assert not at.exception
+    layout = json.loads(at.get("plotly_chart")[0].proto.spec)["layout"]
+    arrows = [a for a in layout["annotations"] if a.get("showarrow")]
+    assert [(a["text"], a["arrowcolor"], a["y"]) for a in arrows] == [
+        ("Talk peak · Mar 2020 · 100", LIGHT["talk"], 100.0)]
+    assert arrows[0]["x"].startswith("2020-03-01")

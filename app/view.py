@@ -19,13 +19,13 @@ from datetime import date, datetime
 
 import pandas as pd
 
-from app.style import LIGHT
+from app.style import LIGHT, PLOT_FONT
 from core.metrics import add_months
 from core.query import parse_query
 from core.search import (CONCENTRATION, LAST_MONTH, MIN_MONTHS, MIN_NEW_REPOS,
                          MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch,
                          last_judged_year)
-from core.takeaways import (BUILDING_TITLE, GH, HN, NEUTRAL_TITLE, WHO_TOP,  # moved Dec 17
+from core.takeaways import (GH, HN, WHO_TOP, Callout, Takeaway,  # moved Dec 17
                             ahead_runs, format_growth, stuck_years)
 from core.verdict import evidence_reasons
 
@@ -528,11 +528,6 @@ def chart_data(result: SearchResult) -> pd.DataFrame | None:
     rows = [{"month": r.month, "series": HN, "index": r.hn_index} for r in result.months]
     rows += [{"month": r.month, "series": GH, "index": r.gh_index} for r in result.months]
     return pd.DataFrame(rows)
-
-
-def chart_title(building: bool) -> str:
-    """The main chart's title: what its lines are (Nov 10 feedback: "Buzz vs. code" was vague)."""
-    return BUILDING_TITLE if building else NEUTRAL_TITLE
 
 
 def chart_units(first: date, building: bool) -> str:
@@ -1100,3 +1095,50 @@ def source_line(result: SearchResult, exhibit: str, market_terms: int = MARKET_T
         sources.append(f"typical topic: {market_terms} everyday tech terms")
     sources.append("Buzz vs. Build analysis")
     return "Source: " + " · ".join(sources)
+
+
+# The report's words (Dec 17, Task 7): the takeaways box and the chart callouts.
+
+SIDE_CLASS = {"talk": "bvb-talk", "build": "bvb-build"}
+
+
+def _badge(number: int) -> str:
+    """A square mono number badge: '01'."""
+    return f'<span class="bvb-no">{number:02d}</span>'
+
+
+def _pieces(takeaway: Takeaway) -> str:
+    """A takeaway's pieces, each escaped; talk and building pieces in their text colors."""
+    return "".join(f'<span class="{SIDE_CLASS[side]}">{html.escape(text)}</span>' if side
+                   else html.escape(text) for text, side in takeaway)
+
+
+def takeaways_html(takeaways: tuple[Takeaway, ...]) -> str:
+    """00 · Key takeaways: a ruled box with a header and numbered rows; "" when there are none."""
+    if not takeaways:
+        return ""
+    rows = "".join(f'<div class="bvb-tk-row">{_badge(i)}<p>{_pieces(t)}</p></div>'
+                   for i, t in enumerate(takeaways, 1))
+    return ('<div class="bvb-tk"><div class="bvb-tk-hd"><span>KEY TAKEAWAYS</span>'
+            f"<span>WRITTEN FROM THE NUMBERS BELOW</span></div>{rows}</div>")
+
+
+CALLOUT_COLORS = {HN: LIGHT["talk"], GH: LIGHT["build"]}   # the chart's line colors, both modes
+CALLOUT_AX, CALLOUT_AY = 56, -28        # the label's offset from its point, in pixels
+
+
+def callout_annotation(callout: Callout, first: date, last: date) -> dict:
+    """A callout as Plotly annotation settings: an arrow from a small ruled label to the point.
+
+    Border and arrow take the side's line color. The label's text has no color of its own,
+    so it takes the chart's theme font color and reads in light and dark; app/style.py
+    fills its box with the card color. The label sits toward the middle of the chart, so
+    it never runs off either edge. Plotly reads HTML in the text, so it is escaped.
+    """
+    color = CALLOUT_COLORS[callout.side]
+    middle = first + (last - first) / 2
+    return {"x": callout.month, "y": callout.value, "text": html.escape(callout.text),
+            "showarrow": True, "arrowhead": 0, "arrowwidth": 1, "arrowcolor": color,
+            "ax": CALLOUT_AX if callout.month <= middle else -CALLOUT_AX, "ay": CALLOUT_AY,
+            "bordercolor": color, "borderwidth": 1, "borderpad": 3, "bgcolor": LIGHT["card"],
+            "font": {"family": PLOT_FONT, "size": 11}}

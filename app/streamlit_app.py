@@ -32,9 +32,9 @@ from core.browse import (SORTS, Browse, TopicRow, all_topics, browse_stamp, cate
 from core import assist, overview
 from core.metrics import month_range
 from core.query import parse_query
-from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
-                         term_counts, term_history)
-from core.takeaways import STICK_NEUTRAL
+from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, last_judged_year,
+                         open_data, search, term_counts, term_history)
+from core.takeaways import Callout, Report, report
 from core.verdict import (Reference, load_reference, reference_stamp, typical_building_growth,
                           typical_ratio, typical_retention, typical_series)
 from pipeline.build_reference import REFERENCE_TERMS
@@ -232,8 +232,17 @@ def shade_the_lead(fig: go.Figure, chart: pd.DataFrame) -> None:
         fig.data = fig.data[count:] + fig.data[:count]
 
 
-def show_chart(result: SearchResult, building: bool = False) -> bool:
-    """The buzz-vs-code card, each line labeled at its end.
+def add_callouts(fig: go.Figure, callouts: tuple[Callout, ...], chart: pd.DataFrame) -> None:
+    """The report's callouts (Dec 17): each a small ruled label with an arrow to its point."""
+    first, last = chart["month"].min(), chart["month"].max()
+    for callout in callouts:
+        fig.add_annotation(**view.callout_annotation(callout, first, last))
+
+
+def show_chart(result: SearchResult, building: bool = False, title: str = "",
+               callouts: tuple[Callout, ...] = ()) -> bool:
+    """Exhibit 01's card: its finding title, the lines (each labeled at its end), and the
+    report's callouts.
 
     In the building-only view (building=True) it draws the GitHub line alone,
     under a line saying why. Returns False (nothing drawn) without the indexes.
@@ -242,7 +251,7 @@ def show_chart(result: SearchResult, building: bool = False) -> bool:
     if chart is None:
         return False
     with st.container(border=True, key="bvbcard-chart"):
-        st.markdown(f"**{view.chart_title(building)}**")
+        st.markdown(f"**{title}**")
         if building:
             st.caption(view.building_only_note(result))
             st.caption(view.BUILDING_CHART_CAPTION)
@@ -260,6 +269,7 @@ def show_chart(result: SearchResult, building: bool = False) -> bool:
             shade_the_lead(fig, chart)
         fig.update_xaxes(range=[chart["month"].min(), chart["month"].max()])
         label_line_ends(fig, chart)
+        add_callouts(fig, callouts, chart)
         fig.update_layout(hovermode="x unified",
                           legend={"orientation": "h", "yanchor": "bottom", "y": 1.0,
                                   "x": 1, "xanchor": "right"},
@@ -362,13 +372,13 @@ def show_projects(result: SearchResult) -> bool:
     return True
 
 
-def show_whos_building(result: SearchResult) -> bool:
-    """Who's building with it: the top repos' shares of matched pushes, then everyone else."""
+def show_whos_building(result: SearchResult, title: str) -> bool:
+    """Exhibit 03, under its title: the top repos' shares of matched pushes, then everyone else."""
     rows = view.whos_building(result)
     if not rows:
         return False
     with st.container(border=True, key="bvbcard-who"):
-        st.markdown("**Who's building with it**")
+        st.markdown(f"**{title}**")
         st.caption(view.who_caption(result, rows))
         st.html(view.whos_building_html(rows))
         show_source(result, "bvb-ex-who")
@@ -381,11 +391,12 @@ EXHIBIT_PAIRS = (("bvb-ex-stick", "bvb-ex-who"), ("bvb-ex-typical", "bvb-ex-proj
 
 def show_exhibit_pairs(result: SearchResult, contents: tuple[view.Section, ...],
                        typical: dict[date, float], typical_kept: dict[int, float],
-                       title: str) -> None:
+                       title: str, written: Report) -> None:
     """Exhibits 02–05 side by side, each under its label; only those in `contents` are
-    drawn, and a lone exhibit keeps its half width."""
-    draw = {"bvb-ex-stick": lambda: show_stick(result, typical_kept, title),
-            "bvb-ex-who": lambda: show_whos_building(result),
+    drawn, and a lone exhibit keeps its half width. 02 and 03 take their titles from
+    the report (`written`); `title` is the topic's name."""
+    draw = {"bvb-ex-stick": lambda: show_stick(result, typical_kept, title, written.stick_title),
+            "bvb-ex-who": lambda: show_whos_building(result, written.who_title),
             "bvb-ex-typical": lambda: show_vs_typical(result, typical),
             "bvb-ex-projects": lambda: show_projects(result)}
     for row, pair in enumerate(EXHIBIT_PAIRS, 1):
@@ -425,11 +436,13 @@ def show_stuck(result: SearchResult, typical_kept: dict[int, float]) -> None:
         st.caption(tile.caption)
 
 
-def show_stick(result: SearchResult, typical_kept: dict[int, float], title: str) -> None:
-    """Exhibit 02 (Dec 17; in the tile before): a column per start year, with its legend."""
+def show_stick(result: SearchResult, typical_kept: dict[int, float], title: str,
+               exhibit_title: str) -> None:
+    """Exhibit 02 (Dec 17; in the tile before): a column per start year, with its legend.
+    `title` is the topic's name (the legend's); `exhibit_title` the report's."""
     tile = view.stuck_tile(result, typical_kept)
     with st.container(border=True, key="bvbcard-stick"):
-        st.markdown(f"**{STICK_NEUTRAL}**")
+        st.markdown(f"**{exhibit_title}**")
         st.html(view.stuck_legend_html(tile, title))
         st.html(view.stuck_html(tile))
         show_source(result, "bvb-ex-stick")
@@ -448,16 +461,19 @@ def show_rail(rail, contents: tuple[view.Section, ...]):
 def show_result(result: SearchResult, typical: float | None,
                 typical_by_month: dict[date, float],
                 building_growth: float | None = None,
-                typical_kept: dict[int, float] | None = None, title: str = "", *, rail):
+                typical_kept: dict[int, float] | None = None, title: str = "", *, rail,
+                reference: Reference | None = None):
     """The report (Dec 17, docs/specs/2026-12-17-report-structure-design.md): one row of
-    four tiles, the takeaways slot, Exhibit 01 full width, then 02 | 03 and 04 | 05, then
+    four tiles, the key takeaways, Exhibit 01 full width, then 02 | 03 and 04 | 05, then
     Method. Fills `rail` (the left column) with the contents; returns its About slot,
-    filled last.
+    filled last. The takeaways, exhibit titles and callouts are written by fixed rules
+    from this result and the typical topic (`reference`, already loaded): no new search.
 
     Rows are keyed so the style can give their cards one height on wide screens;
     Streamlit stacks the columns on phones.
     """
     building = view.building_only(result)
+    written = report(result, reference, building, last_judged_year(LAST_MONTH))
     contents = view.sections(result, building,
                              vs_typical=view.vs_typical_rows(result, typical_by_month) is not None)
     about_slot = show_rail(rail, contents)
@@ -473,14 +489,17 @@ def show_result(result: SearchResult, typical: float | None,
         with columns[3]:
             show_stuck(result, typical_kept or {})
 
-    with st.container(key="bvb-takeaways"):       # the takeaways box goes here (Task 7)
+    with st.container(key="bvb-takeaways"):
         st.html(f'<div class="bvb-anchor" id="{section["bvb-takeaways"].anchor}"></div>')
+        box = view.takeaways_html(written.takeaways)
+        if box:                                   # always a trend takeaway, but never crash
+            st.html(box)
 
     show_label(section["bvb-ex-trend"])
-    if not show_chart(result, building):
+    if not show_chart(result, building, written.trend_title, written.callouts):
         show_chart_footer(result)
 
-    show_exhibit_pairs(result, contents, typical_by_month, typical_kept or {}, title)
+    show_exhibit_pairs(result, contents, typical_by_month, typical_kept or {}, title, written)
 
     show_label(section["bvb-method"])
     # Quieter than the charts: secondary text, no bold (Nov 10 feedback; styled by key).
@@ -1090,7 +1109,8 @@ def show_search_result(terms: str, start: date, end: date, title: str = "", *,
                              typical_series(result, reference,
                                             [row.month for row in result.months]),
                              typical_building_growth(result, reference),
-                             typical_retention(result, reference), title, rail=rail)
+                             typical_retention(result, reference), title, rail=rail,
+                             reference=reference)
     show_overview(about_slot, stand_slot, result, terms)   # last, so it never delays the chart
 
 

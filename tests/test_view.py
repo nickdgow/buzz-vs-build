@@ -606,11 +606,9 @@ def test_back_line():
 
 # Nov 10 feedback: the main chart names what it shows and its units.
 
-def test_chart_title_and_units_name_the_start_month():
-    from app.view import chart_title, chart_units
+def test_chart_units_name_the_start_month():
+    from app.view import chart_units
     months = (date(2021, 7, 1), date(2021, 8, 1))
-    assert chart_title(False) == "Hacker News talk vs. GitHub building"
-    assert chart_title(True) == "GitHub building"
     assert chart_units(months[0], False) == ("Index (Jul 2021 = 100) · 3-month average share of all "
                                              "Hacker News stories and all GitHub pushes")
     assert chart_units(months[0], True) == ("Index (Jul 2021 = 100) · 3-month average share of all "
@@ -867,7 +865,51 @@ def test_standfirst_shows_the_first_sentence_and_hides_the_rest_behind_more():
     assert "More" not in short and fallback.text in short
 
 
-def test_chart_titles_come_from_the_takeaways_module():
-    from app.view import chart_title
-    from core.takeaways import BUILDING_TITLE, NEUTRAL_TITLE
-    assert chart_title(False) == NEUTRAL_TITLE and chart_title(True) == BUILDING_TITLE
+# Dec 17 report structure, Task 7: the takeaways box and chart callouts.
+
+def test_takeaways_box_numbers_and_colors_each_takeaway():
+    from app.view import takeaways_html
+    box = takeaways_html(((("Talk fell ", None), ("−42%", "talk"), (", building rose ", None),
+                           ("+80%", "build"), (".", None)),
+                          (("Second.", None),)))
+    assert "KEY TAKEAWAYS" in box and "WRITTEN FROM THE NUMBERS BELOW" in box
+    assert '<span class="bvb-no">01</span>' in box and '<span class="bvb-no">02</span>' in box
+    assert '<span class="bvb-no">03</span>' not in box
+    assert ('Talk fell <span class="bvb-talk">−42%</span>, building rose '
+            '<span class="bvb-build">+80%</span>.') in box
+
+
+def test_takeaways_box_escapes_every_piece():
+    from app.view import takeaways_html
+    box = takeaways_html(((("<script>x</script>", None), ("<b>1</b>", "talk")),))
+    assert "<script>" not in box and "&lt;script&gt;x&lt;/script&gt;" in box
+    assert "<b>1</b>" not in box and "&lt;b&gt;1&lt;/b&gt;" in box
+
+
+def test_no_takeaways_no_box():
+    from app.view import takeaways_html
+    assert takeaways_html(()) == ""
+
+
+def test_callout_points_at_its_month_and_value_in_its_side_color():
+    from app.style import LIGHT, PLOT_FONT
+    from app.view import callout_annotation
+    from core.takeaways import Callout
+    early = callout_annotation(Callout(date(2021, 11, 1), HN, 180.0, "Talk peak · Nov 2021 · 180"),
+                               date(2021, 5, 1), date(2026, 5, 1))
+    assert early["x"] == date(2021, 11, 1) and early["y"] == 180.0
+    assert early["text"] == "Talk peak · Nov 2021 · 180" and early["showarrow"] is True
+    assert early["arrowcolor"] == early["bordercolor"] == LIGHT["talk"]
+    assert early["font"]["family"] == PLOT_FONT and "color" not in early["font"]   # theme's color
+    assert early["ax"] > 0                                           # label to the right, inside the chart
+    late = callout_annotation(Callout(date(2025, 2, 1), GH, 140.0, "Building ahead from Feb 2025"),
+                              date(2021, 5, 1), date(2026, 5, 1))
+    assert late["arrowcolor"] == LIGHT["build"] and late["ax"] < 0   # label to the left
+
+
+def test_callout_text_is_escaped_for_plotly():
+    from app.view import callout_annotation
+    from core.takeaways import Callout
+    note = callout_annotation(Callout(date(2021, 11, 1), HN, 180.0, "<b>x</b>"),
+                              date(2021, 5, 1), date(2026, 5, 1))
+    assert note["text"] == "&lt;b&gt;x&lt;/b&gt;"
