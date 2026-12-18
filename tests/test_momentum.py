@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.momentum import (Cuts, cuts, gap_size, momentum, percentile, side_state, signal,
+from core.momentum import (Cuts, beyond, cuts, gap_size, momentum, percentile, side_state, signal,
                            strength)
 
 
@@ -60,3 +60,13 @@ def test_quiet_signal_uses_building_only():
     assert signal("fading", "normal", False, quiet=True) == "Typical"
     assert signal("new", "rising", False, quiet=True) == "Building outpacing"   # no talk a year ago is normal here
     assert signal("normal", "new", False, quiet=True) == "New this year"
+
+
+def test_beyond_counts_strictly_and_needs_enough_terms():
+    others = [float(i) for i in range(20)]           # 0..19
+    assert beyond(19.5, others) == "high"            # all 20 below
+    assert beyond(17.5, others) == "high"            # 18 of 20 below = 90%
+    assert beyond(16.5, others) is None              # 17 of 20 = 85%
+    assert beyond(1.5, others) == "low"              # 18 of 20 above
+    assert beyond(17.0, others) is None              # ties never help: 17 below
+    assert beyond(99.0, others[:19]) is None         # fewer than MIN_MARKET_TERMS

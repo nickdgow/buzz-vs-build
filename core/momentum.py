@@ -11,6 +11,8 @@ import math
 from dataclasses import dataclass
 from statistics import median, quantiles
 
+from core.verdict import MIN_MARKET_TERMS
+
 
 @dataclass(frozen=True)
 class Cuts:
@@ -88,3 +90,20 @@ def gap_size(talk: float, build: float) -> float:
 def strength(talk_pct: float, build_pct: float) -> float:
     """How far the stronger side sits from typical; sorts a category's table."""
     return max(abs(talk_pct - 0.5), abs(build_pct - 0.5))
+
+
+def beyond(value: float, others: list[float]) -> str | None:
+    """"high" or "low" when `value` is beyond 9 in 10 of the typical topics, else None.
+
+    High: at least 90% of `others` are strictly below it; low: at least 90% strictly
+    above. Ties never count. None with fewer than MIN_MARKET_TERMS others.
+    """
+    if len(others) < MIN_MARKET_TERMS:
+        return None
+    below = sum(o < value for o in others)
+    above = sum(o > value for o in others)
+    if below * 10 >= 9 * len(others):
+        return "high"
+    if above * 10 >= 9 * len(others):
+        return "low"
+    return None

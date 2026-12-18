@@ -124,6 +124,47 @@ def typical_building_growth(result: SearchResult, reference: Reference | None) -
     return median(growths) if len(growths) >= MIN_MARKET_TERMS else None
 
 
+def typical_changes(result: SearchResult, reference: Reference | None,
+                    end: date) -> tuple[list[float], list[float]]:
+    """Each typical topic's change in share from the result's start to `end`.
+
+    Returns (talk changes, building changes): end share ÷ start share − 1, over
+    reference terms except the topic's own, following the automated toggle. Talk
+    counts only terms with MIN_STORIES stories in both 3-month windows; a term
+    with no share at the start is skipped. Empty lists without a reference.
+    """
+    if reference is None:
+        return [], []
+    talk, building = [], []
+    for series in _other_terms(result, reference).values():
+        first, last = series.get(result.start), series.get(end)
+        if first is None or last is None:
+            continue
+        if (first.hn_avg > 0 and _window(series, result.start) >= MIN_STORIES
+                and _window(series, end) >= MIN_STORIES):
+            talk.append(last.hn_avg / first.hn_avg - 1)
+        then, now = ((first.gh_avg_all, last.gh_avg_all) if result.include_automated
+                     else (first.gh_avg, last.gh_avg))
+        if then > 0:
+            building.append(now / then - 1)
+    return talk, building
+
+
+def typical_keep_shares(result: SearchResult, reference: Reference | None,
+                        year: int) -> list[float]:
+    """Kept ÷ new repos for each typical topic's start `year` (own term left out).
+
+    Counts only terms with MIN_NEW_REPOS new repos or more that year. Empty without
+    a reference.
+    """
+    if reference is None:
+        return []
+    return [kept / new_repos for term, years in reference.cohorts.items()
+            if parse_query(term) != result.query
+            and (new_repos := years.get(year, (0, 0))[0]) >= MIN_NEW_REPOS
+            for kept in [years[year][1]]]
+
+
 def typical_series(result: SearchResult, reference: Reference | None,
                    months: list[date]) -> dict[date, float]:
     """The typical topic's talk-vs-building ratio from the result's start to each month.

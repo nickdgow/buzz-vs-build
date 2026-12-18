@@ -11,7 +11,8 @@ from core.metrics import month_range
 from core.query import parse_query
 from core.search import MonthRow, RepoMatch, SearchResult
 from core.verdict import (RefMonth, Reference, evidence_reasons, typical_building_growth,
-                          typical_ratio, typical_series)
+                          typical_changes, typical_keep_shares, typical_ratio,
+                          typical_series)
 
 START, END = date(2020, 1, 1), date(2023, 1, 1)   # 37 months: 13 starts with 24 months to END
 KS = range(1, 21)                                  # 20 reference terms; market median 10.5
@@ -153,3 +154,24 @@ def test_typical_retention_needs_a_reference_and_20_terms():
     from core.verdict import typical_retention
     assert typical_retention(topic(19), None) == {}
     assert typical_retention(topic(19), cohort_reference([0.2] * 19)) == {}
+
+
+def test_typical_changes_leaves_out_own_term_and_thin_talk():
+    ref = Reference({"topic": ref_term(5), "a": ref_term(3), "thin": ref_term(2, silent=(START,))})
+    talk, building = typical_changes(topic(19), ref, END)
+    assert talk == [pytest.approx(2.0)]             # only "a": 3 / 1 - 1
+    assert building == [pytest.approx(0.0), pytest.approx(0.0)]   # "a" and "thin"; own term out
+
+
+def test_typical_changes_follow_the_automated_toggle():
+    ref = Reference({"a": ref_term(3, gh_all_end=2.0)})
+    _, building = typical_changes(topic(19, include_automated=True), ref, END)
+    assert building == [pytest.approx(1.0)]         # gh_avg_all 2 / 1 - 1
+    assert typical_changes(topic(19), None, END) == ([], [])
+
+
+def test_typical_keep_shares_needs_min_new_repos():
+    ref = Reference(terms={}, cohorts={"a": {2023: (100, 40)}, "b": {2023: (20, 10)},
+                                       "topic": {2023: (100, 100)}})
+    assert typical_keep_shares(topic(19), ref, 2023) == [pytest.approx(0.4)]
+    assert typical_keep_shares(topic(19), None, 2023) == []
