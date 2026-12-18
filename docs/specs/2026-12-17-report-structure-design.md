@@ -298,7 +298,9 @@ Order, top to bottom, in the report column:
    side: today's Repos that stuck columns and Who's building bars.
 6. **04 · Against the typical topic (Exhibit 04)** and **05 · Projects (Exhibit 05)**, side
    by side: today's charts. Building-only topics have no Exhibit 04, and numbering closes
-   up (Projects becomes 04).
+   up (Projects becomes 04). The exhibits after the trend pair two to a row in drawn order,
+   so when one is missing (a Past-year page has no Did it stick) the next moves up beside
+   its neighbor; only a leftover last exhibit sits alone at half width.
 7. **Method:** What matched (as today's expander) and a link to How this works.
 
 Each exhibit has a small mono label above it ("EXHIBIT 01 · TREND") with a ruled line, as

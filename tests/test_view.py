@@ -804,6 +804,20 @@ def test_sections_leave_out_exhibits_with_nothing_to_draw():
     assert "Projects" not in [s.label for s in sections(no_gh, False, vs_typical=False)]
 
 
+def test_exhibits_after_the_trend_pair_in_drawn_order():
+    from app.view import Section, exhibit_pairs, sections
+    every = sections(report_result(), False)
+    assert [[s.number for s in pair] for pair in exhibit_pairs(every)] == [["02", "03"], ["04", "05"]]
+    # Final review: a Past-year page has no judged start year, so no Did it stick; Who builds
+    # it pairs with vs. Typical instead of sitting alone at half width.
+    no_stick = tuple(s for s in every if s.anchor != "bvb-ex-stick")
+    assert [[s.anchor for s in pair] for pair in exhibit_pairs(no_stick)] == [
+        ["bvb-ex-who", "bvb-ex-typical"], ["bvb-ex-projects"]]       # a leftover stays alone
+    only = (Section("bvb-takeaways", "00", "Takeaways"), Section("bvb-ex-trend", "01", "Trend"),
+            Section("bvb-method", "02", "Method"))
+    assert exhibit_pairs(only) == ()
+
+
 def test_source_lines_name_what_each_exhibit_draws_on():
     from app.view import source_line
     both = ("Source: Hacker News (Algolia) · GitHub pushes (GH Archive) · automated repos "

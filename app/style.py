@@ -355,7 +355,7 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
   border-color: var(--bvb-ink); outline: 1px solid var(--bvb-ink); outline-offset: -2px; }}
 /* Result page redesign (Nov 6): on wide screens every card in a keyed row is as tall as the
    tallest one (heights follow content, never fixed). Streamlit stacks columns under 640px.
-   Dec 17: the rows are the tile row and the exhibit pairs (02 | 03, 04 | 05). */
+   Dec 17: the rows are the tile row and the exhibit pairs (two to a row in drawn order). */
 @media (min-width: 641px) {{
   :is(.st-key-bvb-tiles, [class*="st-key-bvb-exrow"]) [data-testid="stHorizontalBlock"] {{
     align-items: stretch; }}

@@ -1068,6 +1068,14 @@ def sections(result: SearchResult, building: bool, *,
     return tuple(Section(anchor, f"{i:02d}", label) for i, (anchor, label) in enumerate(drawn))
 
 
+def exhibit_pairs(contents: tuple[Section, ...]) -> tuple[tuple[Section, ...], ...]:
+    """The exhibits after the trend, two to a row in drawn order (02 | 03, 04 | 05 by
+    number), so a missing exhibit never leaves a half-empty row; a leftover last one
+    sits alone."""
+    after = [s for s in contents if s.anchor.startswith("bvb-ex-") and s.anchor != "bvb-ex-trend"]
+    return tuple(tuple(after[i:i + 2]) for i in range(0, len(after), 2))
+
+
 def rail_html(rows: tuple[Section, ...]) -> str:
     """The contents rail's links, one per section, each jumping to its anchor."""
     links = "".join(f'<a href="#{html.escape(s.anchor)}"><b>{html.escape(s.number)}</b>'

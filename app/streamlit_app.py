@@ -385,26 +385,19 @@ def show_whos_building(result: SearchResult, title: str) -> bool:
     return True
 
 
-# The exhibits after the trend, in pairs (Dec 17): 02 | 03, then 04 | 05.
-EXHIBIT_PAIRS = (("bvb-ex-stick", "bvb-ex-who"), ("bvb-ex-typical", "bvb-ex-projects"))
-
-
 def show_exhibit_pairs(result: SearchResult, contents: tuple[view.Section, ...],
                        typical: dict[date, float], typical_kept: dict[int, float],
                        title: str, written: Report) -> None:
-    """Exhibits 02–05 side by side, each under its label; only those in `contents` are
-    drawn, and a lone exhibit keeps its half width. 02 and 03 take their titles from
-    the report (`written`); `title` is the topic's name."""
+    """The exhibits after the trend, two to a row in drawn order (`view.exhibit_pairs`),
+    each under its label; a leftover last exhibit keeps its half width. Did it stick and
+    Who builds it take their titles from the report (`written`); `title` is the topic's name."""
     draw = {"bvb-ex-stick": lambda: show_stick(result, typical_kept, title, written.stick_title),
             "bvb-ex-who": lambda: show_whos_building(result, written.who_title),
             "bvb-ex-typical": lambda: show_vs_typical(result, typical),
             "bvb-ex-projects": lambda: show_projects(result)}
-    for row, pair in enumerate(EXHIBIT_PAIRS, 1):
-        shown = [section for section in contents if section.anchor in pair]
-        if not shown:
-            continue
+    for row, pair in enumerate(view.exhibit_pairs(contents), 1):
         with st.container(key=f"bvb-exrow-{row}"):
-            for column, section in zip(st.columns(2), shown):
+            for column, section in zip(st.columns(2), pair):
                 with column:
                     show_label(section)
                     draw[section.anchor]()
