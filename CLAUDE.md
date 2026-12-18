@@ -82,8 +82,9 @@ docs/       BUILD_PLAN.md
   It also writes `reference_cohort.parquet`: each reference term's new and kept
   repos per start year (the typical topic on the Repos that stuck tile).
 - `category_topics.parquet`: the Categories tab's tiles and tables: 168 topics in 13 domains (`pipeline/categories.py`),
-  each with its 12-month change, label, `quiet` flag (building only), and best
-  time range, built by `python -m pipeline.build_categories` after any data
+  each with its 12-month change, label, `quiet` flag (building only), best
+  time range, and Past-year pattern flags for Home's findings (`year_thin`, and
+  `talk_pattern` / `build_pattern`: high, low, or empty), built by `python -m pipeline.build_categories` after any data
   rebuild (records the HN and GitHub build IDs; stale empties the Categories tab).
   Rebuild order: build_gh_names → build_reference → build_categories.
 - `search_log.jsonl`: one line per new search (UTC minute, search text, source,
@@ -184,4 +185,14 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   and IBM Plex Mono, a graph-paper page, square ruled panels, the tagline "Is anyone actually
   building it?", and the main chart shaded in the color of whichever side is ahead; light and
   dark. Deployed Dec 17. Next: redesign step 2 (report structure).
+- **Dec 17: report structure (redesign step 2)** (`docs/specs/2026-12-17-report-structure-design.md`,
+  `docs/plans/2026-12-17-report-structure.md`): the topic page reads as an analyst report. A
+  contents rail on the left holds the topic overview; a Key takeaways box is written by fixed
+  rules from the numbers (`core/takeaways.py`, no AI), naming a pattern ("9 in 10 everyday tech
+  topics") only on solid data that holds for three end months; numbered exhibits have titles
+  that state the finding and callouts on the main chart. Home shows up to three findings.
+  Presets are now year over year (Past year is May 2025 – May 2026). `python -m
+  pipeline.check_takeaways` checks every sentence on all 168 topics (0 problems). Built locally
+  on branch report-structure; not deployed. Deploying needs the rebuilt category file on the
+  server.
 - Update this section at the end of each week.
