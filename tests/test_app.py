@@ -313,7 +313,7 @@ def test_buzz_chart_legend_names_what_is_measured(sample_app):
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     data = lines(json.loads(at.get("plotly_chart")[0].proto.spec)["data"])
-    assert [trace["name"] for trace in data] == ["Hacker News stories", "GitHub pushes"]
+    assert [trace["name"] for trace in data] == ["Hacker News (HN) stories", "GitHub (GH) pushes"]
 
 
 def test_charts_use_the_site_line_colors(sample_app):
@@ -699,7 +699,7 @@ def test_quiet_search_shows_building_only_view(quiet_app):
     at.text_input[0].input("zephyr").run()
     assert not at.exception
     buzz = charts(at)[0]
-    assert [trace["name"] for trace in buzz["data"]] == ["GitHub pushes"]
+    assert [trace["name"] for trace in buzz["data"]] == ["GitHub (GH) pushes"]
     assert not [t for t in buzz["data"] if t.get("fill") == "tonexty"]   # no shading, one line
     captions = [c.value for c in at.caption]
     assert ("Too little Hacker News talk to compare (6 stories in this range), so this topic is "
@@ -1379,7 +1379,7 @@ def test_charts_tag_their_lines_for_the_on_line_hover(sample_app):
     assert specs[0]["layout"]["hovermode"] == "x"
     talk, build = (t["customdata"] for t in main)
     assert all(tag.endswith(" HN") and tag[:-3].isdigit() for tag in talk)
-    assert all(tag.endswith(" GitHub") and tag[:-7].isdigit() for tag in build)
+    assert all(tag.endswith(" GH") and tag[:-3].isdigit() for tag in build)   # the legend: (GH)
     for spec in specs:                       # every chart: no native box, tags where there's a line
         tagged = [t for t in spec["data"] if t.get("hoverinfo") != "skip"]
         assert tagged and all(t["hoverinfo"] == "none" and "customdata" in t for t in tagged)

@@ -1,15 +1,15 @@
 // On-line tags (Dec 19, option 3 in docs/specs/assets/2026-12-19-tooltip-options.html): the
 // site's hover for every Plotly chart. No floating box: each line gets a dot and a small tag
-// in its own color beside it, a thin line joins two lines across the gap between them, and the
-// month sits just above the chart. The legend steps aside meanwhile: the tags name the lines. Plotly can't draw this itself, so this script draws it
-// over the chart from Plotly's hover events.
+// in its own color beside it, leading with the month ("Feb 2026 · 151 HN"), and a thin line
+// joins two lines across the gap between them. Plotly can't draw this itself, so this script
+// draws it over the chart from Plotly's hover events.
 // A line takes part when its points carry their tag text in `customdata` (set in
 // app/streamlit_app.py, with hoverinfo "none" so Plotly's own box stays hidden).
 // app/style.py inlines this file.
 (() => {
   if (window.bvbChartHover) return;               // Streamlit re-sends this script on every rerun
   window.bvbChartHover = true;
-  const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const TAG_H = 18, NUDGE = 20, GAP = 9;
 
   const month = x => {
@@ -38,17 +38,13 @@
     }
     return layer;
   }
-  function clear(gd) {
-    const l = gd.querySelector(":scope > .bvb-hover"); if (l) l.replaceChildren();
-    gd.classList.remove("bvb-hovering");
-  }
+  function clear(gd) { const l = gd.querySelector(":scope > .bvb-hover"); if (l) l.replaceChildren(); }
 
   function draw(gd, event) {
     const pts = (event.points || []).filter(p => typeof p.customdata === "string" && p.customdata
       && p.y !== null && p.y !== undefined && !Number.isNaN(+p.y));
     const layer = layerOf(gd); layer.replaceChildren();
-    if (!pts.length) { gd.classList.remove("bvb-hovering"); return; }
-    gd.classList.add("bvb-hovering");
+    if (!pts.length) return;
     const size = gd._fullLayout._size, right = size.l + size.w;
     const x = px(pts[0].xaxis, pts[0].x);
     const marks = pts.map(p => ({ y: px(p.yaxis, p.y), text: p.customdata,
@@ -58,19 +54,19 @@
       div(layer, "bvb-hover-gap", { left: `${x}px`, top: `${top}px`, height: `${bottom - top}px` });
     }
     marks.forEach(m => div(layer, "bvb-hover-dot", { left: `${x}px`, top: `${m.y}px`, background: m.color }));
-    // Tags beside the dots (left of them near the right edge), nudged apart when lines nearly touch.
-    const flip = x > right - 120;
+    // Tags beside the dots, each leading with the month, nudged apart when lines nearly touch;
+    // all on the left of the dots when they'd run past the chart's right edge.
+    const when = month(pts[0].x);
     let prev = -Infinity;
-    marks.slice().sort((a, b) => a.y - b.y).forEach(m => {
+    const tags = marks.slice().sort((a, b) => a.y - b.y).map(m => {
       m.tagY = Math.max(m.y, prev + NUDGE); prev = m.tagY;
-      const tag = div(layer, "bvb-hover-tag", { top: `${m.tagY - TAG_H / 2}px`,
-        background: m.color, color: darkText(m.color) ? "#121417" : "#fff" }, m.text);
-      if (flip) tag.style.right = `${gd.clientWidth - x + GAP}px`; else tag.style.left = `${x + GAP}px`;
+      return div(layer, "bvb-hover-tag", { top: `${m.tagY - TAG_H / 2}px`, left: `${x + GAP}px`,
+        background: m.color, color: darkText(m.color) ? "#121417" : "#fff" },
+        when ? `${when} · ${m.text}` : m.text);
     });
-    // The month, just above the chart, over the hovered month (kept within the plot's width).
-    const date = div(layer, "bvb-hover-date", { top: `${size.t - 3}px` }, month(pts[0].x));
-    const half = date.offsetWidth / 2;
-    date.style.left = `${Math.max(size.l + half, Math.min(x, right - half))}px`;
+    if (x + GAP + Math.max(...tags.map(t => t.offsetWidth)) > right) {
+      tags.forEach(t => { t.style.left = ""; t.style.right = `${gd.clientWidth - x + GAP}px`; });
+    }
   }
 
   function attach(gd) {

@@ -511,8 +511,9 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .bvb-stuck:has(.bvb-stuck-col:is(:hover, :focus)) .bvb-stuck-col:not(:hover, :focus) .bvb-stuck-bar {{
   opacity: .55; }}
 .bvb-stuck-col:focus-visible .bvb-stuck-plot {{ outline: 2px solid var(--bvb-build); outline-offset: 2px; }}
-/* On-line tags (Dec 19; app/chart_hover.js): the charts' hover. A dot and a tag in the line's
-   own color on each line, a thin line across the gap between two lines, the month on top. */
+/* On-line tags (Dec 19; app/chart_hover.js): the charts' hover. A marker and a tag in the
+   line's own color on each line, the tag leading with the month, and a thin line across the
+   gap between two lines. */
 .bvb-hover {{ position: absolute; inset: 0; pointer-events: none; z-index: 3; }}
 .bvb-hover-gap {{ position: absolute; width: 0; border-left: 1px solid var(--bvb-muted); }}
 /* Square markers, like the logo's: the site has no round corners or shadows (Dec 17). */
@@ -520,9 +521,6 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
   transform: translate(-50%, -50%); border: 2px solid var(--bvb-card); }}
 .bvb-hover-tag {{ position: absolute; height: 18px; padding: 0 5px; white-space: nowrap;
   font: 600 11px/18px {MONO}; font-variant-numeric: tabular-nums; }}
-.js-plotly-plot.bvb-hovering .legend {{ opacity: 0; }}
-.bvb-hover-date {{ position: absolute; transform: translate(-50%, -100%); white-space: nowrap;
-  font: 500 11px/1.4 {MONO}; letter-spacing: .06em; color: var(--bvb-muted); }}
 </style>"""
 
 

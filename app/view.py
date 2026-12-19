@@ -32,7 +32,7 @@ from core.verdict import evidence_reasons
 DASH = "—"
 NO_MATCHES = "No matches."
 # The buzz chart's legend names what each line counts (Dec 3 feedback).
-LEGEND = {HN: "Hacker News stories", GH: "GitHub pushes"}
+LEGEND = {HN: "Hacker News (HN) stories", GH: "GitHub (GH) pushes"}   # Dec 19: names the tags' HN / GH
 # One-click searches for first-time visitors, each with its time range (chosen
 # Oct 13; ranges Nov 4). Blockchain shows building ahead of the typical topic, Python
 # a typical result. LLM uses 3 years: it barely existed before 2023, so over 5 years

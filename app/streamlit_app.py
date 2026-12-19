@@ -202,7 +202,7 @@ def tag_line(trace, tags: list[str]) -> None:
     trace.update(customdata=tags, hoverinfo="none", hovertemplate=None, hoveron="points")
 
 
-SHORT = {view.HN: "HN", view.GH: "GitHub"}   # the main chart's tags: "145 HN", "96 GitHub"
+SHORT = {view.HN: "HN", view.GH: "GH"}   # the main chart's tags: "145 HN", "96 GH" (the legend says which is which)
 
 
 def label_line_ends(fig: go.Figure, chart: pd.DataFrame) -> None:
@@ -302,7 +302,7 @@ def show_chart_footer(result: SearchResult) -> None:
 
 
 TALK_FILL, BUILD_FILL = style.rgba(COLORS[view.HN], 0.30), style.rgba(COLORS[view.GH], 0.30)
-NEW_CHART_HEIGHT = 244      # Dec 19: 230 plus room above the plot for the hover's month
+NEW_CHART_HEIGHT = 230      # matches the Repos that stuck columns and the Who list (Dec 18)
 
 
 def date_step(start: date, end: date) -> str:
@@ -323,7 +323,7 @@ def new_chart_layout(fig: go.Figure, result: SearchResult, narrow: bool = True) 
     if narrow:
         fig.update_xaxes(dtick=date_step(result.start, result.end))
     fig.update_layout(height=NEW_CHART_HEIGHT, showlegend=False,
-                      margin={"l": 8, "r": 36, "t": 22, "b": 24})   # t: room for the hover's month
+                      margin={"l": 8, "r": 36, "t": 8, "b": 24})
 
 
 def show_vs_typical(result: SearchResult, typical: dict[date, float]) -> bool:

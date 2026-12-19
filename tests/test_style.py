@@ -380,5 +380,6 @@ def test_chart_hover_script_draws_tags_from_plotly_events():
     for needed in ("plotly_hover", "plotly_unhover", "customdata", "textContent", "bvbChartHover"):
         assert needed in CHART_HOVER
     assert "innerHTML" not in CHART_HOVER
-    for cls in (".bvb-hover-tag", ".bvb-hover-dot", ".bvb-hover-gap", ".bvb-hover-date"):
+    assert "${when} · ${m.text}" in CHART_HOVER                   # each tag leads with the month
+    for cls in (".bvb-hover-tag", ".bvb-hover-dot", ".bvb-hover-gap"):
         assert cls in CSS
