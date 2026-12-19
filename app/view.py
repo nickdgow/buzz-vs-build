@@ -638,8 +638,17 @@ def plain_notes(result: SearchResult) -> tuple[str, ...]:
 
 
 def tile_label(tile: Tile) -> str:
-    """A tile's label with its flags as orange badges (Streamlit Markdown, our own text)."""
-    return tile.label + "".join(f" :orange-badge[{flag}]" for flag in tile.flags)
+    """A tile's label. Its flags no longer ride in the label (direction A, Dec 18): they are
+    quiet tags at the foot of the tile (`flags_html`)."""
+    return tile.label
+
+
+def flags_html(tile: Tile) -> str:
+    """A tile's flags (Thin data, One repo: N%) as quiet neutral tags, escaped; "" if none."""
+    if not tile.flags:
+        return ""
+    tags = "".join(f'<span class="bvb-flag">{html.escape(flag)}</span>' for flag in tile.flags)
+    return f'<div class="bvb-flags">{tags}</div>'
 
 
 MATCHES_SHOWN = 10        # stories and repos listed under What matched (Nov 10 feedback)
@@ -989,6 +998,9 @@ def stuck_tile(result: SearchResult, typical: dict[int, float],
         caption += f" Typical topic: {newest.typical:.0%}."
         note = f"Started {newest.year} · typical topic: {newest.typical:.0%}"
     return StuckTile(f"{newest.share:.0%}", caption, tuple(columns), note)
+
+
+STICK_CAPTION = "New repos still pushing a year later, by start year."
 
 
 def stuck_legend_html(tile: StuckTile, topic: str) -> str:

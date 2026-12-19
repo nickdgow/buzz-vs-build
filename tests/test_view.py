@@ -897,3 +897,13 @@ def test_stuck_tile_has_one_line_notes():
     assert early.note == "Judged a year after a repo starts"
     few = stuck_tile(replace(FIVE_YEARS, cohorts=(Cohort(2021, 10, 5),)), TYPICAL, last_judged=2023)
     assert few.note == "Under 50 new repos a year"
+
+
+# Direction A (Dec 18): flags leave the label for a quiet neutral tag at the foot of the tile.
+def test_tile_label_is_the_plain_label_and_flags_render_as_quiet_tags():
+    from app.view import flags_html, tile_label
+    tile = tiles(replace(BASE, hn_start_stories=5))[0]
+    assert tile.flags == ("Thin data",) and tile_label(tile) == "Hacker News growth"
+    assert flags_html(tile) == '<div class="bvb-flags"><span class="bvb-flag">Thin data</span></div>'
+    assert flags_html(tiles(BASE)[0]) == ""
+    assert "&lt;b&gt;" in flags_html(replace(tile, flags=("<b>",)))

@@ -286,7 +286,7 @@ def show_chart_footer(result: SearchResult) -> None:
 
 
 TALK_FILL, BUILD_FILL = style.rgba(COLORS[view.HN], 0.30), style.rgba(COLORS[view.GH], 0.30)
-NEW_CHART_HEIGHT = 210
+NEW_CHART_HEIGHT = 230      # matches the Repos that stuck columns and the Who list (Dec 18)
 
 
 def new_chart_layout(fig: go.Figure, result: SearchResult) -> None:
@@ -410,6 +410,8 @@ def show_tile(tile: view.Tile, key: str) -> None:
     with st.container(border=True, key=key):
         st.metric(view.tile_label(tile), tile.value, help=tile.caption)
         st.caption(tile.note)
+        if tile.flags:
+            st.html(view.flags_html(tile))
 
 
 def show_stuck(result: SearchResult, typical_kept: dict[int, float]) -> None:
@@ -429,6 +431,7 @@ def show_stick(result: SearchResult, typical_kept: dict[int, float], title: str,
     tile = view.stuck_tile(result, typical_kept)
     with st.container(border=True, key="bvbcard-stick"):
         st.markdown(f"**{exhibit_title}**")
+        st.caption(view.STICK_CAPTION)
         st.html(view.stuck_legend_html(tile, title))
         st.html(view.stuck_html(tile))
         show_source(result, "bvb-ex-stick")
@@ -493,8 +496,6 @@ def show_result(result: SearchResult, typical: float | None,
         stories.markdown(view.story_list(result.top_stories))
         repos.markdown(f"Top {view.MATCHES_SHOWN} GitHub repos")
         repos.markdown(view.repo_list(result.top_repos))
-    with st.popover("How this works", type="tertiary", key="how_this_works_method"):
-        st.markdown(view.about_text(len(REFERENCE_TERMS)))
     return overview_slot
 
 

@@ -793,8 +793,10 @@ def test_tiles_show_flags(sample_app):
     at = sample_app.run()
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
-    # The raw label carries the badge; Repos that stuck has no thin rule of its own.
-    assert all("Thin data" in m.label for m in at.metric if base_label(m) != "Repos that stuck")
+    # Direction A (Dec 18): the flag is a quiet tag at each tile's foot, not in the label.
+    # Repos that stuck has no thin rule of its own, so three tiles carry it.
+    assert all("Thin data" not in m.label for m in at.metric)
+    assert html_text(at).count('<span class="bvb-flag">Thin data</span>') == 3
 
 
 # Result page redesign (Nov 6): no verdict anywhere on the result page or its help text.
@@ -951,6 +953,14 @@ def test_how_this_works_opens_from_the_topic_header(sample_app):
     at = sample_app.run()
     at.text_input[0].input("ros").run()
     assert about_text(87).strip() in [md.value for md in at.markdown]
+
+
+def test_how_this_works_is_only_in_the_topic_header(sample_app):
+    # Direction A (Dec 18): the "?" by the topic name has it; the link at the foot is gone.
+    from app.view import about_text
+    at = sample_app.run()
+    at.text_input[0].input("ros").run()
+    assert [md.value for md in at.markdown].count(about_text(87).strip()) == 1
 
 
 def test_a_preset_updates_the_range_and_the_address(sample_app):

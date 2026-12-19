@@ -384,6 +384,18 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
     min-width: calc(50% - 1rem) !important; }}
 }}
 
+/* Direction A (Dec 18): a tile's flags (Thin data, One repo) are quiet neutral tags at its foot,
+   not orange badges in the label: orange is the talk color. */
+.bvb-flags {{ display: flex; flex-wrap: wrap; gap: 4px; }}
+.bvb-flag {{ font: 500 10px/1 {MONO}; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--bvb-muted); border: 1px solid var(--bvb-rule); padding: 3px 5px; }}
+/* Direction A (Dec 18): each secondary card's source line sits at the card's foot, so the
+   three cards line up even when one chart is shorter. */
+@media (min-width: 641px) {{
+  .st-key-bvb-secondary [class*="st-key-bvbcard"] > [data-testid="stElementContainer"]:last-child {{
+    margin-top: auto; }}
+}}
+
 /* The muted source line at the foot of each chart card (Dec 17). */
 .stApp .bvb-src {{ margin: .2rem 0 0; padding-top: .4rem; border-top: 1px solid var(--bvb-line);
   font: 400 11px/1.45 {MONO}; letter-spacing: .02em; color: var(--bvb-muted); }}
@@ -412,12 +424,17 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .stApp .bvb-sty a {{ color: var(--bvb-ink); text-decoration: none; }}
 .stApp .bvb-sty a:hover {{ text-decoration: underline; }}
 /* Who's building with it: each name on its own line above its bar; names never truncate. */
-.bvb-who-row {{ margin: 9px 0; font-size: .82rem; }}
-.bvb-who-name {{ overflow-wrap: anywhere; }}
+/* Direction A (Dec 18): name and share on one line, a thin bar under them, as in mockup A, so
+   the list is about as tall as the other two secondary charts. */
+.bvb-who-row {{ display: grid; grid-template-columns: 1fr auto; column-gap: 10px; margin: 0 0 9px;
+  font-size: .82rem; }}
+.bvb-who-name {{ grid-column: 1; grid-row: 1; overflow-wrap: anywhere; }}
 .bvb-who-name a {{ color: var(--bvb-build-text); text-decoration: none; }}
-.bvb-who-track {{ display: flex; align-items: center; gap: 6px; margin-top: 3px;
-  color: var(--bvb-muted); font-variant-numeric: tabular-nums; }}
-.bvb-who-bar {{ height: 12px; border-radius: 0; min-width: 2px; background: var(--bvb-build); }}
+.bvb-who-track {{ display: contents; }}
+.bvb-who-track span {{ grid-column: 2; grid-row: 1; color: var(--bvb-muted);
+  font: 400 12px/1.6 {MONO}; font-variant-numeric: tabular-nums; }}
+.bvb-who-bar {{ grid-column: 1 / -1; grid-row: 2; justify-self: start; height: 6px; margin-top: 3px;
+  border-radius: 0; min-width: 2px; background: var(--bvb-build); }}
 .bvb-who-bar.bvb-who-rest {{ background: var(--bvb-muted); opacity: .45; }}
 /* Repos that stuck (Dec 11; a chart card since Dec 17): its legend under the title, then a
    column per start year with no y-axis. A column's hover (or focus, a tap on phones) shows
@@ -433,7 +450,7 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .bvb-stuck {{ margin-top: .4rem; }}
 .bvb-stuck-early {{ position: relative; }}
 .bvb-stuck-col {{ flex: 1 1 0; min-width: 0; position: relative; outline: none; cursor: default; }}
-.bvb-stuck-plot {{ position: relative; height: 84px; border-bottom: 1px solid var(--bvb-muted);
+.bvb-stuck-plot {{ position: relative; height: 190px; border-bottom: 1px solid var(--bvb-muted);
   display: flex; align-items: flex-end; justify-content: center; }}
 .bvb-stuck-bar {{ width: min(62%, 34px); background: var(--bvb-build); border-radius: 0; }}
 .bvb-stuck-typ {{ position: absolute; left: 50%; transform: translate(-50%, 1px); height: 2px;

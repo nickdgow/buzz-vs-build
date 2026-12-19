@@ -324,3 +324,20 @@ def test_tile_row_readouts_shrink_and_wrap_never_clip():
     middle = middle[:middle.index("\n}")]
     assert ".st-key-bvb-tiles" in middle and "flex-wrap: wrap" in middle
     assert "calc(50% - 1rem)" in middle                # two across only on narrow tablets
+
+
+def test_tile_flags_are_quiet_neutral_tags_not_the_talk_color():
+    # Direction A (Dec 18): "Thin data" was an orange badge in the label, the talk color.
+    from app.style import CSS
+    rule = CSS[CSS.index(".bvb-flag {"):]
+    rule = rule[:rule.index("}")]
+    assert "var(--bvb-muted)" in rule and "border: 1px solid" in rule
+    assert "--bvb-talk" not in rule and "orange" not in rule
+
+
+def test_secondary_cards_share_one_body_height_and_pin_their_source():
+    # Direction A (Dec 18): the three secondary cards fill alike, like mockup A.
+    from app.style import CSS
+    assert ".bvb-stuck-plot { position: relative; height: 190px;" in CSS
+    pin = CSS[CSS.index(".st-key-bvb-secondary [class*=\"st-key-bvbcard\"] > [data-testid=\"stElementContainer\"]:last-child"):]
+    assert "margin-top: auto" in pin[:pin.index("}")]
