@@ -318,7 +318,9 @@ def test_tile_row_readouts_shrink_and_wrap_never_clip():
     rule = wrap[:wrap.index("}")]
     assert "white-space: normal" in rule and "text-overflow: clip" in rule
     assert "overflow-wrap: anywhere" not in rule      # "246 → 412" breaks at a space only
-    middle = CSS[CSS.index("@media (min-width: 641px) and (max-width: 1279px)"):]
+    # Direction A has no rail, so the four tiles stay in one row down to 900px (Dec 18).
+    assert "(max-width: 1279px)" not in CSS
+    middle = CSS[CSS.index("@media (min-width: 641px) and (max-width: 899px)"):]
     middle = middle[:middle.index("\n}")]
     assert ".st-key-bvb-tiles" in middle and "flex-wrap: wrap" in middle
-    assert "calc(50% - 1rem)" in middle                # two across between phone and wide
+    assert "calc(50% - 1rem)" in middle                # two across only on narrow tablets
