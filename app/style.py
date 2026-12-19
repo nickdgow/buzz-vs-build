@@ -171,7 +171,7 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .bvb-ch-talk::before {{ background: var(--bvb-talk); }}
 .bvb-ch-build::before {{ background: var(--bvb-build); }}
 .bvb-tagline {{ font-family: {DISPLAY} !important; font-weight: 780; color: var(--bvb-ink);
-  /* Dec 18: "Is anyone building it?" is ~11.6em wide; capped at 3.8rem it fits the 45rem
+  /* Dec 18: the shorter tagline is ~11.6em wide; capped at 3.8rem it fits the 45rem
      column on one line on desktop and tablet; phones still wrap it. */
   font-variation-settings: "wdth" 116; font-size: clamp(2.6rem, 5.2vw, 3.8rem); line-height: .94;
   letter-spacing: -0.025em; margin: 0 0 1.1rem; padding: 0; }}
