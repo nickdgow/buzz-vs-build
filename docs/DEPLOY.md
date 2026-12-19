@@ -153,6 +153,11 @@ after every deploy or restart; the log says `Warmed 3 Try chips`
   then the code, then rebuild the app. Old code reads new files; new code can't
   read old ones. Dec 11: the same for `gh_repo_cohorts.parquet` and
   `reference_cohort.parquet` (new code refuses to search without the cohort file).
+  Dec 17 (report structure): rebuild `data/category_topics.parquet` with
+  `python -m pipeline.build_categories` and `rsync` it up with this release. It
+  adds Home's findings columns (`year_thin`, `talk_pattern`, `build_pattern`). New
+  code still reads an old file (Categories fills, Home just shows no findings), so
+  forgetting it hides the findings rather than breaking the site.
 - **Owner link** (Nov 11, `app/owner.py`): your own searches are logged with
   `"who": "owner"`, everyone else's with `"who": "visitor"`. One-time setup:
   1. On the server, `nano ~/buzz-vs-build/.env` and add a line

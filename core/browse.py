@@ -21,6 +21,11 @@ UNLABELED = ("New this year", "Thin data")
 # Preset names before Nov 11, still in category files built earlier; read as today's names.
 OLD_PRESETS = {"Past year (chart only)": "Past year", "Past 2 years (chart only)": "Past 2 years"}
 MIN_FEATURED = 100      # stories and repos in the last 12 months for a story or gap card
+# Home's findings columns (Dec 17), with what a file built before them reads as: no thin
+# flag and no pattern, so Categories still fills and Home just shows no findings until the
+# file is rebuilt. Fixed names, never user text.
+FINDINGS_COLUMNS = (("year_thin", "false"), ("talk_pattern", "NULL::VARCHAR"),
+                    ("build_pattern", "NULL::VARCHAR"))
 
 
 @dataclass(frozen=True)
@@ -58,7 +63,10 @@ class Browse:
 
 
 def load_browse(con: duckdb.DuckDBPyConnection, data_dir: Path) -> Browse | None:
-    """The category file from data_dir, or None if it's missing, unreadable, or from other builds."""
+    """The category file from data_dir, or None if it's missing, unreadable, or from other builds.
+
+    A file built before Home's findings columns still loads (see FINDINGS_COLUMNS).
+    """
     path = Path(data_dir) / CATEGORY_FILE
     if not path.exists():
         return None
@@ -70,10 +78,14 @@ def load_browse(con: duckdb.DuckDBPyConnection, data_dir: Path) -> Browse | None
         if (meta.get("hn_build_id") != builds.get("hn_stories")
                 or meta.get("gh_build_id") != builds.get("gh_repo_names")):
             return None
+        have = {name for (name,) in con.execute("SELECT name FROM parquet_schema(?)",
+                                                [str(path)]).fetchall()}
+        findings = ", ".join(name if name in have else f"{default} AS {name}"
+                             for name, default in FINDINGS_COLUMNS)
         rows = con.execute(
             "SELECT category, label, terms, talk, build, talk_pct, build_pct, stories_12m, "
-            "repos_12m, signal, best_preset, talk_series, build_series, quiet, year_thin, "
-            "talk_pattern, build_pattern FROM read_parquet(?) ORDER BY ord",
+            f"repos_12m, signal, best_preset, talk_series, build_series, quiet, {findings} "
+            "FROM read_parquet(?) ORDER BY ord",
             [str(path)]).fetchall()
         talk, build = (Cuts(float(meta[f"{side}_low"]), float(meta[f"{side}_median"]),
                             float(meta[f"{side}_high"])) for side in ("talk", "build"))

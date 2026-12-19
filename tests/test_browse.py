@@ -354,9 +354,10 @@ def test_home_findings_empty_when_none_qualify():
     assert home_findings(browse_without_patterns) == []
 
 
-def test_load_browse_rejects_file_without_new_columns(built):
-    # A category file from before the Home findings columns is stale: rebuild it.
-    from core.browse import CATEGORY_FILE
+def test_load_browse_reads_a_file_without_the_findings_columns(built):
+    # Final review: a category file from before the Home findings columns (an un-rebuilt
+    # server) must still fill Categories; Home just has no findings until the rebuild.
+    from core.browse import CATEGORY_FILE, home_findings
     path = built / CATEGORY_FILE
     con = open_data(built)
     assert load_browse(con, built) is not None
@@ -366,7 +367,11 @@ def test_load_browse_rejects_file_without_new_columns(built):
     con.execute(f"COPY (SELECT * EXCLUDE (year_thin, talk_pattern, build_pattern) "
                 f"FROM read_parquet('{path}')) TO '{path}.tmp' (FORMAT parquet, KV_METADATA {{{kv}}})")
     Path(f"{path}.tmp").replace(path)
-    assert load_browse(open_data(built), built) is None
+    old = load_browse(open_data(built), built)
+    assert old is not None and [r.label for r in old.rows] == ["ROS", "SLAM"]
+    assert all((r.year_thin, r.talk_pattern, r.build_pattern) == (False, None, None)
+               for r in old.rows)
+    assert home_findings(old) == []
 
 
 def test_build_stores_the_past_year_flags(built):
