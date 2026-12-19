@@ -143,7 +143,8 @@ after every deploy or restart; the log says `Warmed 3 Try chips`
   1. `python -m pipeline.build_gh_names` (GitHub search files, with junk owners
      excluded; about 30 seconds),
   2. `python -m pipeline.build_reference` (about 2 minutes),
-  3. `python -m pipeline.build_categories` (about 20 minutes).
+  3. `python -m pipeline.build_categories` (about 20 minutes). It stops with an
+     error, writing nothing, if the reference file from step 2 is missing or stale.
 
   Then `rsync` the changed files; the app checks build IDs on every search, so a
   half-copied set shows an error instead of wrong numbers, and a stale category

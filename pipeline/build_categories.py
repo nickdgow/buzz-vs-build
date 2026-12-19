@@ -8,10 +8,13 @@ after editing the categories. About 10 minutes, local only.
 
 Usage:
     python -m pipeline.build_categories
+
+Stops with exit code 1 when data/reference_month.parquet is missing or stale.
 """
 
 from __future__ import annotations
 
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -171,8 +174,17 @@ def write_category_file(con: duckdb.DuckDBPyConnection, path: Path, rows: list[T
 
 
 def main() -> None:
-    """Build the category file from the local data and report its size."""
-    rows = build_categories(open_data(), CATEGORY_PATH)
+    """Build the category file from the local data and report its size.
+
+    Stops (exit 1, nothing written) when the reference file is missing or stale: the file
+    would carry no Home findings. Run build_reference first.
+    """
+    con = open_data()
+    if load_reference(con, CATEGORY_PATH.parent) is None:
+        print("No current reference file, so Home would have no findings. Run "
+              "python -m pipeline.build_reference first, then this again.", file=sys.stderr)
+        sys.exit(1)
+    rows = build_categories(con, CATEGORY_PATH)
     print(f"{CATEGORY_PATH}: {rows} rows, {len(CATEGORIES)} categories")
 
 

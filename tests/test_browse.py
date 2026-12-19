@@ -374,6 +374,19 @@ def test_load_browse_reads_a_file_without_the_findings_columns(built):
     assert home_findings(old) == []
 
 
+def test_build_stops_without_a_current_reference_file(tmp_path, write_parquet, monkeypatch, capsys):
+    # Final review: a stale reference only warned, so a deploy could ship a file with no
+    # Home findings. The command now stops before writing anything.
+    write_sample(tmp_path, write_parquet)                  # the sample has no reference file
+    out = tmp_path / "category_topics.parquet"
+    monkeypatch.setattr(bc, "CATEGORY_PATH", out)
+    monkeypatch.setattr(bc, "open_data", lambda: open_data(tmp_path))
+    with pytest.raises(SystemExit) as stop:
+        bc.main()
+    assert stop.value.code == 1 and not out.exists()
+    assert "build_reference" in capsys.readouterr().err
+
+
 def test_build_stores_the_past_year_flags(built):
     browse = load_browse(open_data(built), built)
     ros = next(r for r in browse.rows if r.label == "ROS")
