@@ -238,6 +238,9 @@ page renders them; every value is escaped). Builders may restructure the types.
 - Otherwise → "The biggest repo holds 1.6% of matched pushes and the top six 7%, across
   10,636 repos." No pattern word.
 - No matched repos → no takeaway 03.
+- Every share here, and Exhibit 03's caption and bar labels, use one format
+  (`core.takeaways.format_push_share`: whole percents from 10%, one decimal below, two
+  significant digits under 1%), so the takeaway's numbers match the exhibit's word for word.
 
 #### Exhibit titles (chart titles that state the finding)
 

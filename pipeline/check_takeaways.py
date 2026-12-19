@@ -28,7 +28,8 @@ from datetime import date
 from pathlib import Path
 from statistics import median
 
-from app.view import building_only, format_growth, format_ratio, preset_range, stuck_tile
+from app.view import (building_only, format_growth, format_ratio, preset_range, stuck_tile,
+                      who_caption, whos_building, whos_building_html)
 from core.browse import home_findings, load_browse
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, MIN_NEW_REPOS, SearchResult,
                          last_judged_year, open_data, search)
@@ -342,16 +343,34 @@ def check_callouts(page: Page, title: str) -> None:
             page.flag("unknown callout", text)
 
 
+def check_who(page: Page, who: str | None) -> None:
+    """Takeaway 03's shares are word for word what Exhibit 03 prints: the biggest repo's
+    share equals its bar's label, the top six's equals the caption's."""
+    if who is None:
+        return
+    rows = whos_building(page.result)
+    bars = re.findall(r"<span>([^<]+)</span>", whos_building_html(rows))
+    caption = who_caption(page.result, rows)
+    biggest = re.search(r"holds ([\d.]+%)", who)
+    if biggest and (not bars or biggest.group(1) != bars[0]):
+        page.flag(f"biggest repo's share differs from its bar {bars[:1]}", who)
+    top = re.search(r"the top \w+ ([\d.]+%)", who)
+    if top and not caption.endswith(f"hold {top.group(1)}."):
+        page.flag(f"top repos' share differs from the caption ({caption})", who)
+
+
 def check_page(page: Page, reference) -> None:
     """Every rule on one page."""
     takeaways = [plain(t) for t in page.written.takeaways]
     trend = takeaways[0] if takeaways else ""
     stick = next((t for t in takeaways if "were still active a year later" in t), None)
+    who = next((t for t in takeaways if "of matched pushes" in t), None)
     titles = [page.written.trend_title, page.written.stick_title, page.written.who_title]
     check_overstatement(page, takeaways + titles + [c.text for c in page.written.callouts])
     check_trend_numbers(page, reference, trend)
     check_patterns(page, reference, trend)
     check_stick(page, reference, stick)
+    check_who(page, who)
     if page.written.stick_title.startswith("A ") and (stick is None or PATTERN not in stick):
         page.flag("stick title names a pattern the takeaway doesn't", page.written.stick_title)
     check_title(page, page.written.trend_title)

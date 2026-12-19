@@ -27,7 +27,7 @@ from core.search import (CONCENTRATION, LAST_MONTH, MIN_MONTHS, MIN_NEW_REPOS,
                          MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch,
                          last_judged_year)
 from core.takeaways import (GH, HN, WHO_TOP, Callout, Takeaway,  # moved Dec 17
-                            ahead_runs, format_growth, stuck_years)
+                            ahead_runs, format_growth, format_push_share, stuck_years)
 from core.verdict import evidence_reasons
 
 DASH = "—"
@@ -787,11 +787,12 @@ def whos_building(result: SearchResult, top: int = WHO_TOP) -> tuple[WhoRow, ...
 
 
 def who_caption(result: SearchResult, rows: tuple[WhoRow, ...]) -> str:
-    """The "Who's building with it" caption: the range, and the shown repos' combined share."""
+    """The "Who's building with it" caption: the range, and the shown repos' combined share
+    (formatted as Takeaway 03 formats it)."""
     shown = [r for r in rows if r.url is not None]
     return WHO_CAPTION.format(start=month_label(result.start), end=month_label(result.end),
                               k=len(shown), n=f"{max(result.gh_range_repos, len(shown)):,}",
-                              share=f"{sum(r.share for r in shown):.0%}")
+                              share=format_push_share(sum(r.share for r in shown)))
 
 
 def whos_building_html(rows: tuple[WhoRow, ...]) -> str:
@@ -806,7 +807,7 @@ def whos_building_html(rows: tuple[WhoRow, ...]) -> str:
         out.append(f'<div class="bvb-who-row"><div class="bvb-who-name">{label}</div>'
                    f'<div class="bvb-who-track"><div class="{cls}" '
                    f'style="width:{r.share / widest * 100:.1f}%"></div>'
-                   f'<span>{r.share:.0%}</span></div></div>')
+                   f'<span>{format_push_share(r.share)}</span></div></div>')
     return '<div class="bvb-who">' + "".join(out) + "</div>"
 
 ASSIST_EMPTY = "Type a topic first, then ask for suggestions."

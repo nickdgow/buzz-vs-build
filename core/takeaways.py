@@ -114,9 +114,13 @@ def format_growth(growth: float | None) -> str:
     return f"{'+' if percent > 0 else '−'}{abs(percent):,}%"
 
 
-def _share(share: float) -> str:
-    """A share of pushes: whole percents from 10%, one decimal below ('1.6%', '7%'),
-    two significant digits under 1% ('0.41%')."""
+def format_push_share(share: float) -> str:
+    """A share of matched pushes: whole percents from 10%, one decimal below ('1.6%', '7%'),
+    two significant digits under 1% ('0.41%').
+
+    Takeaway 03 and Exhibit 03 (app/view.py: the caption and the bar labels) all use it,
+    so every share printed about who builds it is identical.
+    """
     percent = float(f"{share * 100:.2g}") if share < 0.1 else round(share * 100)
     if percent >= 10 or percent == 0:
         return f"{percent:.0f}%"
@@ -437,15 +441,16 @@ def who_takeaway(result: SearchResult) -> Takeaway | None:
         return None
     top = result.top_repos[0]
     if _one_repo(result):
-        return ((f"One repo, {top.name}, holds ", None), (f"{result.top_repo_share:.0%}", "build"),
+        return ((f"One repo, {top.name}, holds ", None),
+                (format_push_share(top.pushes / total), "build"),
                 (" of matched pushes, so this trend may reflect one project.", None))
     shown = result.top_repos[:WHO_TOP]
     repos = max(result.gh_range_repos, len(shown))
-    pieces: list[Piece] = [("The biggest repo holds ", None), (_share(top.pushes / total), "build"),
+    pieces: list[Piece] = [("The biggest repo holds ", None), (format_push_share(top.pushes / total), "build"),
                            (" of matched pushes", None)]
     if len(shown) > 1:
         pieces += [(f" and the top {NUMBER_WORDS[len(shown)]} ", None),
-                   (_share(sum(r.pushes for r in shown) / total), "build")]
+                   (format_push_share(sum(r.pushes for r in shown) / total), "build")]
     pieces += [(", across ", None), (f"{repos:,}", "build"),
                (f" {'repo' if repos == 1 else 'repos'}.", None)]
     return tuple(pieces)

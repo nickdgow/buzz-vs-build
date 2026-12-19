@@ -407,6 +407,32 @@ def test_who_describes_without_ranking():
     assert "9 in 10" not in text
 
 
+def test_push_share_format_is_public_for_exhibit_03():
+    from core.takeaways import format_push_share
+    assert [format_push_share(x) for x in (0.51, 0.16, 0.07, 0.037, 0.016, 0.0072, 0.0)] == [
+        "51%", "16%", "7%", "3.7%", "1.6%", "0.72%", "0%"]
+
+
+def test_who_shares_match_exhibit_03_word_for_word():
+    # Final review: the takeaway said "3.7%" and "0.72%" while the bars said "4%" and "1%".
+    from app.view import who_caption, whos_building, whos_building_html
+    total = sum(r.gh_pushes for r in K8S_LIKE.months)                 # 13,000
+    pushes = [481, 300, 200, 100, 80, 60, 50]
+    result = replace(K8S_LIKE, top_repos=tuple(repo(f"acme/r{i}", p) for i, p in enumerate(pushes)),
+                     top_repo_share=481 / total, gh_range_repos=500)
+    text = plain(who_takeaway(result))
+    rows = whos_building(result)
+    biggest, top = re.search(r"holds ([\d.]+%) of matched pushes and the top six ([\d.]+%)",
+                             text).groups()
+    assert biggest == "3.7%" and top == "9.4%"
+    assert re.findall(r"<span>([^<]+)</span>", whos_building_html(rows))[0] == biggest
+    assert who_caption(result, rows).endswith(f"hold {top}.")
+    one = replace(result, top_repo_share=0.62,
+                  top_repos=(repo("acme/x", 8060), repo("acme/y", 100)))
+    shown = re.search(r"holds ([\d.]+%)", plain(who_takeaway(one))).group(1)
+    assert shown == re.findall(r"<span>([^<]+)</span>", whos_building_html(whos_building(one)))[0]
+
+
 def test_who_none_without_repos():
     assert who_takeaway(K8S_LIKE) is None
 
