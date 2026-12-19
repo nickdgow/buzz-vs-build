@@ -519,6 +519,30 @@ def test_title_trading_the_lead():
     assert trend_title(result, False) == "Talk and building keep trading the lead"
 
 
+def test_crossings_count_only_once_the_lines_are_10_percent_apart():
+    # Owner, Dec 18: "Ignore tiny crossings" (the end-level test decides what's tiny).
+    from core.takeaways import decisive_crossings
+    assert decisive_crossings([100, 103, 98, 60], [100, 99, 102, 120]) == 0
+    assert decisive_crossings([100, 120, 80, 120, 80], [100] * 5) == 3
+    assert decisive_crossings([100, 120, 101, 99, 101, 80], [100] * 6) == 1   # jitter between
+    assert decisive_crossings([100, 105, 95], [100, 100, 100]) == 0
+    assert decisive_crossings([], []) == 0
+
+
+def test_title_jitter_near_100_then_a_clean_split_is_not_trading():
+    # DeepSeek Past year: tiny early crossings, then building far ahead (3.4× better).
+    talk = [100.0, 103, 98, 104, 97, 102, 98, 103, 60, 50, 40, 35, 30]
+    build = [100.0, 99, 102, 99, 101, 99, 102, 99, 120, 130, 110, 105, 102]
+    assert trend_title(make_result(talk, build), False) == (
+        "Building moved ahead of talk in Jan 2022")
+
+
+def test_title_real_swaps_beyond_10_percent_still_trade_the_lead():
+    talk = [100.0, 125, 125, 80, 80, 125, 125, 80, 80, 125, 125, 80, 80]
+    assert trend_title(make_result(talk, [100.0] * 13), False) == (
+        "Talk and building keep trading the lead")
+
+
 def test_title_recent_move():
     # 2 crossings; talk took the lead in Mar 2026, 2 months before the end.
     talk = [100.0] + [120.0] * 5 + [80.0] * 5 + [120.0] * 2

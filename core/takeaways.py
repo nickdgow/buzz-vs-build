@@ -33,7 +33,7 @@ NUMBER_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 LEVEL = 0.10                 # lines ending within 10% of each other "end level" (Exhibit 01)
                              # and "moved about together" (Takeaway 01): one definition
 LONG_LEAD = 6                # a lead of 6+ months is "stayed ahead … since"
-MANY_CROSSINGS = 4           # 4+ crossings "keep trading the lead"
+MANY_CROSSINGS = 4           # 4+ crossings "keep trading the lead" (decisive ones only)
 PEAK_MIN = 125               # a peak callout needs an index of at least 125 …
 PEAK_OVER_LAST = 1.25        # … and at least 1.25× the side's last value
 RECENT = 3                   # no peak callout in the last 3 months
@@ -80,6 +80,25 @@ def ahead_runs(talk: list[float], build: list[float]) -> list[tuple[int, int, st
             current, start = leader, i - 1
     runs.append((start, len(leaders) - 1, current))
     return runs
+
+
+def decisive_crossings(talk: list[float], build: list[float]) -> int:
+    """How often the lead changes, counting only months the lines are at least LEVEL apart.
+
+    The owner's rule (Dec 18, "Ignore tiny crossings"): months where the lines sit within
+    10% of each other (ends_level, the "end level" test) don't change who leads, so early
+    jitter near 100 isn't "trading the lead". The chart's shading still follows every
+    crossing (ahead_runs).
+    """
+    leader, count = None, 0
+    for t, b in zip(talk, build):
+        if ends_level(t, b):
+            continue
+        now = HN if t > b else GH
+        if leader and now != leader:
+            count += 1
+        leader = now
+    return count
 
 
 def stuck_years(result: SearchResult) -> list[int]:
@@ -500,7 +519,7 @@ def _two_line_title(result: SearchResult) -> tuple[str, tuple[int, str] | None]:
     month = _month(result.months[began].month)
     if last - first >= LONG_LEAD:                            # rule 5
         return f"{ahead.capitalize()} has stayed ahead of {behind} since {month}", (began, leader)
-    if len(runs) - 1 >= MANY_CROSSINGS:                      # rule 6
+    if decisive_crossings(talk, build) >= MANY_CROSSINGS:    # rule 6
         return "Talk and building keep trading the lead", None
     return f"{ahead.capitalize()} moved ahead of {behind} in {month}", None   # rule 7
 

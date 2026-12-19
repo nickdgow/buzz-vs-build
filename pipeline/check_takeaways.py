@@ -45,7 +45,7 @@ PATTERN = "9 in 10"
 RECENT = 3                    # no callout in the range's last 3 months
 LONG_LEAD = 6                 # a "since" lead lasts at least 6 months
 LEVEL = 0.10                  # "end level" lines end within 10% of each other
-MANY_CROSSINGS = 4            # "keep trading the lead" needs 4+ crossings
+MANY_CROSSINGS = 4            # "keep trading the lead" needs 4+ decisive crossings
 PEAK_MIN, PEAK_OVER_LAST = 125, 1.25
 MONTHS = {m: i for i, m in enumerate(
     ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}
@@ -247,10 +247,13 @@ def lines(result: SearchResult) -> tuple[list[float], list[float]]:
 
 
 def crossings(talk: list[float], build: list[float]) -> int:
-    """How often the strict leader changes (ties keep the leader)."""
+    """How often the leader changes, counting only months the lines are at least LEVEL
+    apart (the owner's "ignore tiny crossings", Dec 18); closer months keep the leader."""
     leader, count = None, 0
     for t, b in zip(talk, build):
-        now = "talk" if t > b else "build" if b > t else leader
+        larger = max(t, b)
+        close = larger <= 0 or abs(t - b) / larger < LEVEL
+        now = leader if close else "talk" if t > b else "build"
         if leader and now != leader:
             count += 1
         leader = now

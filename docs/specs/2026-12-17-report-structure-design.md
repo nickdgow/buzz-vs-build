@@ -254,7 +254,12 @@ Exhibit 01, the main chart, in order:
 4. One side has led the whole range → "Building has stayed ahead of talk the whole time".
 5. The current lead has lasted at least 6 months → "Building has stayed ahead of talk
    since Feb 2022" (the first month after the crossing).
-6. The lines crossed 4 or more times → "Talk and building keep trading the lead".
+6. The lines crossed 4 or more times → "Talk and building keep trading the lead". A
+   crossing counts only once the lines are at least 10% apart (the "end level" test of
+   rule 3): months within 10% of each other keep the earlier leader, so tiny crossings
+   near 100 don't count (owner, Dec 18: "Ignore tiny crossings"; DeepSeek Past year had
+   read "trading" though building did 3.4× better). The shading still follows every
+   crossing.
 7. Otherwise → "Talk moved ahead of building in Mar 2026".
 
 "Ahead" means the higher index (grew more since the start month), the same meaning as the
@@ -436,7 +441,7 @@ table and topic page now agreeing, and tests that pin preset dates. Old links ke
 - Three takeaways at most: trend, stick, who. Peaks go on the chart, not in the list.
 - Concentration is described, never ranked (see Rejected rules).
 - Lead rules: a lead counts after 6 months; "level" is within 10%; "trading" is 4+
-  crossings.
+  crossings made while the lines were at least 10% apart.
 - The rail About box caps at about 8 lines with More.
 - Home findings are titled "Findings · May 2026 vs. May 2025" rather than F's "This
   month's findings", because they change only when the data is rebuilt.
