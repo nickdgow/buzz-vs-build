@@ -195,9 +195,14 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   Presets are now year over year (Past year is May 2025 – May 2026). `python -m
   pipeline.check_takeaways` checks every sentence on all 168 topics (0 problems). Built locally
   on branch report-structure; not deployed. Deploying needs the rebuilt category file on the
-  server. Next: choose between the report version and the direction-A prototype, then deploy.
+  server. Not chosen (Dec 18): branch report-structure is kept, unmerged.
 - **Dec 18: direction-A alternative** (`docs/specs/2026-12-18-prototype-a-design.md`): branch
   `prototype-a` is plain direction A, deployable instead of the report: the same numbers and
   chart titles, but no rail, takeaways, exhibits or callouts; the chart sits beside the Overview
   and Most-discussed stories, and Home shows four findings with their Talk and Build changes.
+  **Chosen Dec 18** over the report version and merged into `deploy`. Owner tweaks: four tiles
+  in one row with one-line notes (full text on hover), quiet gray Thin data tags, even
+  secondary cards, How this works only behind the "?", Home strip "Widest divergence · Last
+  12 months", tagline "Is anyone building it?", square legend keys. Next: deploy (needs the
+  rebuilt `data/category_topics.parquet` on the server; `docs/DEPLOY.md`).
 - Update this section at the end of each week.
