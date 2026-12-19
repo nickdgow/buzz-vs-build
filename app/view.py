@@ -53,12 +53,17 @@ _MARKDOWN = re.compile(r"([\\`*_{}\[\]()#+\-.!|<>~$])")
 
 @dataclass(frozen=True)
 class Tile:
-    """One headline tile: a label, its value as shown, a caption, and any flags beside the label."""
+    """One headline tile: a label, its value as shown, a caption, and any flags beside the label.
+
+    `note` is the one short line shown under the value (direction A, Dec 18); the longer
+    `caption` explains the number on hover.
+    """
 
     label: str
     value: str
     caption: str
     flags: tuple[str, ...] = ()
+    note: str = ""
 
 
 def escape_markdown(text: str) -> str:
@@ -227,17 +232,33 @@ def format_share(share: float) -> str:
     return f"{percent:.{1 - math.floor(math.log10(percent))}f}%"
 
 
+def _ratio_text(ratio: float) -> str:
+    """Talk vs. building in whichever direction reads naturally."""
+    if ratio == 0:
+        return "Talk has stopped while building continues"
+    if ratio >= 1:
+        return f"Talk grew {ratio:.2f}× as fast as building"
+    return f"Building grew {1 / ratio:.2f}× as fast as talk"
+
+
 def talk_vs_building(ratio: float | None, typical: float | None) -> str:
     """The talk-vs-building caption, in whichever direction reads naturally."""
     if ratio is None:
         return "Needs talk and building at the start of the range."
-    if ratio == 0:
-        text = "Talk has stopped while building continues"
-    elif ratio >= 1:
-        text = f"Talk grew {ratio:.2f}× as fast as building"
-    else:
-        text = f"Building grew {1 / ratio:.2f}× as fast as talk"
+    text = _ratio_text(ratio)
     return text if typical is None else f"{text} · Typical topic, same dates: {typical:.2f}×"
+
+
+def talk_vs_building_note(ratio: float | None, typical: float | None) -> str:
+    """The talk-vs-building tile's one short line: the typical topic when there is one."""
+    if ratio is None:
+        return "Needs talk and building at the start"
+    return _ratio_text(ratio) if typical is None else f"Typical topic, same dates: {typical:.2f}×"
+
+
+def counts_note(start: int, end: int, unit: str) -> str:
+    """A growth tile's one short line: its start and end 3-month counts."""
+    return f"{start:,} → {end:,} {unit} (3-mo)"
 
 
 THIN = "Thin data"
@@ -273,11 +294,14 @@ def tiles(result: SearchResult, typical: float | None = None) -> tuple[Tile, Til
              f"Share of all HN stories: {format_share(first.hn_avg)} → "
              f"{format_share(last.hn_avg)} ({span}). "
              + counts_sentence(result.hn_start_stories, result.hn_end_stories, "stories"),
-             (THIN,) if hn_thin else ()),
-        Tile("GitHub growth", format_growth(result.gh_growth), gh_caption, gh_flags),
+             (THIN,) if hn_thin else (),
+             counts_note(result.hn_start_stories, result.hn_end_stories, "stories")),
+        Tile("GitHub growth", format_growth(result.gh_growth), gh_caption, gh_flags,
+             counts_note(result.gh_start_repos, result.gh_end_repos, "repos")),
         Tile("Talk vs. building", format_ratio(result.signal_to_code_now),
              talk_vs_building(result.signal_to_code_now, typical),
-             (THIN,) if hn_thin or gh_thin else ()),
+             (THIN,) if hn_thin or gh_thin else (),
+             talk_vs_building_note(result.signal_to_code_now, typical)),
     )
 
 
@@ -700,12 +724,14 @@ def building_only_tiles(result: SearchResult,
     if typical_growth is not None:
         gh = Tile(gh.label, gh.value,
                   f"{gh.caption} Typical topic, same dates: {format_growth(typical_growth)}.",
-                  gh.flags)
+                  gh.flags, f"Typical topic, same dates: {format_growth(typical_growth)}")
     repos = Tile("Active repos", f"{result.gh_start_repos:,} → {result.gh_end_repos:,}",
-                 "Repos with pushes in the first 3 months and the last 3.")
+                 "Repos with pushes in the first 3 months and the last 3.",
+                 note="Pushing in the first and last 3 months")
     stories = Tile("Hacker News stories", f"{range_stories(result):,}",
                    "Matched stories in this range: too few to compare with building, "
-                   "so this topic is rated on GitHub building.", (THIN,))
+                   "so this topic is rated on GitHub building.", (THIN,),
+                   "Too few to compare with building")
     return gh, repos, stories
 
 
@@ -921,11 +947,15 @@ class StuckColumn:
 
 @dataclass(frozen=True)
 class StuckTile:
-    """The tile's big number, its caption, and its columns (none when nothing can be judged)."""
+    """The tile's big number, its caption, and its columns (none when nothing can be judged).
+
+    `note` is the one short line under the number (direction A, Dec 18); `caption` is its hover help.
+    """
 
     value: str
     caption: str
     columns: tuple[StuckColumn, ...]
+    note: str = ""
 
 
 def stuck_tile(result: SearchResult, typical: dict[int, float],
@@ -947,14 +977,18 @@ def stuck_tile(result: SearchResult, typical: dict[int, float],
     if not judged:
         if any(c.status == "few" for c in columns):
             return StuckTile(DASH, f"Too few new repos started in this range to judge "
-                                   f"(under {MIN_NEW_REPOS} a year).", ())
+                                   f"(under {MIN_NEW_REPOS} a year).", (),
+                             f"Under {MIN_NEW_REPOS} new repos a year")
         return StuckTile("Too early", "A repo can only be judged a full year after it starts. "
-                                      "In this range, every start year is too recent.", ())
+                                      "In this range, every start year is too recent.", (),
+                         "Judged a year after a repo starts")
     newest = judged[-1]
     caption = f"of new repos started in {newest.year} were still active a year later."
+    note = f"Started {newest.year}, active a year later"
     if newest.typical is not None:
         caption += f" Typical topic: {newest.typical:.0%}."
-    return StuckTile(f"{newest.share:.0%}", caption, tuple(columns))
+        note = f"Started {newest.year} · typical topic: {newest.typical:.0%}"
+    return StuckTile(f"{newest.share:.0%}", caption, tuple(columns), note)
 
 
 def stuck_legend_html(tile: StuckTile, topic: str) -> str:

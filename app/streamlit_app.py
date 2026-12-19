@@ -405,18 +405,21 @@ def show_automated(result: SearchResult) -> None:
 
 
 def show_tile(tile: view.Tile, key: str) -> None:
-    """One headline tile: its label (with flags), number, and what the number is made of."""
+    """One headline tile: its label (with flags), number, and one short note (direction A,
+    Dec 18). What the number is made of, in full, is the label's hover help."""
     with st.container(border=True, key=key):
-        st.metric(view.tile_label(tile), tile.value)
-        st.caption(tile.caption)
+        st.metric(view.tile_label(tile), tile.value, help=tile.caption)
+        st.caption(tile.note)
 
 
 def show_stuck(result: SearchResult, typical_kept: dict[int, float]) -> None:
-    """The Repos that stuck tile, last in the tile row: its number and caption."""
+    """The Repos that stuck tile, last in the tile row: its number, one short note, and the
+    full caption as hover help (it starts "of new repos…", so the help leads with the number)."""
     tile = view.stuck_tile(result, typical_kept)
     with st.container(border=True, key="bvbcard-stuck"):
-        st.metric(view.STUCK_LABEL, tile.value)
-        st.caption(tile.caption)
+        help_text = f"{tile.value} {tile.caption}" if tile.columns else tile.caption
+        st.metric(view.STUCK_LABEL, tile.value, help=help_text)
+        st.caption(tile.note)
 
 
 def show_stick(result: SearchResult, typical_kept: dict[int, float], title: str,

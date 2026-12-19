@@ -705,7 +705,9 @@ def test_quiet_search_shows_building_only_view(quiet_app):
     assert ("Too little Hacker News talk to compare (6 stories in this range), so this topic is "
             "rated on GitHub building.") in captions
     gh_tile = next(m for m in at.metric if base_label(m) == "GitHub growth")
-    assert any(c.value.endswith("Typical topic, same dates: +95%.") for c in at.caption), gh_tile
+    # Direction A (Dec 18): a one-line note under the number, the full caption on hover.
+    assert "Typical topic, same dates: +95%" in captions
+    assert gh_tile.proto.help.endswith("Typical topic, same dates: +95%.")
     assert [base_label(m) for m in at.metric] == ["GitHub growth", "Active repos",
                                                   "Hacker News stories", "Repos that stuck"]
     assert [m.value for m in at.metric][2] == "6" and [m.value for m in at.metric][1] == "35 → 35"

@@ -867,3 +867,33 @@ def test_finding_numbers_match_the_tiles_and_text_is_escaped():
     big = finding_html(finding(label="<i>A</i>", build=12.346))
     assert "Build +1,235%" in big                                    # the tile's format, not "> +999%"
     assert "<i>A</i>" not in big and "&lt;i&gt;A&lt;/i&gt;" in big
+
+
+# Direction A (Dec 18): each tile shows one short note, like mockup A; the long caption
+# stays as the tile's hover help.
+def test_tiles_have_one_line_notes():
+    hn, gh, talk = tiles(BASE, typical=1.49)
+    assert hn.note == "40 → 60 stories (3-mo)"
+    assert gh.note == "40 → 50 repos (3-mo)"
+    assert talk.note == "Typical topic, same dates: 1.49×"
+    assert tiles(BASE)[2].note == "Talk grew 1.25× as fast as building"
+    assert tiles(replace(BASE, signal_to_code_now=None))[2].note == "Needs talk and building at the start"
+
+
+def test_building_only_tiles_have_one_line_notes():
+    from app.view import building_only_tiles
+    gh, repos, stories = building_only_tiles(replace(BASE, hn_start_stories=5), -0.39)
+    assert gh.note == "Typical topic, same dates: −39%"
+    assert building_only_tiles(replace(BASE, hn_start_stories=5), None)[0].note == "40 → 50 repos (3-mo)"
+    assert repos.note == "Pushing in the first and last 3 months"
+    assert stories.note == "Too few to compare with building"
+
+
+def test_stuck_tile_has_one_line_notes():
+    from app.view import stuck_tile
+    assert stuck_tile(FIVE_YEARS, TYPICAL, last_judged=2023).note == "Started 2023 · typical topic: 23%"
+    assert stuck_tile(FIVE_YEARS, {}, last_judged=2023).note == "Started 2023, active a year later"
+    early = stuck_tile(replace(FIVE_YEARS, start=date(2024, 6, 1)), TYPICAL, last_judged=2023)
+    assert early.note == "Judged a year after a repo starts"
+    few = stuck_tile(replace(FIVE_YEARS, cohorts=(Cohort(2021, 10, 5),)), TYPICAL, last_judged=2023)
+    assert few.note == "Under 50 new repos a year"
