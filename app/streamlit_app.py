@@ -28,7 +28,7 @@ from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ct
 
 from app import landing, owner, searchlog, style, view
 from core.browse import (SORTS, Browse, TopicRow, all_topics, browse_stamp, category_tiles,
-                         featured, home_findings, load_browse, sort_rows)
+                         home_findings, load_browse, sort_rows)
 from core import assist, overview
 from core.metrics import month_range
 from core.query import parse_query
@@ -108,10 +108,11 @@ def cached_search(terms: str, start: date, end: date, include_automated: bool, f
 
 @st.cache_resource(show_spinner=False)
 def warm_chips(folder: str) -> threading.Thread:
-    """Run each Try chip's default search once per app process, in the background.
+    """Run Home's findings (on Past year, as they open) and each Try chip's default search
+    once per app process, in the background, findings first: they're the likeliest clicks.
 
     A new search takes about 14 s on the 2-CPU server (docs/DEPLOY.md), so this
-    keeps the first visitor to click a chip from waiting. Turned on by WARM_ENV,
+    keeps the first visitor to click one from waiting. Turned on by WARM_ENV,
     which only the Docker image sets. Never logs a search; any error is left for
     the visitor's own search to report.
     """
@@ -119,16 +120,16 @@ def warm_chips(folder: str) -> threading.Thread:
         try:
             builds = build_ids(connection(folder))
             cached_reference(folder, builds, reference_stamp(Path(folder)))
-            searches = [(chip_terms, preset) for _, chip_terms, preset in view.TRY_CHIPS]
             browse = cached_browse(folder, builds, browse_stamp(Path(folder)))
-            story, gaps = featured(browse) if browse else (None, [])
-            shown = [row for row in (story, *gaps) if row is not None]
-            searches += [(row.terms, row.best_preset) for row in shown]
+            # Dec 18: the retired featured topics are no longer warmed; Home's findings are.
+            findings = home_findings(browse, limit=landing.FINDINGS_SHOWN) if browse else []
+            searches = [(f.row.terms, "Past year") for f in findings]     # as open_finding opens them
+            searches += [(chip_terms, preset) for _, chip_terms, preset in view.TRY_CHIPS]
             for terms, preset in searches:
                 start, end = view.preset_range(preset, FIRST_MONTH, LAST_MONTH)
                 cached_search(terms, start, end, False, folder, builds)
             # print, not LOG.info: the server's log shows only warnings and up.
-            print(f"Warmed {len(view.TRY_CHIPS)} Try chips and {len(shown)} featured topics",
+            print(f"Warmed {len(view.TRY_CHIPS)} Try chips and {len(findings)} Home findings",
                   flush=True)
         except Exception:   # a warm-up must never break the page
             LOG.exception("Warming the Try chips failed")

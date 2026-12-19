@@ -130,10 +130,10 @@ Nov 3) and renews them by itself. `http://` and `www.` both forward to
 `https://<domain>`.
 
 Open `https://<domain>` on a phone. Done when it loads in under 3 seconds.
-That first visit also starts the Try-chip warm-up (about 45 s); after it, chip
-clicks are instant. The warm-up runs once per app start, so open the site
-after every deploy or restart; the log says `Warmed 3 Try chips`
-(`docker compose logs app | grep Warmed`).
+That first visit also starts the warm-up (about 1–2 minutes): Home's four
+findings on Past year, then the Try chips; after it, those clicks are instant. The
+warm-up runs once per app start, so open the site after every deploy or restart; the
+log says `Warmed 3 Try chips and 4 Home findings` (`docker compose logs app | grep Warmed`).
 
 ## Updating
 

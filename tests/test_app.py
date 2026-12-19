@@ -1053,7 +1053,9 @@ def test_server_warms_the_try_chips_without_logging_them(sample_app, monkeypatch
         thread.join(timeout=30)
     assert not at.exception
     assert not warm_threads()
-    assert "Warmed 3 Try chips" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    # Dec 18: Home's findings (opened on Past year) are warmed, not the retired featured topics.
+    assert "Warmed 3 Try chips and" in out and "Home findings" in out and "featured" not in out
     assert logged() == []                       # a warm-up isn't a visitor's search
     at.text_input[0].input("python").run()      # a chip's search, now from the cache
     assert not at.exception and at.metric
