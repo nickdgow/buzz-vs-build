@@ -196,4 +196,8 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   pipeline.check_takeaways` checks every sentence on all 168 topics (0 problems). Built locally
   on branch report-structure; not deployed. Deploying needs the rebuilt category file on the
   server. Next: choose between the report version and the direction-A prototype, then deploy.
+- **Dec 18: direction-A alternative** (`docs/specs/2026-12-18-prototype-a-design.md`): branch
+  `prototype-a` is plain direction A, deployable instead of the report: the same numbers and
+  chart titles, but no rail, takeaways, exhibits or callouts; the chart sits beside the Overview
+  and Most-discussed stories, and Home shows four findings with their Talk and Build changes.
 - Update this section at the end of each week.
