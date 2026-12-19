@@ -84,8 +84,9 @@ docs/       BUILD_PLAN.md
 - `category_topics.parquet`: the Categories tab's tiles and tables: 168 topics in 13 domains (`pipeline/categories.py`),
   each with its 12-month change, label, `quiet` flag (building only), best
   time range, and Past-year pattern flags for Home's findings (`year_thin`, and
-  `talk_pattern` / `build_pattern`: high, low, or empty), built by `python -m pipeline.build_categories` after any data
-  rebuild (records the HN and GitHub build IDs; stale empties the Categories tab).
+  `talk_pattern` / `build_pattern`: high, low, or empty), built by
+  `python -m pipeline.build_categories` after any data rebuild (records the HN
+  and GitHub build IDs; stale empties the Categories tab).
   Rebuild order: build_gh_names → build_reference → build_categories.
 - `search_log.jsonl`: one line per new search (UTC minute, search text, source,
   dates, automated toggle, view shown: normal, building_only, or invalid; before
@@ -194,5 +195,5 @@ visitor, cached 7 days); AWS Lightsail with Docker and Caddy for hosting.
   Presets are now year over year (Past year is May 2025 – May 2026). `python -m
   pipeline.check_takeaways` checks every sentence on all 168 topics (0 problems). Built locally
   on branch report-structure; not deployed. Deploying needs the rebuilt category file on the
-  server.
+  server. Next: choose between the report version and the direction-A prototype, then deploy.
 - Update this section at the end of each week.

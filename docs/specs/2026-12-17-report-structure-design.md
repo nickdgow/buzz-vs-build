@@ -428,9 +428,11 @@ table and topic page now agreeing, and tests that pin preset dates. Old links ke
 ## Checks before calling it done
 
 - Run the app locally and screenshot, in light and dark, at desktop and 375px: Home with
-  findings; topic pages for Kubernetes (5y), Vibe coding (1y), Docker (5y, a trend
-  pattern), Zephyr (building-only), Redis (crossing often), Tailscale (thin and one repo),
-  and a typed search outside the 168 (AI overview in the rail).
+  findings; topic pages for Kubernetes (5y), Vibe coding (1y), SQLite (5y, a trend
+  pattern: talk grew faster than for 9 in 10), Zephyr (building-only), Redis (crossing
+  often), Tailscale (thin and one repo), and a typed search outside the 168 (AI overview
+  in the rail). Docker 5y no longer names a pattern: stability drops it (Mar 2026 sits at
+  89.5%), which is the guard working.
 - Click every rail link; scroll to confirm the rail stays pinned and the About box fits.
 - Compare with mockup F and option 5 of the overview mockup.
 
