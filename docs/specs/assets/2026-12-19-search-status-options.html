@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search status options · Buzz vs. Build · Dec 19</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root { color-scheme: dark; }
+body.light { color-scheme: light; }
+:root {
+  --page: light-dark(#EEF0EF, #111416); --card: light-dark(#FFFFFF, #171B1E);
+  --ink: light-dark(#121417, #E6EAEC); --muted: light-dark(#59606A, #9AA3AA);
+  --line: light-dark(#DCE0E1, #252B2F); --rule: light-dark(#121417, #3A4247);
+  --grid: light-dark(rgba(18,20,23,.045), rgba(230,235,238,.035));
+  --talk: #D37E01; --build: light-dark(#6263E4, #7575E9);
+  --chip: light-dark(#E4E7E8, #1F2427);
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --text: "Archivo", "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 15px/1.5 var(--text);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 28px 24px 60px; }
+h1 { font: 700 30px/1.15 var(--text); font-variation-settings: "wdth" 118; margin: 0 0 6px; }
+.lede { color: var(--muted); max-width: 860px; margin: 0 0 18px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+  border-bottom: 2px solid var(--ink); padding-bottom: 12px; margin-bottom: 18px; }
+.tabs, .modes { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: 500 12px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--ink);
+  background: var(--card); border: 1px solid var(--rule); padding: 9px 12px; cursor: pointer; border-radius: 0; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.about { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 14px; background: var(--card);
+  border: 1px solid var(--line); padding: 14px 16px; margin-bottom: 16px; }
+.about h2 { grid-column: 1 / -1; margin: 0; font: 700 18px/1.3 var(--text); }
+.about h3 { margin: 0 0 4px; font: 500 11px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.about p, .about ul { margin: 0; font-size: 14px; }
+.about ul { padding-left: 18px; }
+.meter { display: inline-flex; gap: 3px; vertical-align: -1px; margin-left: 6px; }
+.meter i { width: 14px; height: 6px; background: var(--line); display: inline-block; }
+.meter i.on { background: var(--ink); }
+.scenes { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; align-items: start; }
+.scene { border: 1px dashed var(--line); padding: 14px; min-width: 0; }
+.slabel { font: 500 11px/1.4 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+/* The topic page, as the search starts */
+.crumb { font: 500 11px/1 var(--mono); color: var(--build); letter-spacing: .05em; }
+.thead { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--ink);
+  padding: 8px 0 10px; margin-bottom: 16px; gap: 10px; }
+.tname { font: 800 34px/1 var(--text); font-variation-settings: "wdth" 112; }
+.ctrl { display: flex; gap: 6px; }
+.ctrl span { font: 500 11px/1 var(--mono); border: 1px solid var(--rule); padding: 8px 10px; background: var(--card); }
+/* Home, as Suggest terms runs */
+.hero { font: 800 26px/1.1 var(--text); font-variation-settings: "wdth" 112; margin: 6px 0 14px; }
+.sbar { display: flex; gap: 0; position: relative; }
+.sbar input { flex: 1; font: 400 15px/1 var(--text); color: var(--ink); background: var(--card);
+  border: 1px solid var(--rule); border-right: 0; padding: 11px 12px; min-width: 0; border-radius: 0; }
+.sbar .go { font: 600 12px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; background: var(--ink);
+  color: var(--page); padding: 0 14px; display: flex; align-items: center; }
+.assist { margin-top: 8px; font: 500 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase;
+  border: 1px solid var(--rule); display: inline-block; padding: 7px 9px; background: var(--card); }
+.slot { min-height: 40px; margin-top: 12px; }
+/* Today: Streamlit's own spinner, unstyled */
+.today { display: flex; align-items: center; gap: 10px; font: 400 15px/1.4 "Source Sans Pro", "Helvetica Neue", Arial, sans-serif; }
+.today .ring { width: 18px; height: 18px; border: 3px solid rgba(128,128,128,.25); border-top-color: #FF4B4B;
+  border-radius: 50%; animation: spin 1s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* Shared bits */
+.mono { font: 500 11.5px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.muted { color: var(--muted); }
+.timer { font: 500 11.5px/1.5 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+/* 1 · Quiet line */
+.v1 { display: flex; align-items: center; gap: 10px; }
+.v1 .sq { width: 9px; height: 9px; flex: none; animation: v1 1.2s steps(1) infinite; }
+@keyframes v1 { 0% { background: var(--talk); } 50% { background: var(--build); } }
+/* 2 · Ruled bar */
+.v2 { background: var(--card); border: 1px solid var(--line); position: relative; overflow: hidden;
+  display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px 13px; }
+.v2 .track, .v2s .track { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--line); overflow: hidden; }
+.v2 .track i, .v2s .track i { position: absolute; top: 0; bottom: 0; width: 35%;
+  background: linear-gradient(90deg, var(--talk), var(--build)); animation: slide 1.6s cubic-bezier(.5,0,.5,1) infinite; }
+@keyframes slide { from { left: -35%; } to { left: 100%; } }
+.v2s { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; }
+/* 3 · Step log */
+.v3 { background: var(--card); border: 1px solid var(--line); padding: 12px 14px; }
+.v3 .top { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 6px; }
+.v3 ol { list-style: none; margin: 0; padding: 0; }
+.v3 li { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 8px; font: 400 13px/2 var(--mono); color: var(--muted); }
+.v3 li .st { width: 9px; height: 9px; border: 1px solid var(--muted); }
+.v3 li.done { color: var(--ink); }
+.v3 li.done .st { background: var(--ink); border-color: var(--ink); }
+.v3 li.now { color: var(--ink); }
+.v3 li.now .st { border-color: var(--build); background: var(--build); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+.v3 li .t { font-size: 11.5px; color: var(--muted); }
+/* 4 · Skeleton report */
+.v4 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+.v4 .tile, .v4 .ch, .v4 .side { background: var(--card); border: 1px solid var(--line); padding: 10px; }
+.v4 .row2 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.v4 .ch { height: 210px; position: relative;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% 42px; background-position: 0 30px; }
+.sk { display: block; height: 9px; margin: 6px 0; background: linear-gradient(90deg, var(--chip) 0%, var(--line) 50%, var(--chip) 100%);
+  background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: 0 0; } }
+.sk.l { width: 40%; height: 7px; } .sk.big { width: 55%; height: 18px; margin: 10px 0; } .sk.w { width: 80%; }
+.v4 .msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--card);
+  border: 1px solid var(--rule); padding: 7px 11px; width: 78%; text-align: center; }
+.v4s { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.v4s .sk { width: 76px; height: 26px; margin: 0; }
+/* 5 · Signal trace */
+.v5 { background: var(--card); border: 1px solid var(--line); padding: 12px 14px; }
+.v5 .top { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.v5 svg { display: block; width: 100%; height: 180px;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 100% 36px, 60px 100%; }
+.v5 path { fill: none; stroke-width: 2; }
+.trace { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: draw 3.2s linear infinite; }
+@keyframes draw { 0% { stroke-dashoffset: 1400; opacity: 1; } 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.v5s { display: block; width: 100%; height: 26px; margin-top: 8px; }
+.v5s path { fill: none; stroke-width: 1.5; }
+.hidden { display: none !important; }
+@media (max-width: 860px) { .scenes, .about { grid-template-columns: 1fr; } .v4 .tiles { grid-template-columns: 1fr 1fr; } }
+</style></head>
+<body>
+<div class="wrap">
+  <h1>Search status: five options</h1>
+  <p class="lede">What shows while a search runs (after Measure, about 15 seconds for a new topic on the server)
+  and while ✦ Suggest terms runs. The wording stays the same; only the look changes. Each option runs on a loop
+  so you can watch it. Tabs go from the smallest change (1) to the boldest (5). "Today" is the current look.</p>
+  <div class="bar">
+    <div class="tabs" id="tabs"></div>
+    <div class="modes"><button data-mode="dark" aria-pressed="true">Dark</button><button data-mode="light">Light</button></div>
+  </div>
+  <div class="about" id="about"></div>
+  <div class="scenes">
+    <div class="scene">
+      <p class="slabel">After Measure · topic page</p>
+      <div class="crumb">← HOME</div>
+      <div class="thead"><div class="tname">Zig</div><div class="ctrl"><span>ZIG ✎</span><span>PAST 5 YEARS ⌄</span></div></div>
+      <div id="page"></div>
+    </div>
+    <div class="scene">
+      <p class="slabel">After ✦ Suggest terms · Home</p>
+      <div class="hero">Is anyone building it?</div>
+      <div class="sbar" id="sbar"><input value="vector databases" aria-label="Search"><span class="go">Measure</span></div>
+      <div class="assist">✦ Suggest terms</div>
+      <div class="slot" id="suggest"></div>
+    </div>
+  </div>
+</div>
+<script>
+const SEARCH = "Searching… a new topic takes about 15 seconds; repeats are instant.";
+const SUGGEST = "Suggesting terms…";
+const wave = (w, h, f) => { let d = ""; for (let x = 0; x <= w; x += 4) d += (x ? "L" : "M") + x + " " + f(x).toFixed(1) + " "; return d; };
+let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+const noise = wave(1000, 180, x => 95 + Math.sin(x / 37) * 22 + Math.sin(x / 11) * 9 + (rnd() - .5) * 26);
+const sine = wave(1000, 180, x => 95 + Math.sin(x / 70 + 1) * 40);
+const small = (f) => wave(400, 26, f);
+const V = [
+  { name: "Today", meter: 0, desc: "Streamlit's built-in spinner: a red ring and plain sans text, the only element on the page that doesn't use the site's fonts or colors.",
+    pros: ["Nothing to build"], cons: ["Red ring and system font clash with the instrument look", "Sits alone on an empty page for 15 s"],
+    page: `<div class="today"><span class="ring"></span>${SEARCH}</div>`, suggest: `<div class="today"><span class="ring"></span>${SUGGEST}</div>` },
+  { name: "1 · Quiet line", meter: 1, desc: "Same spot, same words, restyled: mono capitals in the muted gray, with a small square that blinks amber, then indigo (talk, then building).",
+    pros: ["Smallest change: CSS on the existing spinner", "Matches the labels and legend keys exactly"], cons: ["Still a single line on an empty page", "Easy to miss on a big screen"],
+    page: `<div class="v1"><span class="sq"></span><span class="mono muted">${SEARCH}</span></div>`,
+    suggest: `<div class="v1"><span class="sq"></span><span class="mono muted">${SUGGEST}</span></div>` },
+  { name: "2 · Ruled bar", meter: 2, desc: "A ruled panel like the site's cards, with the words on the left and a seconds counter on the right. A thin amber-to-indigo bar slides along its bottom edge. Suggest terms runs the same bar along the bottom of the search box.",
+    pros: ["Reads as part of the site", "The counter shows the 15 seconds passing"], cons: ["The sliding bar doesn't show real progress, only that it's working"],
+    page: `<div class="v2"><span class="mono">${SEARCH}</span><span class="timer" data-timer>00:00</span><span class="track"><i></i></span></div>`,
+    suggest: `<div class="mono muted">${SUGGEST}</div>`, bar: `<div class="v2s"><span class="track"><i></i></span></div>` },
+  { name: "3 · Step log", meter: 3, desc: "An instrument log: the search's real stages tick off one by one, with a counter. Suggest terms lists its own two stages.",
+    pros: ["Shows what the 15 seconds are spent on", "Honest progress, not a loop"], cons: ["Needs the search split into stages so each line ticks when that stage really ends (a moderate code change)", "More text to read"],
+    page: `<div class="v3"><div class="top"><span class="mono">Measuring "zig"</span><span class="timer" data-timer>00:00</span></div><ol data-steps>
+      <li><span class="st"></span>Matching Hacker News stories<span class="t"></span></li>
+      <li><span class="st"></span>Matching GitHub repos<span class="t"></span></li>
+      <li><span class="st"></span>Comparing with 87 typical topics<span class="t"></span></li></ol></div>`,
+    suggest: `<div class="v3"><ol data-steps>
+      <li><span class="st"></span>Drafting search terms<span class="t"></span></li>
+      <li><span class="st"></span>Checking terms against our data<span class="t"></span></li></ol></div>` },
+  { name: "4 · Skeleton report", meter: 4, desc: "The page draws its own outline at once: four tile frames, the chart card and the side card, with shimmering placeholders. The words sit in a ruled tag in the middle of the chart. Suggest terms shows placeholder chips where the terms will appear.",
+    pros: ["No empty page: the layout is there in the first second", "Feels fast, like modern dashboards"], cons: ["More to build: the outline must match each layout (normal, building only)", "The shimmer is decoration, not progress"],
+    page: `<div class="v4"><div class="tiles">${'<div class="tile"><span class="sk l"></span><span class="sk big"></span><span class="sk w"></span></div>'.repeat(4)}</div>
+      <div class="row2"><div class="ch"><span class="msg mono">${SEARCH}</span></div><div class="side"><span class="sk l"></span><span class="sk big"></span><span class="sk w"></span><span class="sk w"></span><span class="sk"></span><span class="sk w"></span></div></div></div>`,
+    suggest: `<div class="mono muted">${SUGGEST}</div><div class="v4s"><span class="sk"></span><span class="sk"></span><span class="sk"></span><span class="sk"></span></div>` },
+  { name: "5 · Signal trace", meter: 5, desc: "The chart card appears at once and an instrument trace draws across its grid: a noisy amber line and a smooth indigo wave, the same motif as the Home backdrop. Words and counter sit on top. Suggest terms draws a small trace under the search box.",
+    pros: ["Most memorable; ties to the logo, the backdrop and the tagline", "The chart's space is already there"], cons: ["The trace is a loop, not data: someone could read it as the result", "Most to build; motion must stop for visitors who ask for reduced motion"],
+    page: `<div class="v5"><div class="top"><span class="mono">${SEARCH}</span><span class="timer" data-timer>00:00</span></div>
+      <svg viewBox="0 0 1000 180" preserveAspectRatio="none"><path class="trace" d="${noise}" stroke="var(--talk)"/><path class="trace" d="${sine}" stroke="var(--build)" style="animation-delay:.25s"/></svg></div>`,
+    suggest: `<div class="mono muted">${SUGGEST}</div><svg class="v5s" viewBox="0 0 400 26" preserveAspectRatio="none"><path class="trace" d="${small(x => 13 + Math.sin(x / 9) * 5 + Math.sin(x / 3.3) * 3)}" stroke="var(--talk)"/><path class="trace" d="${small(x => 13 + Math.sin(x / 26) * 8)}" stroke="var(--build)" style="animation-delay:.2s"/></svg>` },
+];
+let current = 4, t0 = Date.now();
+const tabs = document.getElementById("tabs");
+V.forEach((v, i) => { const b = document.createElement("button"); b.textContent = v.name; b.onclick = () => show(i); tabs.appendChild(b); });
+function show(i) {
+  current = i; t0 = Date.now();
+  [...tabs.children].forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+  const v = V[i];
+  document.getElementById("about").innerHTML = `<h2>${v.name}<span class="meter">${[1,2,3,4,5].map(n => `<i class="${n <= v.meter ? "on" : ""}"></i>`).join("")}</span></h2>
+    <div><h3>What it is</h3><p>${v.desc}</p></div><div><h3>Pros</h3><ul>${v.pros.map(p => `<li>${p}</li>`).join("")}</ul></div>
+    <div><h3>Cons</h3><ul>${v.cons.map(p => `<li>${p}</li>`).join("")}</ul></div>`;
+  document.getElementById("page").innerHTML = v.page;
+  document.getElementById("suggest").innerHTML = v.suggest;
+  const bar = document.getElementById("sbar"); bar.querySelectorAll(".v2s, .v5s").forEach(e => e.remove());
+  if (v.bar) bar.insertAdjacentHTML("beforeend", v.bar);
+}
+function tick() {
+  const s = ((Date.now() - t0) / 1000) % 15;
+  document.querySelectorAll("[data-timer]").forEach(e => e.textContent = "00:" + String(Math.floor(s)).padStart(2, "0"));
+  document.querySelectorAll("[data-steps]").forEach(ol => {
+    const items = [...ol.children], per = 15 / items.length;
+    items.forEach((li, k) => {
+      li.className = s >= (k + 1) * per ? "done" : (s >= k * per ? "now" : "");
+      li.querySelector(".t").textContent = li.className === "done" ? "✓" : "";
+    });
+  });
+}
+setInterval(tick, 200);
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
+  document.body.classList.toggle("light", b.dataset.mode === "light");
+  document.querySelectorAll("[data-mode]").forEach(x => x.setAttribute("aria-pressed", x === b));
+});
+show(0);
+</script>
+</body></html>
