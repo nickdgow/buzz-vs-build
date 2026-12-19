@@ -909,3 +909,11 @@ def test_tile_label_is_the_plain_label_and_flags_render_as_quiet_tags():
     assert flags_html(tile) == '<div class="bvb-flags"><span class="bvb-flag">Thin data</span></div>'
     assert flags_html(tiles(BASE)[0]) == ""
     assert "&lt;b&gt;" in flags_html(replace(tile, flags=("<b>",)))
+
+
+def test_status_panel_escapes_its_words_and_has_a_counter_and_bar():
+    """Dec 19, "Ruled bar": the site's status while a search or suggestion runs."""
+    from app.view import status_html
+    panel = status_html("Searching <b>")
+    assert 'role="status"' in panel and "Searching &lt;b&gt;" in panel
+    assert 'class="bvb-status-time"' in panel and 'class="bvb-status-track"' in panel

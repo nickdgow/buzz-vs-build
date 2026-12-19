@@ -144,6 +144,33 @@ RANGE_SLUGS = {"Past year": "1y", "Past 2 years": "2y",
                "All (since 2015)": "all"}
 
 
+# The presets a topic may open on, longest first (pipeline.build_categories; Nov 6).
+OPENING_PRESETS = ("Past 5 years", "Past 3 years", "Past 2 years", "Past year")
+
+
+def shorter_presets(preset: str) -> tuple[str, ...]:
+    """The opening presets no longer than `preset`, longest first (Dec 19: a typed search
+    only steps down from the range in use); none for a custom range."""
+    if preset not in RANGE_PRESETS:
+        return ()
+    longest = RANGE_PRESETS[preset] or 10 ** 6            # "All (since 2015)" has no length
+    return tuple(p for p in OPENING_PRESETS if RANGE_PRESETS[p] <= longest)
+
+
+def status_html(text: str) -> str:
+    """The status panel while a search or suggestion runs (Dec 19, "Ruled bar"): the words,
+    a seconds counter drawn by CSS, and a sliding bar along the bottom edge."""
+    return (f'<div class="bvb-status" role="status"><span class="bvb-status-text">'
+            f'{html.escape(text)}</span><span class="bvb-status-time" aria-hidden="true"></span>'
+            '<span class="bvb-status-track" aria-hidden="true"><i></i></span></div>')
+
+
+def range_note(title: str, preset: str) -> str:
+    """Why a typed search opened on a shorter range than the one in use (Dec 19)."""
+    return (f"Opened on {preset}: longer ranges start before {title} had enough Hacker News "
+            "stories and GitHub repos to measure.")
+
+
 def preset_for(start: date, end: date, first: date, last: date) -> str:
     """The preset whose range is exactly start..end, or CUSTOM."""
     return next((p for p in RANGE_PRESETS if preset_range(p, first, last) == (start, end)), CUSTOM)

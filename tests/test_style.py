@@ -141,6 +141,8 @@ def test_side_column_overview_and_stories():
 def test_repos_that_stuck_tile_has_its_legend_columns_and_hover():
     from app.style import CSS
     assert ".bvb-stuck-legend {" in CSS               # Exhibit 02's legend, under its title
+    legend = CSS[CSS.index(".bvb-stuck-legend {"):]
+    assert "flex-direction: column" not in legend[:legend.index("}")]   # one row (Dec 19)
     for rule in (".bvb-stuck-bar", ".bvb-stuck-typ", ".bvb-stuck-year", ".bvb-stuck-early-label"):
         assert rule in CSS
     # Hover on a computer, tap (focus) on a phone.
@@ -383,3 +385,22 @@ def test_chart_hover_script_draws_tags_from_plotly_events():
     assert "${when} · ${m.text}" in CHART_HOVER                   # each tag leads with the month
     for cls in (".bvb-hover-tag", ".bvb-hover-dot", ".bvb-hover-gap"):
         assert cls in CSS
+
+
+def test_search_status_replaces_streamlit_spinners():
+    """Dec 19: every wait uses the ruled-bar status; no Streamlit spinner is left."""
+    from pathlib import Path
+    from app.style import CSS
+    app_code = Path("app/streamlit_app.py").read_text()
+    assert "st.spinner(" not in app_code and 'show_spinner="' not in app_code
+    for rule in (".bvb-status {", ".bvb-status-track i {", "prefers-reduced-motion"):
+        assert rule in CSS
+
+
+def test_stylesheet_has_no_tag_like_text():
+    """Dec 19: a "<" before a letter inside the CSS (like "<integer>") makes Streamlit's HTML
+    filter drop the whole stylesheet, so the site loses its look."""
+    import re
+    from app.style import CSS
+    body = CSS.removeprefix("<style>").removesuffix("</style>")
+    assert not re.findall(r"<[a-zA-Z/!]", body)

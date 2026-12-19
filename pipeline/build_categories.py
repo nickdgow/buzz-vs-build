@@ -27,7 +27,7 @@ from core.momentum import Cuts, cuts, momentum, percentile, side_state, signal
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, open_data, search,
                          topic_counts)
 from core.takeaways import side_patterns
-from core.verdict import Reference, evidence_reasons, load_reference
+from core.verdict import Reference, evidence_reasons, load_reference, opening_preset
 from pipeline.build_gh_names import sql_path
 from pipeline.build_reference import REFERENCE_TERMS
 from pipeline.categories import CATEGORIES
@@ -61,35 +61,17 @@ def data_rules(stories: int, repos: int, top_repo_share: float | None) -> tuple[
     return thin, not thin and stories < MIN_EVIDENCE
 
 
-def lines_start(result, quiet: bool = False) -> bool:
-    """True when the result's GitHub line (and, unless quiet, its HN line) has a value at the start."""
-    first = result.months[0] if result.months else None
-    return first is not None and first.gh_index is not None and (quiet or first.hn_index is not None)
-
-
-def reaches_back(result, quiet: bool = False) -> bool:
-    """True when the lines start and building isn't thin at the start or end.
-
-    Thin talk is fine (the tiles flag it); a missing line or too few repos would chart
-    from almost nothing. A quiet topic needs only its GitHub line.
-    """
-    return lines_start(result, quiet) and "thin_repos" not in evidence_reasons(result)
-
-
 def best_preset(con: duckdb.DuckDBPyConnection, terms: str, end: date,
                 quiet: bool = False) -> str:
     """Past 5 years, unless the topic's data starts later: then the longest shorter preset
     that `reaches_back`. A topic thin at every range but present for years (Zero trust,
     htmx) gets the longest preset whose lines start; else Past year."""
-    results = {}
-    for preset in PRESET_ORDER:
+    def run(preset: str):
         try:
-            results[preset] = search(terms, *preset_range(preset, FIRST_MONTH, end), con)
+            return search(terms, *preset_range(preset, FIRST_MONTH, end), con)
         except ValueError:
-            continue
-        if reaches_back(results[preset], quiet):
-            return preset
-    return next((p for p, r in results.items() if lines_start(r, quiet)), PRESET_ORDER[-1])
+            return None
+    return opening_preset(run, PRESET_ORDER, quiet)
 
 
 def year_flags(result: SearchResult,

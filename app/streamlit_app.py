@@ -14,7 +14,7 @@ import math
 import os
 import threading
 import time
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import date, datetime, timezone
 from html import escape
 from pathlib import Path
@@ -36,8 +36,9 @@ from core.query import parse_query
 from core.search import (DATA_DIR, FIRST_MONTH, LAST_MONTH, SearchResult, last_judged_year,
                          open_data, search, term_counts, term_history)
 from core.takeaways import Report, report
-from core.verdict import (Reference, load_reference, reference_stamp, typical_building_growth,
-                          typical_ratio, typical_retention, typical_series)
+from core.verdict import (Reference, lines_start, load_reference, opening_preset,
+                          reference_stamp, typical_building_growth, typical_ratio,
+                          typical_retention, typical_series)
 from pipeline.build_reference import REFERENCE_TERMS
 
 EXAMPLE = "robotics, ros"
@@ -60,6 +61,9 @@ ORIGIN_KEY = "topic_origin"           # (from, cat) the topic page's back line u
 ORIGINS = ("home", "category", "all")
 APPLIED_KEY = "applied_address"       # the topic page's address it last applied or wrote
 PENDING_SOURCE_KEY = "pending_source"  # the log source of the search being opened
+AUTO_RANGE_KEY = "auto_range"         # a typed search may open on a shorter range (Dec 19)
+NEW_RANGE_KEY = "new_range"           # (preset, start, end) it steps down to, applied next run
+RANGE_NOTE_KEY = "range_note"         # (note, start, end): why it did, while that range shows
 SORT_KEY = "table_sort"               # the tables' Sort by control
 TYPE_FIRST = "Type a technology first."
 HELP_LINE = "Commas mean OR · a minus leaves a word out"
@@ -462,14 +466,12 @@ def show_stick(result: SearchResult, typical_kept: dict[int, float], title: str,
     with its legend. `title` is the topic's name (the legend's); `exhibit_title` the report's."""
     tile = view.stuck_tile(result, typical_kept)
     with st.container(border=True, key="bvbcard-stick"):
-        # Dec 19: the legend in the card's top-right corner, beside the title (it wraps
-        # under the title when the card is narrow).
-        with st.container(horizontal=True, key="bvb-stickhead", vertical_alignment="top",
-                          horizontal_alignment="distribute"):
-            st.markdown(f"**{exhibit_title}**", width="content")
-            st.html(view.stuck_legend_html(tile, title), width="content")
+        st.markdown(f"**{exhibit_title}**")
         st.caption(view.STICK_CAPTION)
-        st.html(view.stuck_html(tile))
+        # Dec 19: the legend in one row at the plot's top right, as on the main chart; one
+        # block with the columns, so it stays on top of them when the plot sits at the bottom.
+        if tile.columns:
+            st.html(view.stuck_legend_html(tile, title) + view.stuck_html(tile))
         show_source(result, "bvb-ex-stick")
 
 
@@ -580,6 +582,9 @@ def follow_request(browse: Browse | None) -> None:
         except ValueError:
             match = None
         preset = match.best_preset if match else None
+        # Dec 19: a typed search that isn't a category topic opens on the range in use,
+        # unless its data starts later: the page then steps down (show_search_result).
+        st.session_state[AUTO_RANGE_KEY] = match is None
     if preset in view.RANGE_PRESETS:
         start, end = view.preset_range(preset, FIRST_MONTH, LAST_MONTH)
     else:
@@ -671,7 +676,7 @@ def get_suggestion(topic: str) -> tuple[assist.Suggestion | None, str | None]:
         return None, view.ASSIST_FAILED
     store["count"] += 1
     stamps.append(now)
-    with st.spinner("Suggesting terms…"):
+    with busy("Suggesting terms…"):
         suggestion = assist.suggest(topic, client)
     if suggestion is None:
         return None, view.ASSIST_FAILED
@@ -734,7 +739,7 @@ def show_overview(slot, result: SearchResult, terms: str) -> None:
     """Fill the side column's Overview slot. Called last, so an AI call never delays the
     charts; the spinner shows in the slot."""
     with slot.container():
-        with st.spinner("Writing an overview…"):
+        with busy("Writing an overview…"):
             card = get_overview(result, terms)
     slot.html(view.overview_html(card))
 
@@ -850,8 +855,10 @@ def show_suggestions(topic: str, start: date, end: date, folder: str,
         return
     include = [t.term for t in suggestion.include]
     exclude = [t.term for t in suggestion.exclude]
-    counts = cached_counts(tuple(include), start, end, folder, builds)
-    history = cached_history(tuple(include), folder, builds)
+    with busy("Checking terms against our data…") as say:
+        counts = cached_counts(tuple(include), start, end, folder, builds)
+        say("Checking when each term came into use…")
+        history = cached_history(tuple(include), folder, builds)
     checks = {t.term: view.term_check(t.since, *history[t.term], *counts[t.term], start)
               for t in suggestion.include}
     with st.container(border=True, key="bvbcard-suggest"):
@@ -881,7 +888,7 @@ def show_suggestions(topic: str, start: date, end: date, folder: str,
                   on_click=search_with, args=(include, exclude, start))
 
 
-@st.cache_data(show_spinner="Checking when each term came into use…")
+@st.cache_data(show_spinner=False)   # busy() shows the status (Dec 19)
 def cached_history(terms: tuple[str, ...], folder: str, builds: tuple[tuple[str, str], ...]
                    ) -> dict[str, tuple[date | None, date | None]]:
     """term_history on its own cursor; `builds` keys the cache like cached_search."""
@@ -889,7 +896,7 @@ def cached_history(terms: tuple[str, ...], folder: str, builds: tuple[tuple[str,
         return term_history(cur, list(terms))
 
 
-@st.cache_data(show_spinner="Checking terms against our data…")
+@st.cache_data(show_spinner=False)   # busy() shows the status (Dec 19)
 def cached_counts(terms: tuple[str, ...], start: date, end: date, folder: str,
                   builds: tuple[tuple[str, str], ...]) -> dict[str, tuple[int, int]]:
     """term_counts on its own cursor; `builds` keys the cache like cached_search."""
@@ -1104,24 +1111,79 @@ def topic_page() -> None:
         st.page_link(HOME, label="← Home")
         st.page_link(CATEGORIES, label="Categories →")
         return
+    auto = st.session_state.pop(AUTO_RANGE_KEY, False)
+    if NEW_RANGE_KEY in st.session_state:   # a typed search stepping down (Dec 19)
+        preset, start, end = st.session_state.pop(NEW_RANGE_KEY)
+        st.session_state.update({PRESET_KEY: preset, START_KEY: start, END_KEY: end})
     title = show_topic_header(terms, browse, month_range(FIRST_MONTH, LAST_MONTH))
     write_address(terms)
     start, end = st.session_state[START_KEY], st.session_state[END_KEY]
+    note = st.session_state.get(RANGE_NOTE_KEY)
+    if note and note[1:] == (start, end):
+        st.html(f'<p class="bvb-note bvb-range-note">{escape(note[0])}</p>')
     show_assist(EDIT_KEY, start, end, narrow=True)
-    show_search_result(terms, start, end, title)
+    show_search_result(terms, start, end, title, auto=auto)
 
 
-def show_search_result(terms: str, start: date, end: date, title: str = "") -> None:
-    """Search the terms and draw the result (or say why there's none); the Overview loads last."""
+@contextmanager
+def busy(text: str):
+    """The site's status while work runs (Dec 19, option 2 "Ruled bar" in
+    docs/specs/assets/2026-12-19-search-status-options.html): a ruled panel with the words,
+    a seconds counter, and a sliding bar. Yields a function that changes the words."""
+    slot = st.empty()
+    say = lambda words: slot.html(view.status_html(words))   # noqa: E731
+    say(text)
+    try:
+        yield say
+    finally:
+        slot.empty()
+
+
+def opening_range(terms: str, result: SearchResult, include_automated: bool, folder: str,
+                  builds) -> str | None:
+    """Dec 19: the shorter preset a typed search should open on when its lines don't start
+    in the range in use (the Categories rule, core.verdict.opening_preset); else None."""
+    quiet = view.building_only(result)
+    if lines_start(result, quiet):
+        return None
+    presets = view.shorter_presets(st.session_state.get(PRESET_KEY, view.CUSTOM))
+    if len(presets) < 2:
+        return None
+
+    def run(preset: str) -> SearchResult | None:
+        try:
+            return cached_search(terms, *view.preset_range(preset, FIRST_MONTH, LAST_MONTH),
+                                 include_automated, folder, builds)
+        except ValueError:
+            return None
+    pick = opening_preset(run, presets, quiet)
+    if pick == presets[0] or not lines_start(run(pick), quiet):
+        return None                      # no shorter range does better: keep the one in use
+    return pick
+
+
+def show_search_result(terms: str, start: date, end: date, title: str = "",
+                       auto: bool = False) -> None:
+    """Search the terms and draw the result (or say why there's none); the Overview loads last.
+
+    `auto` (a typed search just opened): when the lines don't start in this range, switch
+    to the longest shorter range where they do, with a note saying so (Dec 19)."""
     def message():
         """Two-thirds of the width for a message; made only when one shows (Dec 19)."""
         return st.columns([2, 1])[0]
     folder = data_dir()
     include_automated = st.session_state.get(INCLUDE_KEY, False)   # the toggle, from the last run
     try:
-        with st.spinner(SEARCHING):
+        with busy(SEARCHING):
             builds = build_ids(connection(folder))
             result = cached_search(terms, start, end, include_automated, folder, builds)
+            pick = opening_range(terms, result, include_automated, folder, builds) if auto else None
+            if pick is not None:             # the range picker is drawn: switch next run
+                new_start, new_end = view.preset_range(pick, FIRST_MONTH, LAST_MONTH)
+                st.session_state[NEW_RANGE_KEY] = (pick, new_start, new_end)
+                st.session_state[RANGE_NOTE_KEY] = (view.range_note(title or terms, pick),
+                                                    new_start, new_end)
+                st.rerun()
             reference = cached_reference(folder, builds, reference_stamp(Path(folder)))
     except duckdb.Error:                 # a file missing or half-copied
         message().error(DATA_ERROR)

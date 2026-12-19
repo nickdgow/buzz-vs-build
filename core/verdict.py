@@ -83,6 +83,36 @@ def evidence_reasons(result: SearchResult) -> tuple[str, ...]:
     return tuple(reasons)
 
 
+def lines_start(result, quiet: bool = False) -> bool:
+    """True when the result's GitHub line (and, unless quiet, its HN line) has a value at the start."""
+    first = result.months[0] if result.months else None
+    return first is not None and first.gh_index is not None and (quiet or first.hn_index is not None)
+
+
+def reaches_back(result, quiet: bool = False) -> bool:
+    """True when the lines start and building isn't thin at the start or end.
+
+    Thin talk is fine (the tiles flag it); a missing line or too few repos would chart
+    from almost nothing. A quiet topic needs only its GitHub line.
+    """
+    return lines_start(result, quiet) and "thin_repos" not in evidence_reasons(result)
+
+
+def opening_preset(run, presets: tuple[str, ...], quiet: bool = False) -> str:
+    """The range a topic opens on (user decision, Nov 6; typed searches too since Dec 19):
+    the first of `presets` (longest first) whose result `reaches_back`; else the longest whose
+    lines start; else the last. `run(preset)` returns the search, or None if it can't run."""
+    results = {}
+    for preset in presets:
+        result = run(preset)
+        if result is None:
+            continue
+        results[preset] = result
+        if reaches_back(result, quiet):
+            return preset
+    return next((p for p, r in results.items() if lines_start(r, quiet)), presets[-1])
+
+
 def _other_terms(result: SearchResult, reference: Reference) -> dict[str, dict[date, RefMonth]]:
     """Reference terms except the topic's own (a market term searched exactly)."""
     return {term: series for term, series in reference.terms.items()

@@ -463,3 +463,54 @@ def test_home_finding_matches_topic_page(built):
     past_year = search("ros", *bc.preset_range("Past year", FIRST_MONTH, END), con)
     assert ros.talk == pytest.approx(past_year.hn_growth)
     assert ros.build == pytest.approx(past_year.gh_growth)
+
+
+def test_opening_preset_walks_down_to_the_first_range_that_reaches_back():
+    """Dec 19: typed searches open like category topics: the longest preset whose lines
+    start and aren't thin at the start; else the longest whose lines start; else the last."""
+    from types import SimpleNamespace as NS
+    from core.verdict import opening_preset
+
+    def result(hn, gh, thin=False):
+        start = NS(hn_index=100.0 if hn else None, gh_index=100.0 if gh else None)
+        return NS(months=[start], thin=thin)
+
+    import core.verdict as verdict
+    original = verdict.evidence_reasons
+    verdict.evidence_reasons = lambda r: ("thin_repos",) if r.thin else ()
+    try:
+        presets = ("Past 5 years", "Past 3 years", "Past 2 years", "Past year")
+        agentic = {"Past 5 years": result(False, False), "Past 3 years": result(False, False),
+                   "Past 2 years": result(True, True, thin=True), "Past year": result(True, True)}
+        asked = []
+        def run(p):
+            asked.append(p)
+            return agentic[p]
+        assert opening_preset(run, presets) == "Past year"
+        assert asked == list(presets)
+        always_thin = {p: result(True, True, thin=True) for p in presets}
+        assert opening_preset(always_thin.get, presets) == "Past 5 years"   # lines start: longest
+        none = {p: result(False, True) for p in presets}
+        assert opening_preset(none.get, presets) == "Past year"
+        assert opening_preset(none.get, presets, quiet=True) == "Past 5 years"   # GitHub only
+        assert opening_preset(lambda p: None, presets) == "Past year"           # nothing ran
+    finally:
+        verdict.evidence_reasons = original
+
+
+def test_presets_not_longer_than_the_one_in_use():
+    """Dec 19: the opening range only ever steps down from the range in use."""
+    from app.view import shorter_presets
+    assert shorter_presets("Past 5 years") == ("Past 5 years", "Past 3 years", "Past 2 years",
+                                               "Past year")
+    assert shorter_presets("Past 2 years") == ("Past 2 years", "Past year")
+    assert shorter_presets("Past 10 years")[0] == "Past 5 years"
+    assert shorter_presets("All (since 2015)")[0] == "Past 5 years"
+    assert shorter_presets("Custom…") == ()
+
+
+def test_range_note_says_why_the_page_opened_shorter():
+    from app.view import range_note
+    assert range_note("Agentic", "Past year") == (
+        "Opened on Past year: longer ranges start before Agentic had enough Hacker News "
+        "stories and GitHub repos to measure.")

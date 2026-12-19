@@ -458,14 +458,11 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .bvb-who-bar {{ grid-column: 1 / -1; grid-row: 2; justify-self: start; height: 6px; margin-top: 3px;
   border-radius: 0; min-width: 2px; background: var(--bvb-build); }}
 .bvb-who-bar.bvb-who-rest {{ background: var(--bvb-muted); opacity: .45; }}
-/* Repos that stuck (Dec 11; a chart card since Dec 17): its legend in the card's top-right
-   corner, beside the title (Dec 19), then a column per start year with no y-axis. A column's
-   hover (or focus, a tap on phones) shows its numbers. */
-.st-key-bvb-stickhead {{ row-gap: 4px; }}
-.st-key-bvb-stickhead > [data-testid="stElementContainer"]:last-child {{ margin-left: auto; }}
-/* One key per line, so the legend fits the corner beside the title in a third-width card. */
-.bvb-stuck-legend {{ display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
-  padding-top: 3px;
+/* Repos that stuck (Dec 11; a chart card since Dec 17): its legend in one row at the plot's
+   top right, like the main chart's (Dec 19), then a column per start year with no y-axis. A
+   column's hover (or focus, a tap on phones) shows its numbers. */
+.bvb-stuck-legend {{ display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 14px;
+  margin-bottom: 10px;
   font: 400 11px/1.4 {MONO}; color: var(--bvb-muted); }}
 .bvb-stuck-key {{ display: inline-block; width: 10px; height: 10px; border-radius: 0;
   background: var(--bvb-build); margin-right: 5px; vertical-align: -1px; }}
@@ -511,6 +508,30 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .bvb-stuck:has(.bvb-stuck-col:is(:hover, :focus)) .bvb-stuck-col:not(:hover, :focus) .bvb-stuck-bar {{
   opacity: .55; }}
 .bvb-stuck-col:focus-visible .bvb-stuck-plot {{ outline: 2px solid var(--bvb-build); outline-offset: 2px; }}
+/* Search status (Dec 19, option 2 "Ruled bar"): a ruled panel like the cards, the words in
+   mono capitals, a seconds counter on the right (a CSS counter, no script), and a thin
+   amber-to-indigo bar sliding along the bottom edge. Replaces Streamlit's spinner. */
+/* \\3C and \\3E are the angle brackets around "integer": a literal one makes Streamlit's
+   HTML filter drop this whole stylesheet. */
+@property --bvb-secs {{ syntax: "\\3C integer\\3E"; inherits: false; initial-value: 0; }}
+@keyframes bvb-secs {{ to {{ --bvb-secs: 600; }} }}
+@keyframes bvb-slide {{ from {{ left: -35%; }} to {{ left: 100%; }} }}
+.bvb-status {{ position: relative; overflow: hidden; display: flex; justify-content: space-between;
+  gap: 12px; padding: 11px 14px 13px; background: var(--bvb-card); border: 1px solid var(--bvb-line);
+  font: 500 11.5px/1.5 {MONO}; letter-spacing: .06em; text-transform: uppercase; color: var(--bvb-ink); }}
+.bvb-status-time {{ color: var(--bvb-muted); font-variant-numeric: tabular-nums; white-space: nowrap; text-transform: none;
+  animation: bvb-secs 600s linear forwards; counter-reset: bvb-secs var(--bvb-secs); }}
+.bvb-status-time::after {{ content: counter(bvb-secs) " s"; }}
+.bvb-status-track {{ position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: var(--bvb-line); overflow: hidden; }}
+.bvb-status-track i {{ position: absolute; top: 0; bottom: 0; width: 35%;
+  background: linear-gradient(90deg, var(--bvb-talk), var(--bvb-build));
+  animation: bvb-slide 1.6s cubic-bezier(.5, 0, .5, 1) infinite; }}
+@media (prefers-reduced-motion: reduce) {{ .bvb-status-track i {{ animation: none; left: 0; width: 100%; opacity: .5; }} }}
+/* Streamlit's own running figure in the top bar: the status panel says it instead. */
+[data-testid="stStatusWidget"] {{ visibility: hidden; }}
+.bvb-range-note {{ margin: 0; }}
+
 /* On-line tags (Dec 19; app/chart_hover.js): the charts' hover. A marker and a tag in the
    line's own color on each line, the tag leading with the month, and a thin line across the
    gap between two lines. */
