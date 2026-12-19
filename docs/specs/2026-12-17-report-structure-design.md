@@ -199,7 +199,10 @@ page renders them; every value is escaped). Builders may restructure the types.
     rose 12%".
 - If neither side is thin: the comparison. Ratio = talk index ÷ building index at the end
   (`signal_to_code_now`).
-  - 1/1.1 ≤ ratio ≤ 1.1 → ", so the two moved about together."
+  - The lines end within 10% of each other (|talk − building| ÷ the larger < 0.10, the
+    same test as Exhibit 01's "end level" title, so the two never disagree) → ", so the
+    two moved about together." (Dec 18: this was 1/1.1 ≤ ratio ≤ 1.1, which left a sliver,
+    ratios 1.1–1.11, where the title said "end level" and the takeaway "1.1× better".)
   - else → ", so building did 1.3× better than talk" (or talk than building), then the
     typical topic in the same words: "(typical topic: talk did 1.5× better)".
 - Pattern (B), per side: when nothing is thin, each side whose own change is beyond 9 in

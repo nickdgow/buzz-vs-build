@@ -224,8 +224,14 @@ def check_trend_numbers(page: Page, reference, trend: str) -> None:
         value = ratio if times.group(1) == "talk" else 1 / ratio
         if f"{value:.1f}" != times.group(2) or (times.group(1) == "talk") != (ratio > 1):
             page.flag(f"ratio differs from tile {format_ratio(ratio)}", trend)
-    if "moved about together" in trend and not (1 / 1.1 <= ratio <= 1.1):
-        page.flag(f"'together' but ratio {format_ratio(ratio)}", trend)
+    # "Moved about together" is Exhibit 01's "end level" test (one definition, Dec 18).
+    last = result.months[-1] if result.months else None
+    if last and last.hn_index is not None and last.gh_index is not None:
+        level = abs(last.hn_index - last.gh_index) / max(last.hn_index, last.gh_index) < LEVEL
+        if "moved about together" in trend and not level:
+            page.flag(f"'together' but ratio {format_ratio(ratio)}", trend)
+        if times and level:
+            page.flag(f"lines end level but ratio {format_ratio(ratio)} named", trend)
     typical = re.search(r"\(typical topic: (talk|building) did ([\d.]+)× better\)", trend)
     if typical:
         t = typical_ratio(result, reference)

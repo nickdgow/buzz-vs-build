@@ -25,13 +25,13 @@ from core.verdict import (Reference, evidence_reasons, typical_building_growth, 
 
 HN, GH = "Hacker News", "GitHub"
 WHO_TOP = 6                  # repos named in "Who's building with it" (and "the top six")
-TOGETHER = 1.1               # talk ÷ building within 1/1.1 – 1.1: "moved about together"
 STEADY = 5                   # a change under 5% either way "held about steady"
 PATTERN_TAIL = "for 9 in 10 everyday tech topics"
 STABLE_ENDS = 3              # the end month and the two before it
 SIDE_WORD = {"talk": "talk", "build": "building"}
 NUMBER_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
-LEVEL = 0.10                 # lines ending within 10% of each other "end level"
+LEVEL = 0.10                 # lines ending within 10% of each other "end level" (Exhibit 01)
+                             # and "moved about together" (Takeaway 01): one definition
 LONG_LEAD = 6                # a lead of 6+ months is "stayed ahead … since"
 MANY_CROSSINGS = 4           # 4+ crossings "keep trading the lead"
 PEAK_MIN = 125               # a peak callout needs an index of at least 125 …
@@ -261,10 +261,20 @@ def _side_text(result: SearchResult, side: str, thin: bool) -> Takeaway:
     return ((f"{subject} {verb} ", None), (f"{_percent(change):,}%", side))
 
 
-def _ratio_words(ratio: float) -> str:
-    """Talk ÷ building in words: "the two moved about together" or "building did 1.3× better
-    than talk". Described, never ranked."""
-    if 1 / TOGETHER <= ratio <= TOGETHER:
+def ends_level(talk: float, build: float) -> bool:
+    """True when two values end within LEVEL of each other (|talk − building| ÷ the larger).
+
+    The one definition behind Exhibit 01's "end level" title and Takeaway 01's "the two
+    moved about together", so the title and the takeaway never disagree at the edge.
+    """
+    larger = max(talk, build)
+    return larger <= 0 or abs(talk - build) / larger < LEVEL      # two zeros tie: level
+
+
+def _ratio_words(ratio: float, level: bool) -> str:
+    """Talk ÷ building in words: "the two moved about together" (when `level`) or "building
+    did 1.3× better than talk". Described, never ranked."""
+    if level:
         return "the two moved about together"
     if ratio > 1:
         return f"talk did {ratio:.1f}× better than building"
@@ -276,13 +286,18 @@ def _comparison(result: SearchResult, reference: Reference | None) -> Takeaway:
     ratio = result.signal_to_code_now
     if not ratio or ratio <= 0:
         return ((".", None),)
-    words = _ratio_words(ratio)
+    last = result.months[-1] if result.months else None
+    if last is not None and last.hn_index is not None and last.gh_index is not None:
+        level = ends_level(last.hn_index, last.gh_index)     # the title's own test
+    else:
+        level = ends_level(ratio, 1.0)
+    words = _ratio_words(ratio, level)
     if words.startswith("the two"):
         return ((f", so {words}.", None),)
     typical = typical_ratio(result, reference)
     pieces: list[Piece] = [(f", so {words}", None)]
     if typical is not None and typical > 0:
-        typical_words = _ratio_words(typical)
+        typical_words = _ratio_words(typical, ends_level(typical, 1.0))
         if not typical_words.startswith("the two"):
             typical_words = typical_words.rsplit(" than ", 1)[0]
         pieces.append((f" (typical topic: {typical_words})", None))
@@ -451,8 +466,7 @@ def _level(talk: float, build: float) -> str | None:
     when that rounds under STEADY; no "both" clause when one side rose and the other
     fell, since "both" would then overstate one of them.
     """
-    larger = max(talk, build)
-    if larger > 0 and abs(talk - build) / larger >= LEVEL:
+    if not ends_level(talk, build):
         return None
     title = "Talk and building end level"
     average = (talk + build) / 2 - 100

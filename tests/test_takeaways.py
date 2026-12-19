@@ -105,6 +105,18 @@ def test_moved_together_within_ten_percent():
                            "together.")
 
 
+def test_together_and_end_level_share_one_definition():
+    # Final review: Postgres Past year titled "end level" beside "talk did 1.1× better".
+    # Talk 83, building 75: 9.6% apart (level), ratio 1.107 (once over the old 1.1 cutoff).
+    edge = make_result(flat_then(83.0), flat_then(75.0))
+    assert trend_title(edge, False) == "Talk and building end level, both down about 21%"
+    assert "so the two moved about together." in plain(trend_takeaway(edge, REF, False))
+    # Exactly 10% apart is not level on either: the title names a leader, the takeaway a ratio.
+    apart = make_result(flat_then(90.0), flat_then(100.0))
+    assert trend_title(apart, False) == "Building has stayed ahead of talk the whole time"
+    assert "so building did 1.1× better than talk" in plain(trend_takeaway(apart, REF, False))
+
+
 def test_held_about_steady_under_five_percent():
     text = plain(trend_takeaway(make_result(flat_then(90.0), flat_then(103.0)), REF, False))
     assert "building's share of GitHub held about steady (+3%)" in text
