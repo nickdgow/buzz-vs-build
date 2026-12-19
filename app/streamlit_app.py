@@ -183,13 +183,26 @@ CHART_CONFIG = {"displayModeBar": False, "scrollZoom": False, "doubleClick": Fal
 
 
 def show_figure(fig: go.Figure) -> None:
-    """Show a chart locked in place: hovering shows numbers; clicks and drags change nothing."""
-    fig.update_layout(dragmode=False, legend={"itemclick": False, "itemdoubleclick": False},
+    """Show a chart locked in place: hovering shows numbers; clicks and drags change nothing.
+
+    Hover is the on-line tags (Dec 19): app/chart_hover.js draws them from Plotly's hover
+    events at the hovered month, so every chart hovers by month ("x"); see `tag_line`.
+    """
+    fig.update_layout(dragmode=False, hovermode="x", legend={"itemclick": False, "itemdoubleclick": False},
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                       font={"family": style.PLOT_FONT})
     fig.update_xaxes(fixedrange=True)
     fig.update_yaxes(fixedrange=True)
     st.plotly_chart(fig, config=CHART_CONFIG)
+
+
+def tag_line(trace, tags: list[str]) -> None:
+    """Give a line its hover tags (Dec 19): one text per point, read by app/chart_hover.js,
+    with Plotly's own box turned off. An empty text (a month with no value) shows no tag."""
+    trace.update(customdata=tags, hoverinfo="none", hovertemplate=None, hoveron="points")
+
+
+SHORT = {view.HN: "HN", view.GH: "GitHub"}   # the main chart's tags: "145 HN", "96 GitHub"
 
 
 def label_line_ends(fig: go.Figure, chart: pd.DataFrame) -> None:
@@ -257,14 +270,15 @@ def show_chart(result: SearchResult, building: bool = False, title: str = "") ->
         fig = px.line(chart, x="month", y="index", color="series", color_discrete_map=COLORS,
                       labels={"month": "", "index": "", "series": ""})
         fig.add_hline(y=100, line_dash="solid", line_width=1, line_color=NEUTRAL, layer="below")
-        fig.update_traces(line_width=2, hovertemplate="%{y:.0f}")
+        fig.update_traces(line_width=2)
+        fig.for_each_trace(lambda trace: tag_line(
+            trace, [f"{v:.0f} {SHORT[trace.name]}" if v == v else "" for v in trace.y]))
         fig.for_each_trace(lambda trace: trace.update(name=view.LEGEND[trace.name]))
         if not building:
             shade_the_lead(fig, chart)
         fig.update_xaxes(range=[chart["month"].min(), chart["month"].max()])
         label_line_ends(fig, chart)
-        fig.update_layout(hovermode="x unified",
-                          legend={"orientation": "h", "yanchor": "bottom", "y": 1.0,
+        fig.update_layout(legend={"orientation": "h", "yanchor": "bottom", "y": 1.0,
                                   "x": 1, "xanchor": "right"},
                           margin={"l": 8, "r": 36, "t": 28, "b": 24})
         show_figure(fig)
@@ -288,7 +302,7 @@ def show_chart_footer(result: SearchResult) -> None:
 
 
 TALK_FILL, BUILD_FILL = style.rgba(COLORS[view.HN], 0.30), style.rgba(COLORS[view.GH], 0.30)
-NEW_CHART_HEIGHT = 230      # matches the Repos that stuck columns and the Who list (Dec 18)
+NEW_CHART_HEIGHT = 244      # Dec 19: 230 plus room above the plot for the hover's month
 
 
 def date_step(start: date, end: date) -> str:
@@ -300,14 +314,16 @@ def date_step(start: date, end: date) -> str:
     return "M6" if years > 1.5 else "M4"
 
 
-def new_chart_layout(fig: go.Figure, result: SearchResult) -> None:
-    """The new charts' shared look: the main chart's dates, compact, no legend."""
+def new_chart_layout(fig: go.Figure, result: SearchResult, narrow: bool = True) -> None:
+    """The new charts' shared look: the main chart's dates, compact, no legend. `narrow` (a
+    third-width card) spaces the dates out; the full-width chart keeps Plotly's own."""
     # Flat, spaced-out dates (Dec 19): Plotly tilts crowded dates in a narrow card, which
     # also lifts the axis out of line with Repos that stuck's beside it.
-    fig.update_xaxes(range=[result.start, result.end], tickangle=0,
-                     dtick=date_step(result.start, result.end))
+    fig.update_xaxes(range=[result.start, result.end], tickangle=0)
+    if narrow:
+        fig.update_xaxes(dtick=date_step(result.start, result.end))
     fig.update_layout(height=NEW_CHART_HEIGHT, showlegend=False,
-                      margin={"l": 8, "r": 36, "t": 8, "b": 24})
+                      margin={"l": 8, "r": 36, "t": 22, "b": 24})   # t: room for the hover's month
 
 
 def show_vs_typical(result: SearchResult, typical: dict[date, float]) -> bool:
@@ -327,8 +343,8 @@ def show_vs_typical(result: SearchResult, typical: dict[date, float]) -> bool:
             fig.add_scatter(x=months, y=ones, mode="lines", line={"width": 0}, hoverinfo="skip")
             fig.add_scatter(x=months, y=side, mode="lines", line={"width": 0}, fill="tonexty",
                             fillcolor=fill, hoverinfo="skip")
-        fig.add_scatter(x=months, y=values, mode="lines", line={"color": NEUTRAL, "width": 1.5},
-                        hovertemplate="%{x|%b %Y}: %{y:.2f}× the typical topic<extra></extra>")
+        fig.add_scatter(x=months, y=values, mode="lines", line={"color": NEUTRAL, "width": 1.5})
+        tag_line(fig.data[-1], [f"{v:.2f}× typical" if v == v else "" for v in values])
         fig.add_hline(y=1, line_width=1.5, line_color=NEUTRAL)
         for text, y, anchor, color in (("↑ Talk ahead", 1, "top", COLORS[view.HN]),
                                        ("↓ Building ahead", 0, "bottom", COLORS[view.GH])):
@@ -343,7 +359,7 @@ def show_vs_typical(result: SearchResult, typical: dict[date, float]) -> bool:
                          tickvals=[2.0 ** k for k in powers],
                          ticktext=["1×" if k == 0 else f"{2 ** k:g}×" if k > 0 else f"1/{2 ** -k:g}×"
                                    for k in powers])
-        new_chart_layout(fig, result)
+        new_chart_layout(fig, result, narrow=False)
         show_figure(fig)
         show_source(result, "bvb-ex-typical")
     return True
@@ -360,8 +376,8 @@ def show_projects(result: SearchResult) -> bool:
         fig = go.Figure()
         fig.add_scatter(x=data["month"], y=data["repos"], mode="lines", fill="tozeroy",
                         line={"color": COLORS[view.GH], "width": 2},
-                        fillcolor=style.rgba(COLORS[view.GH], 0.15),
-                        hovertemplate="%{x|%b %Y}: %{y:,} repos<extra></extra>")
+                        fillcolor=style.rgba(COLORS[view.GH], 0.15))
+        tag_line(fig.data[-1], [f"{v:,} repos" for v in data["repos"]])
         last = data["repos"].iloc[-1]
         fig.add_annotation(xref="paper", x=1, y=last, text=f"{last:,}", xanchor="left", xshift=4,
                            showarrow=False, font={"color": COLORS[view.GH]})

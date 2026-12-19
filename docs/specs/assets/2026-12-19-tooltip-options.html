@@ -90,6 +90,7 @@ svg text:not([fill]) { fill: var(--ink); }
       <div class="ctitle" id="mainTitle">Talk has stayed ahead of building since Oct 2025</div>
       <div class="cap">Both lines start at 100. A line at 150 means that share is 50% higher than at the start.</div>
       <div class="units">Index (May 2021 = 100) · 3-month average share of all Hacker News stories and all GitHub pushes</div>
+      <div id="dateSwitch" class="readout" style="justify-content:flex-start;margin:2px 0 4px"></div>
       <div id="mainTop"></div>
       <div class="chartbox" id="mainBox"><svg id="main"></svg><div class="tt" id="mainTT"></div></div>
       <div class="src">Source: Hacker News (Algolia) · GitHub pushes (GH Archive) · automated repos left out · Buzz vs. Build analysis</div>
@@ -115,8 +116,8 @@ const VARIANTS = [
   pros: ["Never covers the data", "Fits the instrument look; numbers always in the same place", "Calm: nothing jumps around"],
   cons: ["Eyes travel from the chart up to the numbers", "Needs room above every chart for the readout"]},
  {name: "3 · On-line tags", level: 3,
-  what: "Values sit right on the lines as small tags beside each dot, and the gap line carries the difference at its middle. The month shows as a tag on the date axis.",
-  pros: ["Numbers sit where the eye already is", "The gap is named on the chart itself", "No legend lookup: tag color matches its line"],
+  what: "Values sit right on the lines as small tags beside each dot, joined by a thin line across the gap. Chosen Dec 19, without the difference tag; use the Date style switch above the chart to compare three ways of showing the month.",
+  pros: ["Numbers sit where the eye already is", "No legend lookup: tag color matches its line", "Nothing covers the rest of the chart"],
   cons: ["Tags can crowd when the lines nearly touch (they nudge apart)", "Busier than a single box"]},
  {name: "4 · Axis tags", level: 4,
   what: "An instrument cursor: the month is an inverted tag on the date axis, each value is a colored tag on the right edge at its height, and the gap line becomes a caliper with end ticks and the difference beside it.",
@@ -127,7 +128,7 @@ const VARIANTS = [
   pros: ["Speaks the site's language: a finding, not a number dump", "Very clean; the chart stays fully visible", "Teaches what the shading means"],
   cons: ["Changing the title as you move can feel jumpy", "Slower to read exact values", "Furthest from what visitors expect"]},
 ];
-let V = 0;
+let V = 0, DATE = "top";
 const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
 const NS = "http://www.w3.org/2000/svg";
 const el = (t, a = {}, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
@@ -230,11 +231,15 @@ function hoverMain(i) {
     gapLine(i, css("--muted")); dot(i, a, tc); dot(i, b, bc);
     let ya = y(a), yb = y(b); if (Math.abs(ya - yb) < 20) { const m = (ya + yb) / 2, s = a >= b ? -1 : 1; ya = m + s * 10; yb = m - s * 10; }
     const right = x(i) < W - R - 120, side = right ? "start" : "end", off = right ? 9 : -9;
-    chip(x(i) + off, ya, Math.round(a) + " HN", "#fff", tc, side);
-    chip(x(i) + off, yb, Math.round(b) + " GitHub", "#fff", bc, side);
-    const d = Math.round(Math.abs(a - b));
-    if (Math.abs(y(a) - y(b)) > 46) chip(x(i) + (right ? -9 : 9), (y(a) + y(b)) / 2, (a > b ? "+" : "−") + d + (a > b ? " talk" : " build"), css("--ink"), css("--card"), right ? "end" : "start", css("--rule"));
-    chip(x(i), H - 14, lab(D.months[i]), css("--card"), css("--ink"), "middle");
+    const pre = DATE === "inside" ? lab(D.months[i]) + " · " : "";
+    chip(x(i) + off, ya, (a >= b ? pre : "") + Math.round(a) + " HN", "#fff", tc, side);
+    chip(x(i) + off, yb, (b > a ? pre : "") + Math.round(b) + " GitHub", "#fff", bc, side);
+    // Dec 19: no difference tag; the date in one of three styles (the switch above the chart).
+    const dl = lab(D.months[i]).toUpperCase();
+    if (DATE === "top") { const t = el("text", {x: Math.max(L + 30, Math.min(x(i), W - R - 30)), y: T + 4, "text-anchor": "middle", fill: css("--muted")}, ov);
+      t.style.letterSpacing = ".06em"; t.style.fontSize = "11px"; t.textContent = dl; }
+    else if (DATE === "above") { const t = el("text", {x: x(i) + off, y: Math.min(ya, yb) - 14, "text-anchor": right ? "start" : "end", fill: css("--muted")}, ov);
+      t.style.letterSpacing = ".06em"; t.style.fontSize = "11px"; t.textContent = dl; }
   } else if (V === 3) {
     el("line", {x1: L, x2: W - R, y1: y(a), y2: y(a), stroke: tc, "stroke-width": 1, "stroke-dasharray": "2 3", opacity: .7}, ov);
     el("line", {x1: L, x2: W - R, y1: y(b), y2: y(b), stroke: bc, "stroke-width": 1, "stroke-dasharray": "2 3", opacity: .7}, ov);
@@ -338,7 +343,15 @@ function renderTabs() {
   VARIANTS.forEach((v, k) => { const b = document.createElement("button"); b.textContent = v.name; b.setAttribute("aria-pressed", k === V);
     b.onclick = () => { V = k; renderAll(); }; t.appendChild(b); });
 }
-function renderAll() { renderTabs(); renderAbout(); legendMain(); drawMain(); drawStuck(); }
+function renderDateSwitch() {
+  const box = document.getElementById("dateSwitch"); box.innerHTML = "";
+  if (V !== 2) return;
+  const lbl = document.createElement("span"); lbl.textContent = "Date style:"; box.appendChild(lbl);
+  [["top", "A · Top of chart"], ["above", "B · Above the tags"], ["inside", "C · In the top tag"]].forEach(([k, t]) => {
+    const b = document.createElement("button"); b.textContent = t; b.style.padding = "5px 8px"; b.setAttribute("aria-pressed", DATE === k);
+    b.onclick = () => { DATE = k; renderAll(); }; box.appendChild(b); });
+}
+function renderAll() { renderTabs(); renderAbout(); renderDateSwitch(); legendMain(); drawMain(); drawStuck(); }
 document.getElementById("mDark").onclick = () => { document.body.classList.remove("light"); mDark.setAttribute("aria-pressed", true); mLight.setAttribute("aria-pressed", false); renderAll(); };
 document.getElementById("mLight").onclick = () => { document.body.classList.add("light"); mLight.setAttribute("aria-pressed", true); mDark.setAttribute("aria-pressed", false); renderAll(); };
 window.addEventListener("resize", () => { drawMain(); drawStuck(); });

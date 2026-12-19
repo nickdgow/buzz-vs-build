@@ -692,7 +692,9 @@ def test_stuck_html_draws_columns_with_hover_text_years_and_one_too_early_label(
     from app.view import stuck_html, stuck_tile
     html_text = stuck_html(stuck_tile(FIVE_YEARS, TYPICAL, last_judged=2023))
     assert html_text.count('class="bvb-stuck-col"') == 5
-    assert "44% still active a year later<br>Typical topic: 29%" in html_text
+    # Dec 19: the on-line tags: the share on the bar, the typical beside its mark.
+    assert '<span class="bvb-stuck-chip" aria-hidden="true" style="bottom:' in html_text
+    assert ">44%</span>" in html_text and ">29% typical</span>" in html_text
     assert "2021</div>" in html_text and "2025</div>" in html_text
     assert html_text.count("too early</span>") == 1 and "Too early to judge" in html_text
     assert 'aria-label="2021: 44% still active a year later, typical topic 29%"' in html_text

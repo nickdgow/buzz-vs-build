@@ -1364,3 +1364,23 @@ def test_secondary_chart_dates_are_spaced_out():
     assert date_step(date(2015, 1, 1), date(2026, 5, 1)) == "M36"     # the full range
     assert date_step(date(2025, 5, 1), date(2026, 5, 1)) == "M4"      # Past year
     assert date_step(date(2024, 5, 1), date(2026, 5, 1)) == "M6"
+
+
+def test_charts_tag_their_lines_for_the_on_line_hover(sample_app):
+    """Dec 19: Plotly's own box is off (hoverinfo "none"); each line's points carry their tag
+    text for app/chart_hover.js, which draws the tags on the lines."""
+    import json
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    specs = [json.loads(chart.proto.spec) for chart in at.get("plotly_chart")]
+    main = lines(specs[0]["data"])
+    assert [t["hoverinfo"] for t in main] == ["none", "none"]
+    assert specs[0]["layout"]["hovermode"] == "x"
+    talk, build = (t["customdata"] for t in main)
+    assert all(tag.endswith(" HN") and tag[:-3].isdigit() for tag in talk)
+    assert all(tag.endswith(" GitHub") and tag[:-7].isdigit() for tag in build)
+    for spec in specs:                       # every chart: no native box, tags where there's a line
+        tagged = [t for t in spec["data"] if t.get("hoverinfo") != "skip"]
+        assert tagged and all(t["hoverinfo"] == "none" and "customdata" in t for t in tagged)
+        assert spec["layout"]["hovermode"] == "x"

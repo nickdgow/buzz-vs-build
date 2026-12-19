@@ -70,6 +70,10 @@ BACKDROP = ('<script id="bvb-backdrop-script">'
             + Path(__file__).with_name("backdrop.js").read_text().replace("__PALETTE__", _PALETTE)
             + "</script>")
 
+# On-line tags (Dec 19): the hover for every chart, drawn by app/chart_hover.js.
+CHART_HOVER = ('<script id="bvb-chart-hover">'
+               + Path(__file__).with_name("chart_hover.js").read_text() + "</script>")
+
 
 CSS = f"""<style>
 @font-face {{ font-family: "Archivo"; src: url("/app/static/fonts/Archivo-Variable.ttf") format("truetype");
@@ -486,15 +490,39 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
   font: 400 12px/16px {MONO}; color: var(--bvb-ink); font-variant-numeric: tabular-nums; }}
 .bvb-stuck-early-label {{ position: absolute; left: 0; right: 0; bottom: 43px; text-align: center;
   font: italic 500 .72rem/1.2 {TEXT}; color: var(--bvb-muted); pointer-events: none; }}
-.bvb-stuck-tip {{ display: none; position: absolute; bottom: calc(100% + 6px); left: 50%;
-  transform: translateX(-50%); white-space: nowrap; padding: 6px 9px; border-radius: 0;
-  background: var(--bvb-ink); color: var(--bvb-page); font: 500 .75rem/1.4 {TEXT};
-  z-index: 5; pointer-events: none; }}
-.bvb-stuck-col:hover .bvb-stuck-tip, .bvb-stuck-col:focus .bvb-stuck-tip {{ display: block; }}
-.bvb-stuck > .bvb-stuck-col:first-child .bvb-stuck-tip {{ left: 0; transform: none; }}
-.bvb-stuck > .bvb-stuck-col:last-child .bvb-stuck-tip,
-.bvb-stuck-early > .bvb-stuck-col:last-of-type .bvb-stuck-tip {{ left: auto; right: 0; transform: none; }}
+/* Hover tags (Dec 19, the charts' on-line tags): the share on top of the bar in the bar's
+   color, the typical beside its mark, outlined; the other years' bars dim. A note (too early,
+   too few) sits outlined above the axis. The last column's tags open to the left. */
+.bvb-stuck-chip {{ display: none; position: absolute; left: 50%; transform: translateX(-50%);
+  height: 18px; padding: 0 5px; white-space: nowrap; z-index: 5; pointer-events: none;
+  font: 600 11px/18px {MONO}; font-variant-numeric: tabular-nums; background: var(--bvb-build);
+  color: #fff; }}
+.bvb-stuck-chip-typ, .bvb-stuck-chip-note {{ background: var(--bvb-card); color: var(--bvb-ink);
+  border: 1px solid var(--bvb-rule); line-height: 16px; }}
+.bvb-stuck-chip-typ {{ left: calc(75% + 9px); transform: translateY(50%); }}
+.bvb-stuck-chip-note {{ font-weight: 500; color: var(--bvb-muted); }}
+.bvb-stuck-col:is(:hover, :focus) .bvb-stuck-chip {{ display: block; }}
+:is(.bvb-stuck > .bvb-stuck-col:last-child, .bvb-stuck-early > .bvb-stuck-col:last-of-type) .bvb-stuck-chip-typ {{
+  left: auto; right: calc(75% + 9px); }}
+:is(.bvb-stuck > .bvb-stuck-col:last-child, .bvb-stuck-early > .bvb-stuck-col:last-of-type) .bvb-stuck-chip-note {{
+  left: auto; right: 0; transform: none; }}
+.bvb-stuck > .bvb-stuck-col:first-child .bvb-stuck-chip-note {{ left: 0; transform: none; }}
+.bvb-stuck-bar {{ transition: opacity .1s; }}
+.bvb-stuck:has(.bvb-stuck-col:is(:hover, :focus)) .bvb-stuck-col:not(:hover, :focus) .bvb-stuck-bar {{
+  opacity: .55; }}
 .bvb-stuck-col:focus-visible .bvb-stuck-plot {{ outline: 2px solid var(--bvb-build); outline-offset: 2px; }}
+/* On-line tags (Dec 19; app/chart_hover.js): the charts' hover. A dot and a tag in the line's
+   own color on each line, a thin line across the gap between two lines, the month on top. */
+.bvb-hover {{ position: absolute; inset: 0; pointer-events: none; z-index: 3; }}
+.bvb-hover-gap {{ position: absolute; width: 0; border-left: 1px solid var(--bvb-muted); }}
+/* Square markers, like the logo's: the site has no round corners or shadows (Dec 17). */
+.bvb-hover-dot {{ position: absolute; box-sizing: border-box; width: 12px; height: 12px;
+  transform: translate(-50%, -50%); border: 2px solid var(--bvb-card); }}
+.bvb-hover-tag {{ position: absolute; height: 18px; padding: 0 5px; white-space: nowrap;
+  font: 600 11px/18px {MONO}; font-variant-numeric: tabular-nums; }}
+.js-plotly-plot.bvb-hovering .legend {{ opacity: 0; }}
+.bvb-hover-date {{ position: absolute; transform: translate(-50%, -100%); white-space: nowrap;
+  font: 500 11px/1.4 {MONO}; letter-spacing: .06em; color: var(--bvb-muted); }}
 </style>"""
 
 
@@ -503,3 +531,4 @@ def inject() -> None:
     st.html(CSS)
     st.html(THEME_SYNC, unsafe_allow_javascript=True)
     st.html(BACKDROP, unsafe_allow_javascript=True)
+    st.html(CHART_HOVER, unsafe_allow_javascript=True)

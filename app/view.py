@@ -1012,37 +1012,45 @@ def stuck_legend_html(tile: StuckTile, topic: str) -> str:
                if typical else "") + "</div>")
 
 
+def _stuck_chip(text: str, bottom: str, kind: str = "") -> str:
+    """A hover tag (Dec 19, the site's on-line tags): shown while its column is hovered or
+    focused. `bottom` places it in the plot; `kind` is "", "typ", or "note"."""
+    cls = "bvb-stuck-chip" + (f" bvb-stuck-chip-{kind}" if kind else "")
+    return f'<span class="{cls}" aria-hidden="true" style="bottom:{bottom}">{text}</span>'
+
+
 def _stuck_column(column: StuckColumn, top: float, short: bool) -> str:
-    """One year's column: its bar and typical mark, its year below, its hover text."""
+    """One year's column: its bar and typical mark, its year below, its hover tags (the share
+    on the bar, the typical beside its mark; Dec 19)."""
     year = f"'{column.year % 100:02d}" if short else str(column.year)
     plot = ""
     if column.status == "ok":
-        tip = f"{column.share:.0%} still active a year later"
-        label = f"{column.year}: {tip}"
-        plot = f'<div class="bvb-stuck-bar" style="height:{column.share / top * 100:.1f}%"></div>'
+        height = column.share / top * 100
+        label = f"{column.year}: {column.share:.0%} still active a year later"
+        plot = (f'<div class="bvb-stuck-bar" style="height:{height:.1f}%"></div>'
+                + _stuck_chip(f"{column.share:.0%}", f"calc({height:.1f}% + 4px)"))
         if column.typical is not None:
-            tip += f"<br>Typical topic: {column.typical:.0%}"
+            mark = column.typical / top * 100
             label += f", typical topic {column.typical:.0%}"
-            plot += (f'<div class="bvb-stuck-typ" '
-                     f'style="bottom:{column.typical / top * 100:.1f}%"></div>')
+            plot += (f'<div class="bvb-stuck-typ" style="bottom:{mark:.1f}%"></div>'
+                     + _stuck_chip(f"{column.typical:.0%} typical", f"{mark:.1f}%", "typ"))
     elif column.status == "early":
-        tip = "Too early to judge"
-        label = f"{column.year}: {tip}"
+        label = f"{column.year}: Too early to judge"
+        plot = _stuck_chip("Too early to judge", "30%", "note")
     else:
-        tip = "Too few new repos to judge"
-        label = f"{column.year}: {tip}"
-        plot = f'<span class="bvb-stuck-none">{DASH}</span>'
+        label = f"{column.year}: Too few new repos to judge"
+        plot = (f'<span class="bvb-stuck-none">{DASH}</span>'
+                + _stuck_chip("Too few new repos to judge", "30%", "note"))
     return (f'<div class="bvb-stuck-col" tabindex="0" role="listitem" '
             f'aria-label="{html.escape(label)}">'
             f'<div class="bvb-stuck-plot">{plot}</div>'
-            f'<div class="bvb-stuck-year">{html.escape(year)}</div>'
-            f'<div class="bvb-stuck-tip" aria-hidden="true">{tip}</div></div>')
+            f'<div class="bvb-stuck-year">{html.escape(year)}</div></div>')
 
 
 def stuck_html(tile: StuckTile) -> str:
     """The tile's columns: no y-axis, a baseline, one "too early" label over recent years.
 
-    Hover (or focus, so a tap works on phones) shows a column's share and the typical's.
+    Hover (or focus, so a tap works on phones) tags a column's share and the typical's.
     """
     if not tile.columns:
         return ""

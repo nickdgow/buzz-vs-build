@@ -144,7 +144,9 @@ def test_repos_that_stuck_tile_has_its_legend_columns_and_hover():
     for rule in (".bvb-stuck-bar", ".bvb-stuck-typ", ".bvb-stuck-year", ".bvb-stuck-early-label"):
         assert rule in CSS
     # Hover on a computer, tap (focus) on a phone.
-    assert ".bvb-stuck-col:hover .bvb-stuck-tip" in CSS and ".bvb-stuck-col:focus .bvb-stuck-tip" in CSS
+    assert ".bvb-stuck-col:is(:hover, :focus) .bvb-stuck-chip" in CSS
+    # Dec 19: the other years' bars dim while one is hovered.
+    assert ".bvb-stuck:has(.bvb-stuck-col:is(:hover, :focus))" in CSS
 
 
 # Noise and signal backdrop (docs/specs/2026-12-11-noise-signal-backdrop-design.md).
@@ -368,3 +370,15 @@ def test_hero_legend_keys_are_the_logos_squares():
     assert "width: 10px; height: 10px;" in key
     assert f".bvb-ch-talk::before {{ background: {LIGHT['talk']}; }}" in CSS
     assert f".bvb-ch-build::before {{ background: {LIGHT['build']}; }}" in CSS
+
+
+def test_chart_hover_script_draws_tags_from_plotly_events():
+    """Dec 19: the on-line tags script is inlined once, reads Plotly's hover events, and puts
+    tag text in with textContent (it's data), never as HTML."""
+    from app.style import CHART_HOVER, CSS
+    assert CHART_HOVER.startswith('<script id="bvb-chart-hover">') and CHART_HOVER.endswith("</script>")
+    for needed in ("plotly_hover", "plotly_unhover", "customdata", "textContent", "bvbChartHover"):
+        assert needed in CHART_HOVER
+    assert "innerHTML" not in CHART_HOVER
+    for cls in (".bvb-hover-tag", ".bvb-hover-dot", ".bvb-hover-gap", ".bvb-hover-date"):
+        assert cls in CSS
