@@ -109,38 +109,33 @@ def test_long_topic_names_wrap_on_phones():
     assert ".bvb-row-topic" in phone and "white-space: normal" in phone
 
 
-def test_exhibit_pairs_share_one_bottom_edge():
-    # Dec 17 report layout: the tile row and each pair of exhibits stretch to one height.
+def test_result_rows_share_one_bottom_edge():
+    # Direction A (Dec 18): the tile row, the chart beside its side column, and the secondary
+    # charts each stretch to one height on wide screens.
     from app.style import CSS
-    wide = CSS[CSS.index("@media (min-width: 641px)"):]
-    assert ".st-key-bvb-tiles" in wide and '[class*="st-key-bvb-exrow"]' in wide
-    assert "bvb-toprow" not in CSS                  # the old chart-and-overview row is gone
+    wide = CSS[CSS.index("Direction A (Dec 18): the rows are"):]
+    wide = wide[wide.index("@media (min-width: 641px) {"):]
+    wide = wide[:wide.index("\n}")]
+    for row in (".st-key-bvb-tiles", ".st-key-bvb-toprow", ".st-key-bvb-secondary"):
+        assert row in wide
+    assert "align-items: stretch" in wide
 
 
-def test_contents_rail_is_pinned_and_hidden_on_narrow_screens():
-    # Dec 17: sticky works only on the column itself (.stMain scrolls), not an inner box.
-    import re
+def test_report_only_styles_are_gone():
+    # Direction A draws no rail, exhibit labels, takeaways box, callouts or standfirst.
     from app.style import CSS
-    rail = '[data-testid="stColumn"]:has(.st-key-bvb-rail)'
-    rule = CSS[CSS.index(rail + " {"):]
-    rule = rule[:rule.index("}")]
-    for part in ("position: sticky", "top: 4rem", "align-self: flex-start", "flex: 0 0 200px"):
-        assert part in rule
-    narrow = re.search(r"@media \(max-width: 899px\) \{(.*?)\n\}", CSS, re.S).group(1)
-    assert rail in narrow and "display: none" in narrow
-    assert ".bvb-stand" in narrow                           # the standfirst shows only here
-    assert re.search(r"\.stElementContainer:has\(\.bvb-stand\) \{ display: none; \}", CSS)
+    for gone in ("bvb-rail", "bvb-exl", "bvb-tk", ".bvb-no {", "bvb-stand", "bvb-exrow",
+                 "g.annotation rect.bg", "bvb-frow", "@media (max-width: 899px)"):
+        assert gone not in CSS, gone
 
 
-def test_rail_and_exhibit_labels_are_mono_uppercase():
+def test_side_column_overview_and_stories():
     from app.style import CSS
-    for selector in (".bvb-exl {", ".bvb-rail a {", ".bvb-stand-tag {"):
-        rule = CSS[CSS.index(selector):]
-        rule = rule[:rule.index("}")]
-        assert "IBM Plex Mono" in rule and "uppercase" in rule and "11px" in rule
     assert ".bvb-src {" in CSS                                  # the muted source lines
-    # The rail's About text is capped at about 8 lines until More is ticked.
+    # The Overview's text is capped at about 8 lines until More is ticked.
     assert "-webkit-line-clamp: 8" in CSS and ".bvb-ov-toggle:checked ~ .bvb-ov-text" in CSS
+    meta = _rule(CSS, ".bvb-sty-meta")
+    assert "IBM Plex Mono" in meta and "tabular-nums" in meta
 
 
 def test_repos_that_stuck_tile_has_its_legend_columns_and_hover():
@@ -298,29 +293,20 @@ def test_dialog_text_rule_leaves_button_labels_alone():
     assert "var(--bvb-page)" in label
 
 
-def test_takeaways_box_is_ruled_with_mono_header_and_square_badges():
-    from app.style import CSS
-    box = CSS[CSS.index(".bvb-tk {"):]
-    assert "border: 1px solid var(--bvb-ink)" in box[:box.index("}")]
-    head = CSS[CSS.index(".bvb-tk-hd {"):]
-    head = head[:head.index("}")]
-    assert "IBM Plex Mono" in head and "uppercase" in head and "11px" in head
-    badge = CSS[CSS.index(".bvb-no {"):]
-    assert "background: var(--bvb-ink)" in badge[:badge.index("}")]
-    # Callout boxes take the card color in either mode (Plotly can't read the mode).
-    assert "g.annotation rect.bg { fill: var(--bvb-card)" in CSS
-
-
-def test_home_findings_panel_is_ruled_with_a_mono_header_and_clickable_rows():
+def test_home_findings_strip_is_ruled_with_a_mono_header_and_clickable_cells():
     from app.style import CSS
     panel = CSS[CSS.index(".st-key-bvb-findings {"):]
     assert "border: 1px solid var(--bvb-ink)" in panel[:panel.index("}")]
     head = CSS[CSS.index(".bvb-fhead {"):]
     head = head[:head.index("}")]
     assert "IBM Plex Mono" in head and "uppercase" in head and "11px" in head
-    assert '[class*="st-key-bvbtap-find"]:hover .bvb-frow' in CSS
-    vals = CSS[CSS.index(".bvb-frow-vals {"):]
+    assert '[class*="st-key-bvbtap-find"]:hover .bvb-fcell' in CSS
+    vals = CSS[CSS.index(".bvb-fcell-vals {"):]
     assert "tabular-nums" in vals[:vals.index("}")]
+    # Cells sit side by side, split by hairlines; on phones they stack with hairlines across.
+    assert '.st-key-bvb-findings [data-testid="stColumn"] + [data-testid="stColumn"]' in CSS
+    phone = CSS[CSS.index("/* Phones: the cells stack"):]
+    assert "border-top: 1px solid var(--bvb-line)" in phone[:phone.index("\n}")]
 
 
 def test_tile_row_readouts_shrink_and_wrap_never_clip():

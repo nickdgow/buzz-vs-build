@@ -14,19 +14,18 @@ import math
 import re
 from urllib.parse import quote
 from dataclasses import dataclass
-from typing import NamedTuple
 from datetime import date, datetime
 
 import pandas as pd
 
-from app.style import LIGHT, PLOT_FONT
+from app.style import LIGHT
 from core.browse import Finding
 from core.metrics import add_months
 from core.query import parse_query
 from core.search import (CONCENTRATION, LAST_MONTH, MIN_MONTHS, MIN_NEW_REPOS,
                          MIN_REPOS, MIN_STORIES, RepoMatch, SearchResult, StoryMatch,
                          last_judged_year)
-from core.takeaways import (GH, HN, WHO_TOP, Callout, Takeaway,  # moved Dec 17
+from core.takeaways import (GH, HN, WHO_TOP,  # moved Dec 17
                             ahead_runs, format_growth, format_push_share, stuck_years)
 from core.verdict import evidence_reasons
 
@@ -582,21 +581,21 @@ def csv_file_name(terms: str, start: date, end: date, include_automated: bool) -
 
 
 OVERVIEW_LOADING = "The overview loads after the charts…"
-ABOUT = '<div class="bvb-label bvb-ov-tag">About</div>'
+OVERVIEW_TAG = '<div class="bvb-label bvb-ov-tag">Overview</div>'
 
 
 def overview_html(card) -> str:
-    """The rail's About box (Dec 17; the card beside the chart before): an ABOUT label, the
-    title, the text, a More control, and the source line.
+    """The side column's Overview (beside the chart; direction A, Dec 18): an OVERVIEW label,
+    the title, the text, a More control, and the source line.
 
     Every string is escaped (the text may come from Claude). The More control is a CSS-only
-    checkbox: the text is capped at about 8 lines until it's ticked, so the pinned rail
-    never hides its own bottom.
+    checkbox: the text is capped at about 8 lines until it's ticked, so a long overview
+    never pushes the side column far past the chart.
     """
     if not card.source:          # the "About this search" fallback: one short line, no cap
-        return (f'<div class="bvb-ov">{ABOUT}<h3 class="bvb-ov-title">{html.escape(card.title)}</h3>'
+        return (f'<div class="bvb-ov">{OVERVIEW_TAG}<h3 class="bvb-ov-title">{html.escape(card.title)}</h3>'
                 f'<p class="bvb-ov-text bvb-ov-short">{html.escape(card.text)}</p></div>')
-    return (f'<div class="bvb-ov">{ABOUT}<h3 class="bvb-ov-title">{html.escape(card.title)}</h3>'
+    return (f'<div class="bvb-ov">{OVERVIEW_TAG}<h3 class="bvb-ov-title">{html.escape(card.title)}</h3>'
             '<input type="checkbox" id="bvb-ov-more" class="bvb-ov-toggle">'
             f'<p class="bvb-ov-text">{html.escape(card.text)}</p>'
             '<label for="bvb-ov-more" class="bvb-ov-more">More</label>'
@@ -604,28 +603,9 @@ def overview_html(card) -> str:
 
 
 def overview_loading_html() -> str:
-    """The rail's About box before the overview arrives (it loads last, after the charts)."""
-    return f'<div class="bvb-ov">{ABOUT}<p class="bvb-ov-text bvb-ov-short bvb-muted">{OVERVIEW_LOADING}</p></div>'
-
-
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
-
-
-def standfirst_html(card) -> str:
-    """The phone standfirst under the topic name (Dec 17; shown under 900px, where the rail
-    is hidden): an ABOUT tag, the overview's first sentence, a CSS-only More that opens
-    the rest, and the source. Every string is escaped."""
-    first, *rest = _SENTENCE_END.split(card.text.strip(), maxsplit=1)
-    source = (f' <span class="bvb-stand-src">{html.escape(card.source)}</span>'
-              if card.source else "")
-    if not rest:
-        return (f'<div class="bvb-stand"><p class="bvb-stand-text"><span class="bvb-stand-tag">'
-                f'About</span>{html.escape(first)}{source}</p></div>')
-    return ('<div class="bvb-stand"><input type="checkbox" id="bvb-stand-more" '
-            'class="bvb-stand-toggle"><p class="bvb-stand-text"><span class="bvb-stand-tag">'
-            f'About</span>{html.escape(first)}<span class="bvb-stand-rest"> '
-            f'{html.escape(rest[0])}</span> <label for="bvb-stand-more" '
-            f'class="bvb-stand-more">More</label>{source}</p></div>')
+    """The Overview before it arrives (it loads last, after the charts)."""
+    return (f'<div class="bvb-ov">{OVERVIEW_TAG}'
+            f'<p class="bvb-ov-text bvb-ov-short bvb-muted">{OVERVIEW_LOADING}</p></div>')
 
 
 def plain_notes(result: SearchResult) -> tuple[str, ...]:
@@ -1031,71 +1011,16 @@ def stuck_html(tile: StuckTile) -> str:
             f'a year later, by start year">{"".join(judged)}{group}</div>')
 
 
-# The report structure (Dec 17, docs/specs/2026-12-17-report-structure-design.md): the
-# topic page's contents rail, exhibit labels, and source lines.
-class Section(NamedTuple):
-    """One section of the topic page: its anchor (an HTML id), number, and rail label."""
-
-    anchor: str
-    number: str
-    label: str
-
-
-# Exhibit labels use the spec's longer name where the rail's would be too terse.
-EXHIBIT_NAMES = {"bvb-ex-typical": "Against the typical topic"}
+# Source lines (Dec 17): the muted line under each chart card.
 MARKET_TERMS = 87            # the typical topic's terms (pipeline.build_reference; tested)
 GITHUB_ONLY = ("bvb-ex-stick", "bvb-ex-who", "bvb-ex-projects")
 
 
-def sections(result: SearchResult, building: bool, *,
-             vs_typical: bool = True) -> tuple[Section, ...]:
-    """The page's sections in page order, numbered 00, 01, … over only those drawn.
-
-    Takeaways (there is always a trend takeaway), Trend (its card holds the notes and
-    the toggle even without a chart) and Method always show. Did it stick needs a judged
-    start year, Who builds it matched repos, Projects GitHub data; vs. Typical never shows
-    on a building-only page, nor when `vs_typical` is False (no typical-topic chart to draw).
-    """
-    drawn = [("bvb-takeaways", "Takeaways"), ("bvb-ex-trend", "Trend")]
-    if stuck_tile(result, {}).columns:
-        drawn.append(("bvb-ex-stick", "Did it stick"))
-    if whos_building(result):
-        drawn.append(("bvb-ex-who", "Who builds it"))
-    if vs_typical and not building:
-        drawn.append(("bvb-ex-typical", "vs. Typical"))
-    if projects_rows(result) is not None:
-        drawn.append(("bvb-ex-projects", "Projects"))
-    drawn.append(("bvb-method", "Method"))
-    return tuple(Section(anchor, f"{i:02d}", label) for i, (anchor, label) in enumerate(drawn))
-
-
-def exhibit_pairs(contents: tuple[Section, ...]) -> tuple[tuple[Section, ...], ...]:
-    """The exhibits after the trend, two to a row in drawn order (02 | 03, 04 | 05 by
-    number), so a missing exhibit never leaves a half-empty row; a leftover last one
-    sits alone."""
-    after = [s for s in contents if s.anchor.startswith("bvb-ex-") and s.anchor != "bvb-ex-trend"]
-    return tuple(tuple(after[i:i + 2]) for i in range(0, len(after), 2))
-
-
-def rail_html(rows: tuple[Section, ...]) -> str:
-    """The contents rail's links, one per section, each jumping to its anchor."""
-    links = "".join(f'<a href="#{html.escape(s.anchor)}"><b>{html.escape(s.number)}</b>'
-                    f"{html.escape(s.label)}</a>" for s in rows)
-    return f'<nav class="bvb-rail" aria-label="Contents">{links}</nav>'
-
-
-def exhibit_label_html(section: Section) -> str:
-    """The small ruled label above a section ("EXHIBIT 01 · TREND"), carrying its anchor."""
-    name = EXHIBIT_NAMES.get(section.anchor, section.label)
-    prefix = "Exhibit " if section.anchor.startswith("bvb-ex-") else ""
-    text = f"{prefix}{section.number} · {name}".upper()
-    return f'<div class="bvb-exl" id="{html.escape(section.anchor)}">{html.escape(text)}</div>'
-
-
 def source_line(result: SearchResult, exhibit: str, market_terms: int = MARKET_TERMS) -> str:
-    """The muted line under an exhibit (spec "Source lines"). `exhibit` is its anchor.
+    """The muted line under a chart card (spec "Source lines"). `exhibit` names the chart:
+    bvb-ex-trend, -stick, -who, -projects, or -typical.
 
-    GitHub-only exhibits (and a building-only page's trend chart, which draws GitHub
+    GitHub-only charts (and a building-only page's main chart, which draws GitHub
     alone) drop the Hacker News part; the typical-topic chart names the typical topic.
     """
     hn = exhibit not in GITHUB_ONLY and not (exhibit == "bvb-ex-trend" and building_only(result))
@@ -1107,60 +1032,33 @@ def source_line(result: SearchResult, exhibit: str, market_terms: int = MARKET_T
     return "Source: " + " · ".join(sources)
 
 
-# The report's words (Dec 17, Task 7): the takeaways box, Home's finding rows, callouts.
+# Direction A (Dec 18, docs/specs/2026-12-18-prototype-a-design.md): the side column's
+# Most-discussed stories and Home's finding cells.
 
-SIDE_CLASS = {"talk": "bvb-talk", "build": "bvb-build"}
-
-
-def _badge(number: int) -> str:
-    """A square mono number badge: '01'."""
-    return f'<span class="bvb-no">{number:02d}</span>'
+SIDE_STORIES = 4              # stories in the side column (the What matched list has ten)
+STORIES_LABEL = "Most-discussed stories"
 
 
-def _pieces(takeaway: Takeaway) -> str:
-    """A takeaway's pieces, each escaped; talk and building pieces in their text colors."""
-    return "".join(f'<span class="{SIDE_CLASS[side]}">{html.escape(text)}</span>' if side
-                   else html.escape(text) for text, side in takeaway)
-
-
-def takeaways_html(takeaways: tuple[Takeaway, ...]) -> str:
-    """00 · Key takeaways: a ruled box with a header and numbered rows; "" when there are none."""
-    if not takeaways:
+def side_stories_html(stories: tuple[StoryMatch, ...]) -> str:
+    """The side column's top stories: month · points, then the title linking to the HN
+    discussion. The same stories, in the same order, as What matched; "" when none matched.
+    Titles come from Hacker News, so every string is escaped."""
+    if not stories:
         return ""
-    rows = "".join(f'<div class="bvb-tk-row">{_badge(i)}<p>{_pieces(t)}</p></div>'
-                   for i, t in enumerate(takeaways, 1))
-    return ('<div class="bvb-tk"><div class="bvb-tk-hd"><span>KEY TAKEAWAYS</span>'
-            f"<span>WRITTEN FROM THE NUMBERS BELOW</span></div>{rows}</div>")
+    rows = "".join(
+        f'<li><span class="bvb-sty-meta">{s.created_at:%b %Y} · {s.points:,} points</span>'
+        f'<a href="{html.escape(s.hn_url)}" target="_blank" rel="noopener">{html.escape(s.title)}</a></li>'
+        for s in stories[:SIDE_STORIES])
+    return (f'<div class="bvb-stories"><div class="bvb-label">{STORIES_LABEL}</div>'
+            f'<ol class="bvb-sty">{rows}</ol></div>')
 
 
-def finding_html(finding: Finding, number: int) -> str:
-    """One Home finding row: its badge, "{Topic}: {phrase}", 24 months of lines, and the
+def finding_html(finding: Finding) -> str:
+    """One Home finding cell (mockup A): the topic's name, 24 months of lines, and the
     Past-year changes in the tiles' format (so they match the topic page exactly)."""
     row = finding.row
     lines = sparkline_img(row.talk_series, row.build_series, 140, 30, row.label,
-                          css_class="bvb-frow-spark")
-    return (f'<div class="bvb-frow">{_badge(number)}'
-            f'<span class="bvb-frow-text">{html.escape(row.label)}: {html.escape(finding.phrase)}</span>'
-            f'{lines}<span class="bvb-frow-vals"><span class="bvb-talk">Talk {format_growth(row.talk)}'
-            f'</span> · <span class="bvb-build">Build {format_growth(row.build)}</span></span></div>')
-
-
-CALLOUT_COLORS = {HN: LIGHT["talk"], GH: LIGHT["build"]}   # the chart's line colors, both modes
-CALLOUT_AX, CALLOUT_AY = 56, -28        # the label's offset from its point, in pixels
-
-
-def callout_annotation(callout: Callout, first: date, last: date) -> dict:
-    """A callout as Plotly annotation settings: an arrow from a small ruled label to the point.
-
-    Border and arrow take the side's line color. The label's text has no color of its own,
-    so it takes the chart's theme font color and reads in light and dark; app/style.py
-    fills its box with the card color. The label sits toward the middle of the chart, so
-    it never runs off either edge. Plotly reads HTML in the text, so it is escaped.
-    """
-    color = CALLOUT_COLORS[callout.side]
-    middle = first + (last - first) / 2
-    return {"x": callout.month, "y": callout.value, "text": html.escape(callout.text),
-            "showarrow": True, "arrowhead": 0, "arrowwidth": 1, "arrowcolor": color,
-            "ax": CALLOUT_AX if callout.month <= middle else -CALLOUT_AX, "ay": CALLOUT_AY,
-            "bordercolor": color, "borderwidth": 1, "borderpad": 3, "bgcolor": LIGHT["card"],
-            "font": {"family": PLOT_FONT, "size": 11}}
+                          css_class="bvb-fcell-spark")
+    return (f'<div class="bvb-fcell"><div class="bvb-fcell-name">{html.escape(row.label)}</div>'
+            f'{lines}<div class="bvb-fcell-vals"><span class="bvb-talk">Talk {format_growth(row.talk)}'
+            f'</span><span class="bvb-build">Build {format_growth(row.build)}</span></div></div>')

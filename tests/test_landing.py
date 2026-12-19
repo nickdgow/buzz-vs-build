@@ -62,7 +62,7 @@ def test_thin_rows_are_muted():
     assert "bvb-row-thin" in landing.row_html(topic(signal="Thin data"))
 
 
-# Dec 17 report structure: Home's findings panel.
+# Home's findings strip (Dec 17; four cells in direction A, Dec 18).
 
 def test_findings_title_names_the_two_months():
     from datetime import date
@@ -70,14 +70,10 @@ def test_findings_title_names_the_two_months():
     assert landing.findings_title(date(2026, 1, 1)) == "Findings · Jan 2026 vs. Jan 2025"
 
 
-def test_findings_link_counts_every_topic():
-    assert landing.findings_link(168) == "All 168 topics →"
-    assert landing.findings_link(7) == "All 7 topics →"
+def test_findings_link_counts_topics_and_categories():
+    assert landing.findings_link(168, 13) == "168 topics · 13 categories →"
+    assert landing.findings_link(7, 2) == "7 topics · 2 categories →"
 
 
-def test_findings_foot_gives_the_typical_topic_and_the_rule():
-    foot = landing.findings_foot_html(-0.17, -0.22)
-    assert ('Typical topic, same months: talk <span class="bvb-talk">−17%</span>, building '
-            '<span class="bvb-build">−22%</span>.') in foot
-    assert ("A finding is shown only when it beats 9 in 10 everyday tech topics for three "
-            "months running and rests on enough data.") in foot
+def test_home_shows_four_findings():
+    assert landing.FINDINGS_SHOWN == 4

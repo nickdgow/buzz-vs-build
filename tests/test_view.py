@@ -770,53 +770,7 @@ def test_growth_tiles_are_keyed_by_side_not_position():
     assert tile_key(Tile("Active repos", "1 → 2", ""), 1) == "bvbcard-tile-1"
 
 
-# Report structure (Dec 17, docs/specs/2026-12-17-report-structure-design.md): the topic
-# page's contents rail, exhibit labels, source lines, and the phone standfirst.
-
-def report_result():
-    """A result that draws every exhibit: judged start years, matched repos, GitHub data."""
-    who = who_result()
-    return replace(FIVE_YEARS, top_repos=who.top_repos, months=who.months, gh_range_repos=10)
-
-
-def test_sections_number_every_drawn_section_in_page_order():
-    from app.view import sections
-    assert sections(report_result(), False) == (
-        ("bvb-takeaways", "00", "Takeaways"), ("bvb-ex-trend", "01", "Trend"),
-        ("bvb-ex-stick", "02", "Did it stick"), ("bvb-ex-who", "03", "Who builds it"),
-        ("bvb-ex-typical", "04", "vs. Typical"), ("bvb-ex-projects", "05", "Projects"),
-        ("bvb-method", "06", "Method"))
-
-
-def test_sections_close_up_on_a_building_only_page():
-    from app.view import sections
-    assert [(s.number, s.label) for s in sections(report_result(), True)] == [
-        ("00", "Takeaways"), ("01", "Trend"), ("02", "Did it stick"), ("03", "Who builds it"),
-        ("04", "Projects"), ("05", "Method")]
-
-
-def test_sections_leave_out_exhibits_with_nothing_to_draw():
-    from app.view import sections
-    # BASE: no start year to judge, no matched repos; no typical-topic chart either.
-    assert [(s.number, s.label) for s in sections(BASE, False, vs_typical=False)] == [
-        ("00", "Takeaways"), ("01", "Trend"), ("02", "Projects"), ("03", "Method")]
-    no_gh = replace(BASE, months=(row(JAN, 100.0, None), row(FEB, 150.0, None)))
-    assert "Projects" not in [s.label for s in sections(no_gh, False, vs_typical=False)]
-
-
-def test_exhibits_after_the_trend_pair_in_drawn_order():
-    from app.view import Section, exhibit_pairs, sections
-    every = sections(report_result(), False)
-    assert [[s.number for s in pair] for pair in exhibit_pairs(every)] == [["02", "03"], ["04", "05"]]
-    # Final review: a Past-year page has no judged start year, so no Did it stick; Who builds
-    # it pairs with vs. Typical instead of sitting alone at half width.
-    no_stick = tuple(s for s in every if s.anchor != "bvb-ex-stick")
-    assert [[s.anchor for s in pair] for pair in exhibit_pairs(no_stick)] == [
-        ["bvb-ex-who", "bvb-ex-typical"], ["bvb-ex-projects"]]       # a leftover stays alone
-    only = (Section("bvb-takeaways", "00", "Takeaways"), Section("bvb-ex-trend", "01", "Trend"),
-            Section("bvb-method", "02", "Method"))
-    assert exhibit_pairs(only) == ()
-
+# Source lines (Dec 17), kept in direction A under every chart card.
 
 def test_source_lines_name_what_each_exhibit_draws_on():
     from app.view import source_line
@@ -841,68 +795,49 @@ def test_market_size_in_the_source_line_matches_the_reference_terms():
     assert MARKET_TERMS == len(REFERENCE_TERMS) == 87
 
 
-def test_rail_links_to_each_section():
-    from app.view import Section, rail_html
-    html_text = rail_html((Section("bvb-takeaways", "00", "Takeaways"),
-                           Section("bvb-ex-trend", "01", "Trend"),
-                           Section("bvb-method", "02", "Method")))
-    assert html_text.count("<a ") == 3
-    assert ('href="#bvb-takeaways"' in html_text and 'href="#bvb-ex-trend"' in html_text
-            and 'href="#bvb-method"' in html_text)
-    assert html_text.index("Takeaways") < html_text.index("Trend") < html_text.index("Method")
-    assert "<b>01</b>" in html_text and 'class="bvb-rail"' in html_text
+# Direction A (Dec 18, docs/specs/2026-12-18-prototype-a-design.md): the side column and
+# Home's finding cells. No rail, takeaways, exhibit labels, callouts or standfirst.
+
+def test_report_only_helpers_are_gone():
+    import app.view as view
+    for name in ("sections", "exhibit_pairs", "rail_html", "exhibit_label_html", "takeaways_html",
+                 "standfirst_html", "callout_annotation"):
+        assert not hasattr(view, name), name
 
 
-def test_exhibit_labels_carry_their_anchor_and_number():
-    from app.view import Section, exhibit_label_html
-    trend = exhibit_label_html(Section("bvb-ex-trend", "01", "Trend"))
-    assert 'id="bvb-ex-trend"' in trend and "EXHIBIT 01 · TREND" in trend
-    typical = exhibit_label_html(Section("bvb-ex-typical", "04", "vs. Typical"))
-    assert "EXHIBIT 04 · AGAINST THE TYPICAL TOPIC" in typical       # the spec's longer name
-    method = exhibit_label_html(Section("bvb-method", "06", "Method"))
-    assert 'id="bvb-method"' in method and "06 · METHOD" in method and "EXHIBIT" not in method
+def test_overview_is_labeled_overview_and_escaped():
+    from app.view import overview_html, overview_loading_html
+    from core.overview import AI_SOURCE, Overview
+    card = overview_html(Overview("Rust", "Rust is a <language>.", AI_SOURCE))
+    assert ">Overview</div>" in card and "About</div>" not in card
+    assert "&lt;language&gt;" in card and "<language>" not in card
+    assert ">Overview</div>" in overview_loading_html()
+    assert "loads after the charts" in overview_loading_html()
 
 
-def test_standfirst_shows_the_first_sentence_and_hides_the_rest_behind_more():
-    from app.view import standfirst_html
-    from core.overview import AI_SOURCE, Overview, about_this_search
-    html_text = standfirst_html(Overview("Rust", "Rust is a <language>. It is fast. People like it.",
-                                         AI_SOURCE))
-    assert "About" in html_text and "Rust is a &lt;language&gt;." in html_text
-    assert "<language>" not in html_text
-    first, rest = html_text.index("Rust is a"), html_text.index("It is fast.")
-    assert first < html_text.index("bvb-stand-rest") < rest
-    assert "More" in html_text and 'type="checkbox"' in html_text
-    assert AI_SOURCE in html_text
-    fallback = about_this_search("rust", 5, 5, date(2021, 6, 1), date(2026, 5, 1))
-    short = standfirst_html(fallback)
-    assert "More" not in short and fallback.text in short
+def side_stories(n: int):
+    return tuple(StoryMatch(id=i, title=f"Story {i}", created_at=datetime(2021, 11, 3),
+                            points=1500 + i, num_comments=0, url="",
+                            hn_url=f"https://news.ycombinator.com/item?id={i}") for i in range(n))
 
 
-# Dec 17 report structure, Task 7: the takeaways box, Home's finding rows, chart callouts.
-
-def test_takeaways_box_numbers_and_colors_each_takeaway():
-    from app.view import takeaways_html
-    box = takeaways_html(((("Talk fell ", None), ("−42%", "talk"), (", building rose ", None),
-                           ("+80%", "build"), (".", None)),
-                          (("Second.", None),)))
-    assert "KEY TAKEAWAYS" in box and "WRITTEN FROM THE NUMBERS BELOW" in box
-    assert '<span class="bvb-no">01</span>' in box and '<span class="bvb-no">02</span>' in box
-    assert '<span class="bvb-no">03</span>' not in box
-    assert ('Talk fell <span class="bvb-talk">−42%</span>, building rose '
-            '<span class="bvb-build">+80%</span>.') in box
+def test_side_stories_show_the_top_four_with_month_points_and_link():
+    from app.view import side_stories_html
+    html_text = side_stories_html(side_stories(10))
+    assert "Most-discussed stories" in html_text
+    assert html_text.count("<li>") == 4 and "Story 3" in html_text and "Story 4" not in html_text
+    assert "Nov 2021 · 1,500 points" in html_text
+    assert ('<a href="https://news.ycombinator.com/item?id=0" target="_blank" rel="noopener">'
+            "Story 0</a>") in html_text
+    assert html_text.index("Nov 2021 · 1,500 points") < html_text.index("Story 0</a>")
 
 
-def test_takeaways_box_escapes_every_piece():
-    from app.view import takeaways_html
-    box = takeaways_html(((("<script>x</script>", None), ("<b>1</b>", "talk")),))
-    assert "<script>" not in box and "&lt;script&gt;x&lt;/script&gt;" in box
-    assert "<b>1</b>" not in box and "&lt;b&gt;1&lt;/b&gt;" in box
-
-
-def test_no_takeaways_no_box():
-    from app.view import takeaways_html
-    assert takeaways_html(()) == ""
+def test_side_stories_escape_titles_and_close_up_when_none():
+    from app.view import side_stories_html
+    evil = (replace(side_stories(1)[0], title="<script>x</script>"),)
+    html_text = side_stories_html(evil)
+    assert "<script>" not in html_text and "&lt;script&gt;x&lt;/script&gt;" in html_text
+    assert side_stories_html(()) == ""
 
 
 def finding(label="Vibe coding", talk=-0.42, build=2.24,
@@ -916,44 +851,19 @@ def finding(label="Vibe coding", talk=-0.42, build=2.24,
     return Finding(row, phrase)
 
 
-def test_finding_row_has_badge_sentence_lines_and_numbers():
+def test_finding_cell_has_name_lines_and_numbers():
     from app.view import finding_html
-    html_text = finding_html(finding(), 1)
-    assert '<span class="bvb-no">01</span>' in html_text
-    assert ("Vibe coding: building grew faster than for 9 in 10 everyday tech topics"
-            in html_text)
+    html_text = finding_html(finding())
+    assert '<div class="bvb-fcell-name">Vibe coding</div>' in html_text
     assert "data:image/svg+xml;base64," in html_text                 # the 24-month lines
-    assert ('<span class="bvb-talk">Talk −42%</span> · <span class="bvb-build">Build +224%</span>'
+    assert ('<span class="bvb-talk">Talk −42%</span><span class="bvb-build">Build +224%</span>'
             in html_text)
+    assert "building grew faster" not in html_text                   # mockup A: numbers, no phrase
+    assert "bvb-no" not in html_text                                 # no number badges
 
 
 def test_finding_numbers_match_the_tiles_and_text_is_escaped():
     from app.view import finding_html
-    big = finding_html(finding(label="<i>A</i>", build=12.346), 3)
+    big = finding_html(finding(label="<i>A</i>", build=12.346))
     assert "Build +1,235%" in big                                    # the tile's format, not "> +999%"
     assert "<i>A</i>" not in big and "&lt;i&gt;A&lt;/i&gt;" in big
-    assert '<span class="bvb-no">03</span>' in big
-
-
-def test_callout_points_at_its_month_and_value_in_its_side_color():
-    from app.style import LIGHT, PLOT_FONT
-    from app.view import callout_annotation
-    from core.takeaways import Callout
-    early = callout_annotation(Callout(date(2021, 11, 1), HN, 180.0, "Talk peak · Nov 2021 · 180"),
-                               date(2021, 5, 1), date(2026, 5, 1))
-    assert early["x"] == date(2021, 11, 1) and early["y"] == 180.0
-    assert early["text"] == "Talk peak · Nov 2021 · 180" and early["showarrow"] is True
-    assert early["arrowcolor"] == early["bordercolor"] == LIGHT["talk"]
-    assert early["font"]["family"] == PLOT_FONT and "color" not in early["font"]   # theme's color
-    assert early["ax"] > 0                                           # label to the right, inside the chart
-    late = callout_annotation(Callout(date(2025, 2, 1), GH, 140.0, "Building ahead from Feb 2025"),
-                              date(2021, 5, 1), date(2026, 5, 1))
-    assert late["arrowcolor"] == LIGHT["build"] and late["ax"] < 0   # label to the left
-
-
-def test_callout_text_is_escaped_for_plotly():
-    from app.view import callout_annotation
-    from core.takeaways import Callout
-    note = callout_annotation(Callout(date(2021, 11, 1), HN, 180.0, "<b>x</b>"),
-                              date(2021, 5, 1), date(2026, 5, 1))
-    assert note["text"] == "&lt;b&gt;x&lt;/b&gt;"

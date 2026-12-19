@@ -179,8 +179,8 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .st-key-bvb-home [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) {{
   width: 100% !important; display: flex; justify-content: flex-start; margin-top: 1.5rem; }}
 .st-key-bvb-home [data-testid="stPageLink"] p {{ color: var(--bvb-build-text); font-weight: 500; }}
-/* Home's findings (Task 7): one ruled panel under the bar; a mono header with the All topics
-   link, a clickable row per finding (bvbtap-find-*), and a muted foot line. */
+/* Home's findings (direction A, Dec 18): one ruled strip under the bar; a mono header with
+   the All topics link, then four cells side by side, each clickable (bvbtap-find-*). */
 .st-key-bvb-findings {{ margin-top: 1.6rem; gap: 0; background: var(--bvb-card);
   border: 1px solid var(--bvb-ink); }}
 .st-key-bvb-findhead {{ justify-content: space-between; padding: 6px 12px;
@@ -191,23 +191,27 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
   width: auto !important; margin: 0; }}
 .st-key-bvb-findhead [data-testid="stPageLink"] p {{ font: 500 11px/1.3 {MONO}; letter-spacing: .04em;
   text-transform: uppercase; }}
-.bvb-frow {{ display: grid; grid-template-columns: 44px minmax(0, 1fr) 140px auto; align-items: center;
-  gap: 10px; padding: 12px; border-bottom: 1px solid var(--bvb-line);
-  transition: background-color .15s; }}
-.bvb-frow-text {{ font: 600 1rem/1.4 {TEXT}; color: var(--bvb-ink); }}
-.bvb-frow-spark {{ width: 140px; height: 30px; display: block; }}
-.bvb-frow-vals {{ font: 400 12.5px/1.4 {MONO}; font-variant-numeric: tabular-nums;
-  text-align: right; white-space: nowrap; }}
-[class*="st-key-bvbtap-find"]:hover .bvb-frow,
-[class*="st-key-bvbtap-find"]:has(button:focus-visible) .bvb-frow {{
+.st-key-bvb-findings [data-testid="stHorizontalBlock"] {{ gap: 0; align-items: stretch; }}
+.st-key-bvb-findings [data-testid="stColumn"] > [data-testid="stVerticalBlock"],
+.st-key-bvb-findings [class*="st-key-bvbtap-find"], .st-key-bvb-findings [class*="st-key-bvbtap-find"] .stHtml {{
+  height: 100%; }}
+.st-key-bvb-findings [data-testid="stColumn"] + [data-testid="stColumn"] {{
+  border-left: 1px solid var(--bvb-line); }}
+.bvb-fcell {{ height: 100%; padding: 12px; transition: background-color .15s; }}
+.bvb-fcell-name {{ font: 700 15px/1.3 {DISPLAY}; font-variation-settings: "wdth" 110;
+  color: var(--bvb-ink); overflow-wrap: anywhere; }}
+.bvb-fcell-spark {{ width: 100%; max-width: 140px; height: 30px; display: block; margin: 6px 0 4px; }}
+.bvb-fcell-vals {{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px;
+  font: 400 12.5px/1.4 {MONO}; font-variant-numeric: tabular-nums; white-space: nowrap; }}
+[class*="st-key-bvbtap-find"]:hover .bvb-fcell,
+[class*="st-key-bvbtap-find"]:has(button:focus-visible) .bvb-fcell {{
   background: color-mix(in srgb, var(--bvb-ink) 5%, transparent); }}
-[class*="st-key-bvbtap-find"]:has(button:focus-visible) .bvb-frow {{
+[class*="st-key-bvbtap-find"]:has(button:focus-visible) .bvb-fcell {{
   outline: 2px solid var(--bvb-ink); outline-offset: -2px; }}
-.stApp .bvb-ffoot {{ margin: 0; padding: 8px 12px; font: 400 .8rem/1.5 {TEXT}; color: var(--bvb-muted); }}
+/* Phones: the cells stack, split by hairlines across instead of down. */
 @media (max-width: 640px) {{
-  .bvb-frow {{ grid-template-columns: 34px minmax(0, 1fr); }}
-  .bvb-frow-spark {{ display: none; }}
-  .bvb-frow-vals {{ grid-column: 2; text-align: left; }}
+  .st-key-bvb-findings [data-testid="stColumn"] + [data-testid="stColumn"] {{
+    border-left: none; border-top: 1px solid var(--bvb-line); }}
 }}
 /* The search bar: the box and its buttons read as one control. */
 [class*="st-key-bvb-bar-"] {{ background: var(--bvb-card); border: 2px solid var(--bvb-ink);
@@ -355,18 +359,19 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
   border-color: var(--bvb-ink); outline: 1px solid var(--bvb-ink); outline-offset: -2px; }}
 /* Result page redesign (Nov 6): on wide screens every card in a keyed row is as tall as the
    tallest one (heights follow content, never fixed). Streamlit stacks columns under 640px.
-   Dec 17: the rows are the tile row and the exhibit pairs (two to a row in drawn order). */
+   Direction A (Dec 18): the rows are the tile row, the chart beside its side column, and the
+   secondary charts. */
 @media (min-width: 641px) {{
-  :is(.st-key-bvb-tiles, [class*="st-key-bvb-exrow"]) [data-testid="stHorizontalBlock"] {{
+  :is(.st-key-bvb-tiles, .st-key-bvb-toprow, .st-key-bvb-secondary) [data-testid="stHorizontalBlock"] {{
     align-items: stretch; }}
-  :is(.st-key-bvb-tiles, [class*="st-key-bvb-exrow"]) [data-testid="stColumn"]
+  :is(.st-key-bvb-tiles, .st-key-bvb-toprow, .st-key-bvb-secondary) [data-testid="stColumn"]
     > [data-testid="stVerticalBlock"] {{ height: 100%; }}
   /* Streamlit 1.65 wraps each card in a stLayoutWrapper that doesn't grow; let it. */
-  :is(.st-key-bvb-tiles, [class*="st-key-bvb-exrow"]) [data-testid="stColumn"] [data-testid="stLayoutWrapper"]:has([class*="st-key-bvbcard"]),
-  :is(.st-key-bvb-tiles, [class*="st-key-bvb-exrow"]) [data-testid="stColumn"] [class*="st-key-bvbcard"] {{
+  :is(.st-key-bvb-tiles, .st-key-bvb-toprow, .st-key-bvb-secondary) [data-testid="stColumn"] [data-testid="stLayoutWrapper"]:has([class*="st-key-bvbcard"]),
+  :is(.st-key-bvb-tiles, .st-key-bvb-toprow, .st-key-bvb-secondary) [data-testid="stColumn"] [class*="st-key-bvbcard"] {{
     flex: 1 1 auto; }}
 }}
-/* The tile row (Dec 17): four across beside the rail, so readouts shrink and wrap, never clip.
+/* The tile row (Dec 17): four across, so readouts shrink and wrap, never clip.
    white-space: normal, not overflow-wrap: anywhere, so "246 → 412" breaks at a space, never
    inside a number. Between phone and wide screens the tiles go two across. */
 .st-key-bvb-tiles [data-testid="stMetricValue"] {{ font-size: clamp(1.35rem, 1.9vw, 1.85rem); }}
@@ -378,55 +383,16 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
     min-width: calc(50% - 1rem) !important; }}
 }}
 
-/* The report (Dec 17, docs/specs/2026-12-17-report-structure-design.md). The contents rail
-   is the topic page's first column, pinned while the page scrolls. Sticky works only on the
-   column itself (.stMain is the scroll container), and the rail scrolls inside itself if a
-   long overview would push its bottom off the window. */
-[data-testid="stColumn"]:has(.st-key-bvb-rail) {{ position: sticky; top: 4rem; align-self: flex-start;
-  flex: 0 0 200px !important; width: 200px !important; min-width: 0; max-height: calc(100vh - 5rem);
-  overflow-y: auto; }}
-[data-testid="stColumn"]:has(.st-key-bvb-rail) + [data-testid="stColumn"] {{ flex: 1 1 0 !important;
-  width: auto !important; min-width: 0; }}
-/* No result (a warning, say): no links, so no empty rail. */
-[data-testid="stColumn"]:has(.st-key-bvb-rail):not(:has(.bvb-rail)) {{ display: none; }}
-.bvb-rail {{ display: flex; flex-direction: column; }}
-.stApp .bvb-rail a {{ display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--bvb-line);
-  font: 500 11px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase;
-  color: var(--bvb-muted); text-decoration: none; }}
-.stApp .bvb-rail a b {{ color: var(--bvb-ink); font-weight: 500; }}
-.stApp .bvb-rail a:hover {{ color: var(--bvb-ink); border-bottom-color: var(--bvb-ink); }}
-/* Section labels ("EXHIBIT 01 · TREND"), each with a ruled line, and the anchors the rail
-   jumps to, clear of Streamlit's fixed top bar. */
-.bvb-exl {{ display: flex; gap: 12px; align-items: center; margin: .8rem 0 0;
-  font: 500 11px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase; color: var(--bvb-muted); }}
-.bvb-exl::after {{ content: ""; flex: 1; border-top: 1px solid var(--bvb-ink); }}
-.bvb-exl, .bvb-anchor {{ scroll-margin-top: 4.5rem; }}
+/* The muted source line at the foot of each chart card (Dec 17). */
 .stApp .bvb-src {{ margin: .2rem 0 0; padding-top: .4rem; border-top: 1px solid var(--bvb-line);
   font: 400 11px/1.45 {MONO}; letter-spacing: .02em; color: var(--bvb-muted); }}
-/* 00 · Key takeaways (Task 7): a ruled box, a mono header, numbered rows in Archivo. The
-   number badges (.bvb-no) are shared with Home's findings. */
-.bvb-tk {{ background: var(--bvb-card); border: 1px solid var(--bvb-ink); }}
-.bvb-tk-hd {{ display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px;
-  border-bottom: 1px solid var(--bvb-ink); font: 500 11px/1.3 {MONO}; letter-spacing: .04em;
-  text-transform: uppercase; color: var(--bvb-ink); }}
-.bvb-tk-hd span + span {{ color: var(--bvb-muted); }}
-.bvb-tk-row {{ display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start;
-  padding: 12px; border-bottom: 1px solid var(--bvb-line); }}
-.bvb-tk-row:last-child {{ border-bottom: none; }}
-.stApp .bvb-tk-row p {{ margin: 0; font: 400 1rem/1.5 {TEXT}; color: var(--bvb-ink); }}
-.bvb-no {{ display: inline-flex; align-items: center; justify-content: center; width: 26px;
-  height: 26px; font: 500 12px/1 {MONO}; background: var(--bvb-ink); color: var(--bvb-card); }}
-/* Exhibit 01's callouts: Plotly draws each label's box in one fixed color (it can't read the
-   mode), so the box takes the card color here; the arrow and border keep the line color. Only
-   callouts have a filled box: the line-end labels' boxes stay see-through. */
-.st-key-bvbcard-chart g.annotation rect.bg {{ fill: var(--bvb-card) !important; }}
-/* The rail's About box: the topic overview, its text capped at about 8 lines until More. */
-.st-key-bvb-rail .bvb-ov {{ margin-top: 1.4rem; border-top: 2px solid var(--bvb-ink); padding-top: .6rem; }}
+/* The side column (direction A, Dec 18): the Overview, its text capped at about 8 lines until
+   More, then the Most-discussed stories under a hairline. */
 .bvb-ov-tag {{ margin-bottom: .45rem; }}
-.bvb-ov-title {{ font-family: {DISPLAY} !important; font-weight: 700; font-size: 1.05rem;
+.bvb-ov-title {{ font-family: {DISPLAY} !important; font-weight: 700; font-size: 1.15rem;
   font-variation-settings: "wdth" 104; letter-spacing: -0.01em; line-height: 1.25;
   margin: 0 0 .4rem; padding: 0; color: var(--bvb-ink); }}
-.bvb-ov-text {{ margin: 0 0 .4rem; font-size: 13px; line-height: 1.5; color: var(--bvb-ink);
+.bvb-ov-text {{ margin: 0 0 .4rem; font-size: 14px; line-height: 1.55; color: var(--bvb-ink);
   display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }}
 .stApp .bvb-ov-more {{ display: inline-block; cursor: pointer; font: 500 11px/1.3 {MONO};
   letter-spacing: .04em; text-transform: uppercase; color: var(--bvb-ink);
@@ -435,22 +401,15 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .bvb-ov-toggle:checked ~ .bvb-ov-text, .bvb-ov-short {{ display: block; -webkit-line-clamp: unset; }}
 .bvb-ov-toggle:checked ~ .bvb-ov-more {{ display: none; }}
 .bvb-ov-src {{ margin: .5rem 0 0; font-size: .75rem; font-style: italic; color: var(--bvb-muted); }}
-/* The phone standfirst under the topic name: the overview's first sentence, More for the rest. */
-.stElementContainer:has(.bvb-stand) {{ display: none; }}
-.stApp .bvb-stand-text {{ margin: .1rem 0 .3rem; font: 400 1rem/1.5 {TEXT}; color: var(--bvb-muted); }}
-.bvb-stand-tag {{ font: 500 11px/1 {MONO}; letter-spacing: .04em; text-transform: uppercase;
-  color: var(--bvb-muted); border: 1px solid var(--bvb-rule); padding: 1px 6px; margin-right: 8px;
-  vertical-align: 2px; }}
-.bvb-stand-toggle, .bvb-stand-rest {{ display: none; }}
-.bvb-stand-toggle:checked + .bvb-stand-text .bvb-stand-rest {{ display: inline; }}
-.bvb-stand-toggle:checked + .bvb-stand-text .bvb-stand-more {{ display: none; }}
-.stApp .bvb-stand-more {{ cursor: pointer; font: 500 11px/1.3 {MONO}; letter-spacing: .04em;
-  text-transform: uppercase; color: var(--bvb-ink); border-bottom: 1px solid var(--bvb-rule); }}
-.stApp .bvb-stand-src {{ font-size: .78rem; font-style: italic; }}
-@media (max-width: 899px) {{
-  [data-testid="stColumn"]:has(.st-key-bvb-rail) {{ display: none; }}
-  .stElementContainer:has(.bvb-stand) {{ display: block; }}
-}}
+.bvb-stories {{ margin-top: .3rem; padding-top: .7rem; border-top: 1px solid var(--bvb-line); }}
+.stApp .bvb-sty {{ list-style: none; margin: .3rem 0 0; padding: 0; }}
+.stApp .bvb-sty li {{ margin: 0; padding: 6px 0; border-top: 1px solid var(--bvb-line);
+  font: 400 13px/1.45 {TEXT}; }}
+.stApp .bvb-sty li:first-child {{ border-top: none; }}
+.bvb-sty-meta {{ display: block; font: 400 11px/1.4 {MONO}; font-variant-numeric: tabular-nums;
+  color: var(--bvb-muted); }}
+.stApp .bvb-sty a {{ color: var(--bvb-ink); text-decoration: none; }}
+.stApp .bvb-sty a:hover {{ text-decoration: underline; }}
 /* Who's building with it: each name on its own line above its bar; names never truncate. */
 .bvb-who-row {{ margin: 9px 0; font-size: .82rem; }}
 .bvb-who-name {{ overflow-wrap: anywhere; }}
@@ -459,7 +418,7 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
   color: var(--bvb-muted); font-variant-numeric: tabular-nums; }}
 .bvb-who-bar {{ height: 12px; border-radius: 0; min-width: 2px; background: var(--bvb-build); }}
 .bvb-who-bar.bvb-who-rest {{ background: var(--bvb-muted); opacity: .45; }}
-/* Repos that stuck (Dec 11; Exhibit 02 since Dec 17): its legend under the title, then a
+/* Repos that stuck (Dec 11; a chart card since Dec 17): its legend under the title, then a
    column per start year with no y-axis. A column's hover (or focus, a tap on phones) shows
    its numbers. */
 .bvb-stuck-legend {{ display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 2px 12px;

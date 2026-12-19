@@ -217,35 +217,57 @@ def keyed(node, key: str):
     return None
 
 
-def test_topic_page_is_a_report_with_a_contents_rail(sample_app):
-    # Dec 17 report structure: a pinned rail of section links, then the report column.
-    import re
+def test_topic_page_is_direction_a_without_the_report_structure(sample_app):
+    # Dec 18 direction A: tiles, then chart | side column, then the secondary charts. No
+    # contents rail, takeaways box, exhibit labels or phone standfirst.
     at = sample_app.run()
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     assert not at.exception
-    rail = keyed(at._tree, "bvb-rail")
-    assert rail is not None
-    rail_html = " ".join(h.proto.body for h in rail.get("html"))
-    # Jan – Jun 2020: no start year to judge and no typical topic, so those close up.
-    assert re.findall(r'href="#([\w-]+)"', rail_html) == [
-        "bvb-takeaways", "bvb-ex-trend", "bvb-ex-who", "bvb-ex-projects", "bvb-method"]
-    labels = re.findall(r'class="bvb-exl" id="[\w-]+">([^<]+)<', html_text(at))
-    assert labels == ["EXHIBIT 01 · TREND", "EXHIBIT 02 · WHO BUILDS IT",
-                      "EXHIBIT 03 · PROJECTS", "04 · METHOD"]
-    assert keyed(at._tree, "bvb-takeaways") is not None        # Task 7 fills this slot
-    assert keyed(at._tree, "bvb-toprow") is None
+    for gone in ("bvb-rail", "bvb-takeaways"):
+        assert keyed(at._tree, gone) is None, gone
+    page = html_text(at)
+    for gone in ("bvb-exl", "bvb-rail", "KEY TAKEAWAYS", "bvb-stand", "EXHIBIT"):
+        assert gone not in page, gone
+    for row in ("bvb-tiles", "bvb-toprow", "bvb-secondary"):
+        assert keyed(at._tree, row) is not None, row
+    toprow = keyed(at._tree, "bvb-toprow")
+    assert toprow.get("plotly_chart") and keyed(toprow, "bvbcard-chart") is not None
+    assert keyed(toprow, "bvbcard-overview") is not None        # the side column, beside the chart
 
 
-def test_overview_fills_the_rail_and_the_phone_standfirst(sample_app):
+def test_side_column_holds_the_overview_then_most_discussed_stories(sample_app):
     at = sample_app.run()
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
-    rail = keyed(at._tree, "bvb-rail")
-    rail_html = " ".join(h.proto.body for h in rail.get("html"))
-    assert "bvb-ov" in rail_html and "About this search" in rail_html
-    assert "bvb-stand" in html_text(at)
-    assert keyed(at._tree, "bvbcard-overview") is None          # no card beside the chart
+    side = keyed(at._tree, "bvbcard-overview")
+    side_html = " ".join(h.proto.body for h in side.get("html"))
+    assert ">Overview</div>" in side_html and "About this search" in side_html
+    assert "Most-discussed stories" in side_html and "news.ycombinator.com/item?id=" in side_html
+    assert side_html.index("About this search") < side_html.index("Most-discussed stories")
+    assert side_html.count("<li>") <= 4                          # What matched keeps the full ten
+
+
+def test_secondary_charts_share_their_row_equally(sample_app):
+    # Jan – Jun 2020: no start year to judge, so Repos that stuck isn't drawn; the other two
+    # take half the row each, never a half-empty row of three.
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    row = keyed(at._tree, "bvb-secondary")
+    assert len(row.get("column")) == 2
+    assert keyed(row, "bvbcard-projects") is not None and keyed(row, "bvbcard-who") is not None
+    assert keyed(row, "bvbcard-stick") is None
+
+
+def test_talk_vs_typical_sits_full_width_under_the_secondary_row(quiet_app):
+    at = quiet_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("busy").run()
+    assert not at.exception
+    assert keyed(at._tree, "bvbcard-vs-typical") is not None
+    assert keyed(keyed(at._tree, "bvb-secondary"), "bvbcard-vs-typical") is None
+    assert keyed(keyed(at._tree, "bvb-toprow"), "bvbcard-vs-typical") is None
 
 
 def test_exhibits_carry_source_lines(sample_app):
@@ -1256,19 +1278,23 @@ def findings_app(sample_app):
     return sample_app
 
 
-def test_home_shows_three_findings(findings_app):
+def test_home_shows_four_findings_with_talk_and_build(findings_app):
     at = findings_app.run()
     assert not at.exception
     page = html_text(at)
     assert "Findings · May 2026 vs. May 2025" in page
-    assert "All 4 topics →" in links(at)
-    # The biggest gaps, one per category: ROS, SLAM, Nav (Lidar's gap is smaller).
+    # The strip's header links to every topic; no second browse link under it.
+    assert links(at) == ["4 topics · 4 categories →"]
+    link = at.get("page_link")[0].proto
+    assert "cat=all" in link.query_string or dict(link.query_params) == {"cat": "all"}
+    # The biggest gaps, one per category: ROS, SLAM, Nav, then Lidar.
     assert [b.key for b in at.button if b.key and b.key.startswith("find_open_")] == [
-        "find_open_0", "find_open_1", "find_open_2"]
-    assert page.index("ROS: building grew faster than") < page.index("SLAM: talk and building both")
-    assert "Nav: building fell further than for 9 in 10 everyday tech topics" in page
-    assert "Lidar:" not in page
-    assert "Typical topic, same months: talk" in page
+        "find_open_0", "find_open_1", "find_open_2", "find_open_3"]
+    names = [page.index(f'bvb-fcell-name">{n}<') for n in ("ROS", "SLAM", "Nav", "Lidar")]
+    assert names == sorted(names)
+    assert ('<span class="bvb-talk">Talk −42%</span><span class="bvb-build">Build +224%</span>'
+            in page)
+    assert 'class="bvb-no"' not in page and "Typical topic, same months" not in page
 
 
 def test_home_has_no_findings_without_patterns(browse_app):
@@ -1287,7 +1313,7 @@ def test_a_finding_opens_its_topic_over_the_past_year(findings_app):
     assert logged()[-1]["source"] == "home_finding"
 
 
-def test_topic_page_shows_takeaways_and_the_report_titles(sample_app):
+def test_chart_titles_state_the_finding(sample_app):
     import os
     from core.search import open_data, search
     from core.takeaways import trend_title, who_title
@@ -1295,17 +1321,15 @@ def test_topic_page_shows_takeaways_and_the_report_titles(sample_app):
     set_range(at, JAN, JUN)
     at.text_input[0].input("ros").run()
     assert not at.exception
-    box = " ".join(h.proto.body for h in keyed(at._tree, "bvb-takeaways").get("html"))
-    assert "KEY TAKEAWAYS" in box and '<span class="bvb-no">01</span>' in box
     result = search("ros", JAN, JUN, con=open_data(Path(os.environ["BUZZ_VS_BUILD_DATA_DIR"])))
     md = [m.value for m in at.markdown]
     assert f"**{trend_title(result, False)}**" in md and f"**{who_title(result)}**" in md
+    assert keyed(at._tree, "bvb-takeaways") is None
 
 
-def test_main_chart_draws_the_report_callouts(sample_app, monkeypatch):
-    # The sample is too thin for a real peak, so the report's callouts are stood in for.
+def test_main_chart_draws_no_callouts(sample_app, monkeypatch):
+    # Direction A has no chart callouts, even when the report would write some.
     import json
-    from app.style import LIGHT
     from core import takeaways
     note = takeaways.Callout(date(2020, 3, 1), takeaways.HN, 100.0, "Talk peak · Mar 2020 · 100")
     monkeypatch.setattr(takeaways, "callouts", lambda result, building: (note,))
@@ -1314,7 +1338,5 @@ def test_main_chart_draws_the_report_callouts(sample_app, monkeypatch):
     at.text_input[0].input("ros").run()
     assert not at.exception
     layout = json.loads(at.get("plotly_chart")[0].proto.spec)["layout"]
-    arrows = [a for a in layout["annotations"] if a.get("showarrow")]
-    assert [(a["text"], a["arrowcolor"], a["y"]) for a in arrows] == [
-        ("Talk peak · Mar 2020 · 100", LIGHT["talk"], 100.0)]
-    assert arrows[0]["x"].startswith("2020-03-01")
+    assert not [a for a in layout["annotations"] if a.get("showarrow")]
+    assert "Talk peak" not in json.dumps(layout)

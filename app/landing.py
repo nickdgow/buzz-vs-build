@@ -105,46 +105,37 @@ def show_table(rows: list[TopicRow], show_category: bool,
                 st.button(f"Open {row.label}", key=f"row_open_{i}", on_click=on_open, args=(row,))
 
 
-# Home's findings (Dec 17, spec "Home findings"): a ruled panel under the search bar.
+# Home's findings (direction A, Dec 18): one ruled strip of four cells under the search bar.
 
-FINDINGS_RULE = ("A finding is shown only when it beats 9 in 10 everyday tech topics for three "
-                 "months running and rests on enough data.")
+FINDINGS_SHOWN = 4
 
 
 def findings_title(end: date) -> str:
-    """The panel's header: the last month against the same month a year earlier."""
+    """The strip's header: the last month against the same month a year earlier."""
     return f"Findings · {view.month_label(end)} vs. {view.month_label(add_months(end, -12))}"
 
 
-def findings_link(total: int) -> str:
-    """The header's link to every topic (`total` comes from the category file)."""
-    return f"All {total} topics →"
+def findings_link(total: int, categories: int) -> str:
+    """The header's link to every topic (counts come from the category file)."""
+    return f"{total} topics · {categories} categories →"
 
 
-def findings_foot_html(typical_talk: float, typical_build: float) -> str:
-    """The muted line under the rows: the typical topic's changes and when a finding shows."""
-    return ('<p class="bvb-ffoot">Typical topic, same months: talk '
-            f'<span class="bvb-talk">{view.format_growth(typical_talk)}</span>, building '
-            f'<span class="bvb-build">{view.format_growth(typical_build)}</span>. {FINDINGS_RULE}</p>')
+def show_findings(findings: list[Finding], end: date, total: int, categories: int, page,
+                  on_open: Callable[[TopicRow], None]) -> None:
+    """The findings strip: header (with a link to `page`, All topics), then a clickable cell
+    per finding, side by side. Draws nothing when there are no findings.
 
-
-def show_findings(findings: list[Finding], typical_talk: float, typical_build: float, end: date,
-                  total: int, categories, on_open: Callable[[TopicRow], None]) -> None:
-    """The findings panel: header (with a link to `categories`, All topics), a clickable row
-    per finding, and the foot line. Draws nothing when there are no findings.
-
-    The panel is built in parts, not one HTML string: each row carries its own invisible
-    button (the tables' button-over-row), and the header link is a Streamlit page link.
+    Built in parts, not one HTML string: each cell carries its own invisible button (the
+    tables' button-over-row), and the header link is a Streamlit page link.
     """
     if not findings:
         return
     with st.container(key="bvb-findings"):
         with st.container(horizontal=True, vertical_alignment="center", key="bvb-findhead"):
             st.html(f'<span class="bvb-fhead">{escape(findings_title(end))}</span>')
-            st.page_link(categories, label=findings_link(total), query_params={"cat": "all"})
-        for i, finding in enumerate(findings):
-            with st.container(key=f"bvbtap-find-{i}"):
-                st.html(view.finding_html(finding, i + 1))
+            st.page_link(page, label=findings_link(total, categories), query_params={"cat": "all"})
+        for i, (column, finding) in enumerate(zip(st.columns(len(findings), gap=None), findings)):
+            with column.container(key=f"bvbtap-find-{i}"):
+                st.html(view.finding_html(finding))
                 st.button(f"Open {finding.row.label}", key=f"find_open_{i}", on_click=on_open,
                           args=(finding.row,))
-        st.html(findings_foot_html(typical_talk, typical_build))
