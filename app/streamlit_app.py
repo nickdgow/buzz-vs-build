@@ -14,6 +14,7 @@ import math
 import os
 import threading
 import time
+from contextlib import nullcontext
 from datetime import date, datetime, timezone
 from html import escape
 from pathlib import Path
@@ -290,9 +291,21 @@ TALK_FILL, BUILD_FILL = style.rgba(COLORS[view.HN], 0.30), style.rgba(COLORS[vie
 NEW_CHART_HEIGHT = 230      # matches the Repos that stuck columns and the Who list (Dec 18)
 
 
+def date_step(start: date, end: date) -> str:
+    """The gap between date labels on the secondary charts: about four labels, whole years
+    from three years up (every second year from five), else every six or four months."""
+    years = (end.year - start.year) + (end.month - start.month) / 12
+    if years >= 3:
+        return f"M{12 * math.ceil(years / 4)}"
+    return "M6" if years > 1.5 else "M4"
+
+
 def new_chart_layout(fig: go.Figure, result: SearchResult) -> None:
     """The new charts' shared look: the main chart's dates, compact, no legend."""
-    fig.update_xaxes(range=[result.start, result.end])
+    # Flat, spaced-out dates (Dec 19): Plotly tilts crowded dates in a narrow card, which
+    # also lifts the axis out of line with Repos that stuck's beside it.
+    fig.update_xaxes(range=[result.start, result.end], tickangle=0,
+                     dtick=date_step(result.start, result.end))
     fig.update_layout(height=NEW_CHART_HEIGHT, showlegend=False,
                       margin={"l": 8, "r": 36, "t": 8, "b": 24})
 
@@ -354,6 +367,8 @@ def show_projects(result: SearchResult) -> bool:
                            showarrow=False, font={"color": COLORS[view.GH]})
         fig.update_yaxes(rangemode="tozero")
         new_chart_layout(fig, result)
+        # Room for the end label, so "2,238" is never clipped (Dec 19).
+        fig.update_layout(margin={"r": max(36, 12 + 8 * len(f"{last:,}"))})
         show_figure(fig)
         show_source(result, "bvb-ex-projects")
     return True
@@ -431,9 +446,13 @@ def show_stick(result: SearchResult, typical_kept: dict[int, float], title: str,
     with its legend. `title` is the topic's name (the legend's); `exhibit_title` the report's."""
     tile = view.stuck_tile(result, typical_kept)
     with st.container(border=True, key="bvbcard-stick"):
-        st.markdown(f"**{exhibit_title}**")
+        # Dec 19: the legend in the card's top-right corner, beside the title (it wraps
+        # under the title when the card is narrow).
+        with st.container(horizontal=True, key="bvb-stickhead", vertical_alignment="top",
+                          horizontal_alignment="distribute"):
+            st.markdown(f"**{exhibit_title}**", width="content")
+            st.html(view.stuck_legend_html(tile, title), width="content")
         st.caption(view.STICK_CAPTION)
-        st.html(view.stuck_legend_html(tile, title))
         st.html(view.stuck_html(tile))
         show_source(result, "bvb-ex-stick")
 
@@ -912,8 +931,12 @@ def show_bar(key: str) -> None:
     st.caption(HELP_LINE)
 
 
-def show_assist(key: str, start: date, end: date) -> None:
-    """A note for the bar (asked with an empty box, say), or the suggestion panel."""
+def show_assist(key: str, start: date, end: date, narrow: bool = False) -> None:
+    """A note for the bar (asked with an empty box, say), or the suggestion panel.
+
+    `narrow` (the topic page) puts it in two-thirds of the width. The columns are made only
+    when there's something to show: an empty row still adds a gap to the page (Dec 19).
+    """
     terms = st.session_state.get(key, "")
     note = st.session_state.get(ASSIST_NOTE_KEY)
     panel_topic = st.session_state.get(ASSIST_KEY)
@@ -921,14 +944,18 @@ def show_assist(key: str, start: date, end: date) -> None:
         # The topic changed: close the panel for good, so typing the old topic back
         # never reopens it (or makes a paid call nobody clicked for).
         st.session_state[ASSIST_KEY] = panel_topic = None
-    if note:
-        st.caption(note)
-        st.session_state[ASSIST_NOTE_KEY] = None
-    elif panel_topic and assist.available():
-        try:
-            show_suggestions(panel_topic, start, end, data_dir(), build_ids(connection(data_dir())))
-        except (duckdb.Error, RuntimeError):   # data unreadable; a search would say why
-            st.caption(view.ASSIST_FAILED)
+    if not note and not (panel_topic and assist.available()):
+        return
+    with st.columns([2, 1])[0] if narrow else nullcontext():
+        if note:
+            st.caption(note)
+            st.session_state[ASSIST_NOTE_KEY] = None
+        else:
+            try:
+                show_suggestions(panel_topic, start, end, data_dir(),
+                                 build_ids(connection(data_dir())))
+            except (duckdb.Error, RuntimeError):   # data unreadable; a search would say why
+                st.caption(view.ASSIST_FAILED)
 
 
 def home_page() -> None:
@@ -1064,14 +1091,15 @@ def topic_page() -> None:
     title = show_topic_header(terms, browse, month_range(FIRST_MONTH, LAST_MONTH))
     write_address(terms)
     start, end = st.session_state[START_KEY], st.session_state[END_KEY]
-    with st.columns([2, 1])[0]:
-        show_assist(EDIT_KEY, start, end)
+    show_assist(EDIT_KEY, start, end, narrow=True)
     show_search_result(terms, start, end, title)
 
 
 def show_search_result(terms: str, start: date, end: date, title: str = "") -> None:
     """Search the terms and draw the result (or say why there's none); the Overview loads last."""
-    message = st.columns([2, 1])[0]   # messages before a result sit in two-thirds of the width
+    def message():
+        """Two-thirds of the width for a message; made only when one shows (Dec 19)."""
+        return st.columns([2, 1])[0]
     folder = data_dir()
     include_automated = st.session_state.get(INCLUDE_KEY, False)   # the toggle, from the last run
     try:
@@ -1080,14 +1108,14 @@ def show_search_result(terms: str, start: date, end: date, title: str = "") -> N
             result = cached_search(terms, start, end, include_automated, folder, builds)
             reference = cached_reference(folder, builds, reference_stamp(Path(folder)))
     except duckdb.Error:                 # a file missing or half-copied
-        message.error(DATA_ERROR)
+        message().error(DATA_ERROR)
         return
     except ValueError as error:          # bad terms or range; search() wrote the message
         log_search(terms, start, end, include_automated, "invalid")
-        message.warning(view.escape_markdown(str(error)))
+        message().warning(view.escape_markdown(str(error)))
         return
     except RuntimeError as error:        # files from different builds; names the fix
-        message.error(view.escape_markdown(str(error)))
+        message().error(view.escape_markdown(str(error)))
         return
     log_search(terms, start, end, include_automated,
                "building_only" if view.building_only(result) else "normal")

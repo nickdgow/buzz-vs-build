@@ -1354,3 +1354,13 @@ def test_main_chart_draws_no_callouts(sample_app, monkeypatch):
     layout = json.loads(at.get("plotly_chart")[0].proto.spec)["layout"]
     assert not [a for a in layout["annotations"] if a.get("showarrow")]
     assert "Talk peak" not in json.dumps(layout)
+
+
+def test_secondary_chart_dates_are_spaced_out():
+    """Dec 19: about four flat date labels, so a narrow card never tilts or crowds them."""
+    from app.streamlit_app import date_step
+    assert date_step(date(2021, 5, 1), date(2026, 5, 1)) == "M24"     # Past 5 years: 2022, 2024, 2026
+    assert date_step(date(2023, 5, 1), date(2026, 5, 1)) == "M12"     # Past 3 years
+    assert date_step(date(2015, 1, 1), date(2026, 5, 1)) == "M36"     # the full range
+    assert date_step(date(2025, 5, 1), date(2026, 5, 1)) == "M4"      # Past year
+    assert date_step(date(2024, 5, 1), date(2026, 5, 1)) == "M6"

@@ -406,6 +406,12 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 @media (min-width: 641px) {{
   .st-key-bvb-secondary [class*="st-key-bvbcard"] > [data-testid="stElementContainer"]:last-child {{
     margin-top: auto; }}
+  /* Dec 19: the two charts sit on the card's foot, just above the source line, so their
+     x-axes line up whatever the captions above them wrap to. */
+  .st-key-bvb-secondary :is(.st-key-bvbcard-stick, .st-key-bvbcard-projects)
+    > [data-testid="stElementContainer"]:nth-last-child(2) {{ margin-top: auto; }}
+  .st-key-bvb-secondary :is(.st-key-bvbcard-stick, .st-key-bvbcard-projects)
+    > [data-testid="stElementContainer"]:last-child {{ margin-top: 0; }}
 }}
 
 /* The muted source line at the foot of each chart card (Dec 17). */
@@ -448,29 +454,37 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .bvb-who-bar {{ grid-column: 1 / -1; grid-row: 2; justify-self: start; height: 6px; margin-top: 3px;
   border-radius: 0; min-width: 2px; background: var(--bvb-build); }}
 .bvb-who-bar.bvb-who-rest {{ background: var(--bvb-muted); opacity: .45; }}
-/* Repos that stuck (Dec 11; a chart card since Dec 17): its legend under the title, then a
-   column per start year with no y-axis. A column's hover (or focus, a tap on phones) shows
-   its numbers. */
-.bvb-stuck-legend {{ display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 2px 12px;
+/* Repos that stuck (Dec 11; a chart card since Dec 17): its legend in the card's top-right
+   corner, beside the title (Dec 19), then a column per start year with no y-axis. A column's
+   hover (or focus, a tap on phones) shows its numbers. */
+.st-key-bvb-stickhead {{ row-gap: 4px; }}
+.st-key-bvb-stickhead > [data-testid="stElementContainer"]:last-child {{ margin-left: auto; }}
+/* One key per line, so the legend fits the corner beside the title in a third-width card. */
+.bvb-stuck-legend {{ display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  padding-top: 3px;
   font: 400 11px/1.4 {MONO}; color: var(--bvb-muted); }}
 .bvb-stuck-key {{ display: inline-block; width: 10px; height: 10px; border-radius: 0;
   background: var(--bvb-build); margin-right: 5px; vertical-align: -1px; }}
 .bvb-stuck-key.bvb-stuck-key-typ {{ width: 14px; height: 2px; border-radius: 0;
   background: var(--bvb-ink); vertical-align: 3px; }}
-/* No gap between columns, so the baseline runs unbroken; the bars are narrower than their columns. */
+/* No gap between columns, so the baseline runs unbroken. Each bar is half its column, so the
+   space between two bars always equals one bar's width, at any page width (Dec 19). */
 .bvb-stuck, .bvb-stuck-early {{ display: flex; }}
 .bvb-stuck {{ margin-top: .4rem; }}
 .bvb-stuck-early {{ position: relative; }}
 .bvb-stuck-col {{ flex: 1 1 0; min-width: 0; position: relative; outline: none; cursor: default; }}
 .bvb-stuck-plot {{ position: relative; height: 190px; border-bottom: 1px solid var(--bvb-muted);
   display: flex; align-items: flex-end; justify-content: center; }}
-.bvb-stuck-bar {{ width: min(62%, 34px); background: var(--bvb-build); border-radius: 0; }}
+.bvb-stuck-bar {{ width: 50%; background: var(--bvb-build); border-radius: 0; }}
 .bvb-stuck-typ {{ position: absolute; left: 50%; transform: translate(-50%, 1px); height: 2px;
-  width: calc(min(62%, 34px) + 10px); background: var(--bvb-ink); }}
+  width: calc(50% + 10px); background: var(--bvb-ink); }}
 .bvb-stuck-none {{ color: var(--bvb-muted); font-size: .8rem; margin-bottom: 3px; }}
-.bvb-stuck-year {{ margin-top: 3px; text-align: center; font: 500 11px/1.6 {MONO};
-  color: var(--bvb-muted); font-variant-numeric: tabular-nums; }}
-.bvb-stuck-early-label {{ position: absolute; left: 0; right: 0; bottom: 1.9rem; text-align: center;
+/* The year row matches the Plotly charts' date row (Dec 19): the labels 9px under the axis, 12px
+   mono in the axis ink, and 33px tall (Plotly's 24px margin plus its wrapper's 9px), so the
+   axis lines up with How many projects' beside it. */
+.bvb-stuck-year {{ box-sizing: border-box; height: 33px; padding-top: 9px; text-align: center;
+  font: 400 12px/16px {MONO}; color: var(--bvb-ink); font-variant-numeric: tabular-nums; }}
+.bvb-stuck-early-label {{ position: absolute; left: 0; right: 0; bottom: 43px; text-align: center;
   font: italic 500 .72rem/1.2 {TEXT}; color: var(--bvb-muted); pointer-events: none; }}
 .bvb-stuck-tip {{ display: none; position: absolute; bottom: calc(100% + 6px); left: 50%;
   transform: translateX(-50%); white-space: nowrap; padding: 6px 9px; border-radius: 0;
