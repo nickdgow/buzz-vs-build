@@ -950,7 +950,7 @@ def home_page() -> None:
         findings = home_findings(browse, limit=landing.FINDINGS_SHOWN) if browse is not None else []
         if findings:
             count = len({row.category for row in browse.rows})
-            landing.show_findings(findings, LAST_MONTH, len(browse.rows), count, CATEGORIES,
+            landing.show_findings(findings, len(browse.rows), count, CATEGORIES,
                                   open_finding)
         elif browse is not None:
             count = len({row.category for row in browse.rows})

@@ -171,7 +171,9 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .bvb-ch-talk::before {{ background: var(--bvb-talk); }}
 .bvb-ch-build::before {{ background: var(--bvb-build); }}
 .bvb-tagline {{ font-family: {DISPLAY} !important; font-weight: 780; color: var(--bvb-ink);
-  font-variation-settings: "wdth" 116; font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: .94;
+  /* Dec 18: "Is anyone building it?" is ~11.6em wide; capped at 3.8rem it fits the 45rem
+     column on one line on desktop and tablet; phones still wrap it. */
+  font-variation-settings: "wdth" 116; font-size: clamp(2.6rem, 5.2vw, 3.8rem); line-height: .94;
   letter-spacing: -0.025em; margin: 0 0 1.1rem; padding: 0; }}
 .bvb-lede {{ font: 400 1.15rem/1.55 {TEXT}; color: var(--bvb-muted); margin: 0 0 1.6rem;
   max-width: 36rem; }}
@@ -185,7 +187,11 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
   border: 1px solid var(--bvb-ink); }}
 .st-key-bvb-findhead {{ justify-content: space-between; padding: 6px 12px;
   border-bottom: 1px solid var(--bvb-ink); }}
-.bvb-fhead {{ font: 500 11px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase;
+/* The header's label and link sit on one centered line (Dec 18: the label sat ~4px low). */
+.st-key-bvb-findings .st-key-bvb-findhead {{ align-items: center; }}
+.st-key-bvb-findhead .stHtml {{ display: flex; align-items: center; }}
+.st-key-bvb-findhead [data-testid="stPageLink"] a {{ margin: 0; }}   /* Streamlit adds 2px on top */
+.bvb-fhead {{ display: block; font: 500 11px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase;
   color: var(--bvb-ink); }}
 .st-key-bvb-home .st-key-bvb-findhead [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) {{
   width: auto !important; margin: 0; }}
@@ -200,9 +206,14 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .bvb-fcell {{ height: 100%; padding: 12px; transition: background-color .15s; }}
 .bvb-fcell-name {{ font: 700 15px/1.3 {DISPLAY}; font-variation-settings: "wdth" 110;
   color: var(--bvb-ink); overflow-wrap: anywhere; }}
-.bvb-fcell-spark {{ width: 100%; max-width: 140px; height: 30px; display: block; margin: 6px 0 4px; }}
-.bvb-fcell-vals {{ display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px;
+.bvb-fcell-spark {{ width: 100%; height: 30px; display: block; margin: 6px 0 4px; }}
+/* Talk over Build in every cell (Dec 18: only "+224%" wrapped, so one cell looked off);
+   side by side on phones, where each cell is full width. */
+.bvb-fcell-vals {{ display: flex; flex-direction: column; gap: 0;
   font: 400 12.5px/1.4 {MONO}; font-variant-numeric: tabular-nums; white-space: nowrap; }}
+@media (max-width: 640px) {{
+  .bvb-fcell-vals {{ flex-direction: row; justify-content: space-between; gap: 0 8px; }}
+}}
 [class*="st-key-bvbtap-find"]:hover .bvb-fcell,
 [class*="st-key-bvbtap-find"]:has(button:focus-visible) .bvb-fcell {{
   background: color-mix(in srgb, var(--bvb-ink) 5%, transparent); }}

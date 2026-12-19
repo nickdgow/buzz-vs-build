@@ -7,16 +7,14 @@ own constants and the category file, and is escaped anyway.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
 from html import escape
 
 import streamlit as st
 
 from app import view
 from core.browse import CategoryTile, Finding, TopicRow
-from core.metrics import add_months
 
-TAGLINE = "Is anyone actually building it?"   # Dec 17 instrument look
+TAGLINE = "Is anyone building it?"   # Dec 17 instrument look; shortened Dec 18 to fit one line
 LEDE = ("Type a technology. We measure how much Hacker News talks about it against how much "
         "GitHub builds it, every month since 2015.")
 QUIET = "Quiet"      # a building-only topic's Talk cell
@@ -110,9 +108,10 @@ def show_table(rows: list[TopicRow], show_category: bool,
 FINDINGS_SHOWN = 4
 
 
-def findings_title(end: date) -> str:
-    """The strip's header: the last month against the same month a year earlier."""
-    return f"Findings · {view.month_label(end)} vs. {view.month_label(add_months(end, -12))}"
+def findings_title() -> str:
+    """The strip's header (owner, Dec 18): the picks are the topics with the widest
+    talk-vs-building gaps over the Past year, among those with enough data."""
+    return "Widest divergence · Last 12 months"
 
 
 def findings_link(total: int, categories: int) -> str:
@@ -120,7 +119,7 @@ def findings_link(total: int, categories: int) -> str:
     return f"{total} topics · {categories} categories →"
 
 
-def show_findings(findings: list[Finding], end: date, total: int, categories: int, page,
+def show_findings(findings: list[Finding], total: int, categories: int, page,
                   on_open: Callable[[TopicRow], None]) -> None:
     """The findings strip: header (with a link to `page`, All topics), then a clickable cell
     per finding, side by side. Draws nothing when there are no findings.
@@ -132,7 +131,7 @@ def show_findings(findings: list[Finding], end: date, total: int, categories: in
         return
     with st.container(key="bvb-findings"):
         with st.container(horizontal=True, vertical_alignment="center", key="bvb-findhead"):
-            st.html(f'<span class="bvb-fhead">{escape(findings_title(end))}</span>')
+            st.html(f'<span class="bvb-fhead">{escape(findings_title())}</span>')
             st.page_link(page, label=findings_link(total, categories), query_params={"cat": "all"})
         for i, (column, finding) in enumerate(zip(st.columns(len(findings), gap=None), findings)):
             with column.container(key=f"bvbtap-find-{i}"):

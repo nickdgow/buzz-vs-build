@@ -19,7 +19,7 @@ def test_home_hero_has_channels_tagline_and_one_sentence():
     # Dec 17 instrument look: channel line, a question for the tagline, one plain sentence.
     html = landing.tagline_html()
     assert "CH1 · Talk · Hacker News stories" in html and "CH2 · Build · GitHub pushes" in html
-    assert '<h1 class="bvb-tagline">Is anyone actually building it?</h1>' in html
+    assert '<h1 class="bvb-tagline">Is anyone building it?</h1>' in html
     assert ("Type a technology. We measure how much Hacker News talks about it against how much "
             "GitHub builds it, every month since 2015.") in html
     assert "Hype is noise" not in html and "Hacker News shows" not in html
@@ -64,10 +64,10 @@ def test_thin_rows_are_muted():
 
 # Home's findings strip (Dec 17; four cells in direction A, Dec 18).
 
-def test_findings_title_names_the_two_months():
+def test_findings_title_names_the_window():
     from datetime import date
-    assert landing.findings_title(date(2026, 5, 1)) == "Findings · May 2026 vs. May 2025"
-    assert landing.findings_title(date(2026, 1, 1)) == "Findings · Jan 2026 vs. Jan 2025"
+    # Owner, Dec 18: the picks are the widest talk-vs-building gaps (with enough data).
+    assert landing.findings_title() == "Widest divergence · Last 12 months"
 
 
 def test_findings_link_counts_topics_and_categories():

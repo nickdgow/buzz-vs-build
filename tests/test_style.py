@@ -341,3 +341,20 @@ def test_secondary_cards_share_one_body_height_and_pin_their_source():
     assert ".bvb-stuck-plot { position: relative; height: 190px;" in CSS
     pin = CSS[CSS.index(".st-key-bvb-secondary [class*=\"st-key-bvbcard\"] > [data-testid=\"stElementContainer\"]:last-child"):]
     assert "margin-top: auto" in pin[:pin.index("}")]
+
+
+def test_findings_strip_header_centers_and_values_stack():
+    # Owner, Dec 18: the header label sat lower than its link, and "Build +224%" wrapped
+    # under "Talk" in one cell only.
+    from app.style import CSS
+    head = CSS[CSS.index(".st-key-bvb-findings .st-key-bvb-findhead {"):]
+    assert "align-items: center" in head[:head.index("}")]
+    vals = CSS[CSS.index(".bvb-fcell-vals {"):]
+    assert "flex-direction: column" in vals[:vals.index("}")]
+
+
+def test_hero_tagline_fits_one_line_on_desktop():
+    # Owner, Dec 18: "Is anyone building it?" (about 11.6em wide) on one line in the 45rem column.
+    from app.style import CSS
+    assert "font-size: clamp(2.6rem, 5.2vw, 3.8rem)" in CSS
+    assert 11.6 * 3.8 < 45

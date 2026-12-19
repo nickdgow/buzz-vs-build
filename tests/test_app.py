@@ -640,7 +640,7 @@ def test_search_hides_the_hero(sample_app):
     # Nov 5 redesign: a search steps the landing view aside; the result takes the page.
     at = sample_app.run()
     at.text_input[0].input("ros").run()
-    assert "Is anyone actually building it?" not in html_text(at)
+    assert "Is anyone building it?" not in html_text(at)
     assert not at.title                                     # no big page title above results
 
 
@@ -915,7 +915,7 @@ def links(at) -> list[str]:
 def test_home_has_one_bar_and_no_charts(sample_app):
     at = sample_app.run()
     assert not at.exception
-    assert "Is anyone actually building it?" in html_text(at) and "We measure how much Hacker News" in html_text(at)
+    assert "Is anyone building it?" in html_text(at) and "We measure how much Hacker News" in html_text(at)
     assert "✦" not in html_text(at)                                # Dec 17: no sparkle
     assert not at.metric and not at.get("plotly_chart") and not at.selectbox
     assert not at.get("button_group")                              # no category chips
@@ -1294,7 +1294,7 @@ def test_home_shows_four_findings_with_talk_and_build(findings_app):
     at = findings_app.run()
     assert not at.exception
     page = html_text(at)
-    assert "Findings · May 2026 vs. May 2025" in page
+    assert "Widest divergence · Last 12 months" in page
     # The strip's header links to every topic; no second browse link under it.
     assert links(at) == ["4 topics · 4 categories →"]
     link = at.get("page_link")[0].proto
@@ -1312,7 +1312,7 @@ def test_home_shows_four_findings_with_talk_and_build(findings_app):
 def test_home_has_no_findings_without_patterns(browse_app):
     at = browse_app.run()
     assert not at.exception
-    assert "Findings ·" not in html_text(at)
+    assert "Widest divergence" not in html_text(at)
     assert not [b for b in at.button if b.key and b.key.startswith("find_open_")]
 
 
