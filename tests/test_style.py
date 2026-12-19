@@ -358,3 +358,13 @@ def test_hero_tagline_fits_one_line_on_desktop():
     from app.style import CSS
     assert "font-size: clamp(2.6rem, 5.2vw, 3.8rem)" in CSS
     assert 11.6 * 3.8 < 45
+
+
+def test_hero_legend_keys_are_the_logos_squares():
+    # Owner, Dec 18: square keys in the logo's own colors, not dashes.
+    from app.style import CSS, LIGHT
+    key = CSS[CSS.index(".bvb-ch::before {"):]
+    key = key[:key.index("}")]
+    assert "width: 10px; height: 10px;" in key
+    assert f".bvb-ch-talk::before {{ background: {LIGHT['talk']}; }}" in CSS
+    assert f".bvb-ch-build::before {{ background: {LIGHT['build']}; }}" in CSS

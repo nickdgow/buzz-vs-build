@@ -24,8 +24,8 @@ GRID_COLUMNS = 3
 def tagline_html() -> str:
     """Home's channel line, the question, and the one-sentence explainer (Dec 17)."""
     return ('<div class="bvb-home-hero"><div class="bvb-channels">'
-            '<span class="bvb-ch bvb-ch-talk">CH1 · Talk · Hacker News stories</span>'
-            '<span class="bvb-ch bvb-ch-build">CH2 · Build · GitHub pushes</span></div>'
+            '<span class="bvb-ch bvb-ch-talk">Hacker News stories</span>'
+            '<span class="bvb-ch bvb-ch-build">GitHub pushes</span></div>'
             f'<h1 class="bvb-tagline">{TAGLINE}</h1><p class="bvb-lede">{LEDE}</p></div>')
 
 

@@ -166,10 +166,11 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 .bvb-home-hero {{ text-align: left; }}
 .bvb-channels {{ display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; margin: 0 0 1.1rem;
   font: 500 11.5px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase; color: var(--bvb-muted); }}
-.bvb-ch::before {{ content: ""; display: inline-block; width: 18px; height: 2px; margin-right: .5rem;
-  vertical-align: middle; }}
-.bvb-ch-talk::before {{ background: var(--bvb-talk); }}
-.bvb-ch-build::before {{ background: var(--bvb-build); }}
+/* Dec 18: square keys in the logo's own colors (it uses LIGHT's in both modes). */
+.bvb-ch::before {{ content: ""; display: inline-block; width: 10px; height: 10px; margin-right: .5rem;
+  vertical-align: -1px; }}
+.bvb-ch-talk::before {{ background: {LIGHT['talk']}; }}
+.bvb-ch-build::before {{ background: {LIGHT['build']}; }}
 .bvb-tagline {{ font-family: {DISPLAY} !important; font-weight: 780; color: var(--bvb-ink);
   /* Dec 18: the shorter tagline is ~11.6em wide; capped at 3.8rem it fits the 45rem
      column on one line on desktop and tablet; phones still wrap it. */

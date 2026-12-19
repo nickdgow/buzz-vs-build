@@ -18,7 +18,10 @@ def topic(label="Zig", category="Languages & Runtimes", talk=0.57, build=-0.3, q
 def test_home_hero_has_channels_tagline_and_one_sentence():
     # Dec 17 instrument look: channel line, a question for the tagline, one plain sentence.
     html = landing.tagline_html()
-    assert "CH1 · Talk · Hacker News stories" in html and "CH2 · Build · GitHub pushes" in html
+    # Owner, Dec 18: plain labels beside square keys (the logo's squares).
+    assert '<span class="bvb-ch bvb-ch-talk">Hacker News stories</span>' in html
+    assert '<span class="bvb-ch bvb-ch-build">GitHub pushes</span>' in html
+    assert "CH1" not in html and "CH2" not in html
     assert '<h1 class="bvb-tagline">Is anyone building it?</h1>' in html
     assert ("Type a technology. We measure how much Hacker News talks about it against how much "
             "GitHub builds it, every month since 2015.") in html
