@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from app import view
 from core.metrics import month_range
 from pipeline.build_gh_names import build_names
 from pipeline.hn_combine import CLEAN_TITLE
@@ -474,7 +475,48 @@ def test_reasons_in_tooltips_are_escaped(assist_app):
     at.run()
     at.text_input[0].input("robots that see").run()
     at.button(key="suggest").click().run()
-    assert at.checkbox[0].help == r"the \*core\* term"
+    # Dec 20: the reason shows under the term, not in a hover, still escaped.
+    assert not at.checkbox[0].help
+    assert r"the \*core\* term" in [c.value for c in at.caption]
+
+
+def test_bar_hint_explains_suggest_terms_when_it_is_offered(assist_app):
+    at, _ = assist_app
+    at.run()
+    captions = [c.value for c in at.caption]
+    assert view.SUGGEST_HINT in captions
+    assert "(commas mean OR, a minus leaves a word out)" in view.SUGGEST_HINT
+
+
+def test_panel_header_says_what_claude_and_we_did(assist_app):
+    at, _ = assist_app
+    at.run()
+    at.text_input[0].input("robots that see").run()
+    at.button(key="suggest").click().run()
+    text = " ".join(m.value for m in at.markdown)
+    assert "Claude suggested 2 terms for *robots that see*." in text
+    assert view.EXCLUDE_LINE in [c.value for c in at.caption]
+
+
+def test_a_thin_typed_search_offers_suggested_terms(assist_app):
+    at, calls = assist_app
+    at.run()
+    at.text_input[0].input("ros").run()        # the sample has 1 repo: thin on GitHub
+    offer = at.button(key="offer_suggest")
+    assert offer.label == view.OFFER_BUTTON
+    offer.click().run()
+    assert not at.exception
+    assert calls == ["ros"]                    # the search text is the topic
+    assert any(box.label.startswith("ros — ") for box in at.checkbox)
+
+
+def test_no_offer_after_searching_with_suggested_terms(assist_app):
+    at, _ = assist_app
+    at.run()
+    at.text_input[0].input("robots that see").run()
+    at.button(key="suggest").click().run()
+    at.button(key="assist_search").click().run()
+    assert "offer_suggest" not in [b.key for b in at.button]
 
 
 def test_terms_coined_after_the_start_come_unchecked_with_a_fix(assist_app):

@@ -676,7 +676,7 @@ def get_suggestion(topic: str) -> tuple[assist.Suggestion | None, str | None]:
         return None, view.ASSIST_FAILED
     store["count"] += 1
     stamps.append(now)
-    with busy("Suggesting terms…"):
+    with busy(view.ASSIST_STEPS[0]):
         suggestion = assist.suggest(topic, client)
     if suggestion is None:
         return None, view.ASSIST_FAILED
@@ -855,23 +855,23 @@ def show_suggestions(topic: str, start: date, end: date, folder: str,
         return
     include = [t.term for t in suggestion.include]
     exclude = [t.term for t in suggestion.exclude]
-    with busy("Checking terms against our data…") as say:
+    with busy(view.ASSIST_STEPS[1]) as say:
         counts = cached_counts(tuple(include), start, end, folder, builds)
-        say("Checking when each term came into use…")
+        say(view.ASSIST_STEPS[2])
         history = cached_history(tuple(include), folder, builds)
     checks = {t.term: view.term_check(t.since, *history[t.term], *counts[t.term], start)
               for t in suggestion.include}
     with st.container(border=True, key="bvbcard-suggest"):
-        st.markdown(f"**Suggested for *{view.escape_markdown(topic)}*: "
-                    "keep the ones that fit**")
+        st.markdown(view.suggestion_header(topic, len(suggestion.include)))
         for term in suggestion.include:
             check = checks[term.term]
             label = f"{view.escape_markdown(term.term)} — {view.count_label(*counts[term.term])}"
-            st.checkbox(label, value=check.checked, key=f"assist_in::{start}::{term.term}",
-                        help=view.escape_markdown(term.reason))
-            for line in (check.note, check.side):
-                if line:
+            st.checkbox(label, value=check.checked, key=f"assist_in::{start}::{term.term}")
+            for line in (view.escape_markdown(term.reason), check.note, check.side):
+                if line:                 # the reason in plain sight, not a hover (Dec 20)
                     st.caption(line)
+        if suggestion.exclude:
+            st.caption(view.EXCLUDE_LINE)
         for term in suggestion.exclude:
             # Opt-in: an exclude removes every match containing it (Oct 14 quality check).
             st.checkbox(f"−{view.escape_markdown(term.term)}", value=False,
@@ -951,7 +951,7 @@ def show_bar(key: str) -> None:
                               args=(key,), width="stretch")
         columns[-1].button("Measure →", key=f"compare_{key}", type="primary", on_click=compare,
                            args=(key,), width="stretch")
-    st.caption(HELP_LINE)
+    st.caption(view.SUGGEST_HINT if assist.available() else HELP_LINE)
 
 
 def show_assist(key: str, start: date, end: date, narrow: bool = False) -> None:
@@ -1197,6 +1197,7 @@ def show_search_result(terms: str, start: date, end: date, title: str = "",
         return
     log_search(terms, start, end, include_automated,
                "building_only" if view.building_only(result) else "normal")
+    show_offer(result, terms)
     about_slot = show_result(result, typical_ratio(result, reference),
                              typical_series(result, reference,
                                             [row.month for row in result.months]),
@@ -1204,6 +1205,26 @@ def show_search_result(terms: str, start: date, end: date, title: str = "",
                              typical_retention(result, reference), title,
                              reference=reference)
     show_overview(about_slot, result, terms)   # last, so it never delays the charts
+
+
+# Searches whose terms someone already chose with care: no offer of suggested terms.
+CURATED_SOURCES = ("assist", "category", "all_topics", "home_finding")
+
+
+def show_offer(result: SearchResult, terms: str) -> None:
+    """Under a thin typed search, offer suggested terms (Dec 20); the click opens the panel
+    above the result, for the search text as the topic. Not on a building-only page: it
+    already says talk is too thin, and new terms rarely change that."""
+    note = view.few_matches_note(result)
+    if (note is None or not assist.available() or view.building_only(result)
+            or st.session_state.get(SOURCE_KEY) in CURATED_SOURCES
+            or st.session_state.get(ASSIST_KEY) == view.topic_key(terms)):
+        return
+    with st.columns([2, 1])[0], st.container(horizontal=True, vertical_alignment="center",
+                                              key="bvb-offer"):
+        st.caption(note, width="content")
+        st.button(view.OFFER_BUTTON, key="offer_suggest", type="tertiary",
+                  on_click=ask_for_suggestions, args=(EDIT_KEY,))
 
 
 HOME = st.Page(home_page, title="Home", default=True)

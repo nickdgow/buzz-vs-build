@@ -917,3 +917,22 @@ def test_status_panel_escapes_its_words_and_has_a_counter_and_bar():
     panel = status_html("Searching <b>")
     assert 'role="status"' in panel and "Searching &lt;b&gt;" in panel
     assert 'class="bvb-status-time"' in panel and 'class="bvb-status-track"' in panel
+
+
+def test_few_matches_note_names_only_the_thin_sides():
+    from app.view import few_matches_note
+    from core.search import MIN_REPOS, MIN_STORIES
+    solid = replace(BASE, hn_start_stories=MIN_STORIES, hn_end_stories=MIN_STORIES,
+                    gh_start_repos=MIN_REPOS, gh_end_repos=MIN_REPOS)
+    assert few_matches_note(solid) is None
+    assert few_matches_note(replace(solid, gh_end_repos=MIN_REPOS - 1)) == (
+        "Few matches on GitHub. Suggested terms can widen the search.")
+    assert few_matches_note(replace(solid, hn_start_stories=0, gh_start_repos=0)) == (
+        "Few matches on Hacker News and GitHub. Suggested terms can widen the search.")
+
+
+def test_suggestion_header_escapes_the_topic_and_counts_terms():
+    from app.view import suggestion_header
+    assert suggestion_header("c*", 1) == (r"**Claude suggested 1 term for *c\**.** We counted "
+                                          "each one in our data. Untick any that don't fit.")
+    assert "6 terms" in suggestion_header("rust", 6)

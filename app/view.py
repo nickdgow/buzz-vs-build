@@ -852,6 +852,16 @@ def whos_building_html(rows: tuple[WhoRow, ...]) -> str:
                    f'<span>{format_push_share(r.share)}</span></div></div>')
     return '<div class="bvb-who">' + "".join(out) + "</div>"
 
+# Making Suggest terms clearer (Dec 20): the hint under the bar, the status's three steps,
+# the panel's header and exclude line, and the offer under a thin result.
+SUGGEST_HINT = ("Not sure what to type? Describe the topic, and Suggest terms proposes "
+                "search terms you can check (commas mean OR, a minus leaves a word out).")
+ASSIST_STEPS = ("Step 1 of 3 · Asking Claude for search terms…",
+                "Step 2 of 3 · Counting each term's matches…",
+                "Step 3 of 3 · Checking when each term came into use…")
+EXCLUDE_LINE = "Optional: tick a word to leave out every match that contains it."
+OFFER_BUTTON = "Try suggested terms"
+
 ASSIST_EMPTY = "Type a topic first, then ask for suggestions."
 ASSIST_FAILED = "Suggestions aren't available right now. Search still works as usual."
 ASSIST_VISITOR_LIMIT = "You've reached 10 suggestions this hour. Search still works as usual."
@@ -878,6 +888,23 @@ def _repo(n: int) -> str:
 def count_label(stories: int, repos: int) -> str:
     """'310 stories · 1,200 repos' for one suggested term."""
     return f"{_story(stories)} · {_repo(repos)}"
+
+
+def suggestion_header(topic: str, n: int) -> str:
+    """The panel's header (Markdown, topic escaped): what Claude did, what we did, what to do."""
+    terms = "1 term" if n == 1 else f"{n} terms"
+    return (f"**Claude suggested {terms} for *{escape_markdown(topic)}*.** We counted each "
+            "one in our data. Untick any that don't fit.")
+
+
+def few_matches_note(result: SearchResult) -> str | None:
+    """The line offering suggested terms when a side is thin over the range, else None."""
+    hn_thin = min(result.hn_start_stories, result.hn_end_stories) < MIN_STORIES
+    gh_thin = min(result.gh_start_repos, result.gh_end_repos) < MIN_REPOS
+    sides = [name for name, thin in (("Hacker News", hn_thin), ("GitHub", gh_thin)) if thin]
+    if not sides:
+        return None
+    return f"Few matches on {' and '.join(sides)}. Suggested terms can widen the search."
 
 
 def suggestion_summary(n: int, stories: int, repos: int) -> str:
