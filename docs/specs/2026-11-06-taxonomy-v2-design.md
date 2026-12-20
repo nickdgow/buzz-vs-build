@@ -67,7 +67,7 @@ Research (Nov 5–6, 248 candidates measured) found three problems:
 | --- | --- |
 | Chips & Accelerators | RISC-V, Arm 64-bit, x86, FPGAs, Verilog (B), CUDA, ROCm (B), Triton (B), KiCad (B), ESP32, Arduino, Raspberry Pi, STM32 (B), Zephyr (B), FreeRTOS (B), MicroPython (B) |
 | Industrial & IoT | Modbus (B), PLCs (B), Digital twins (B), MQTT (B), Zigbee (B), Bluetooth LE (B), Home Assistant, 3D printing |
-| Robotics & Physical Operations | Robotics, Humanoid robots, ROS 2 (B), LeRobot (B), Gazebo (B), NVIDIA Isaac (B), MuJoCo (B), Drones, PX4 (B), ArduPilot (B), Self-driving, Lidar, SLAM (B), Autoware (B) |
+| Robotics & Autonomy | Robotics, Humanoid robots, ROS 2 (B), LeRobot (B), Gazebo (B), NVIDIA Isaac (B), MuJoCo (B), Drones, PX4 (B), ArduPilot (B), Self-driving, Lidar, SLAM (B), Autoware (B) |
 | Cloud & Infrastructure | Kubernetes, Docker, Serverless, MicroVMs, AWS, Azure, Google Cloud, Cloudflare, eBPF, WireGuard, Tailscale, QUIC/HTTP/3, Service mesh (B), Object storage (S3), Ceph (B), ZFS |
 | Databases | Postgres, MySQL, SQLite, MongoDB, Redis, Vector databases, Graph databases, Distributed SQL (B), Supabase |
 | Data & Analytics | Snowflake, Databricks, BigQuery (B), ClickHouse, DuckDB, Apache Iceberg, Airflow (B), dbt (B), Apache Flink (B), Data modeling, SQL, Power BI (B), Apache Superset (B), Knowledge graphs, Ontologies (B), RDF & SPARQL (B), pandas, Jupyter |
@@ -108,6 +108,8 @@ predictions that the re-measure on cleaned data confirms or corrects.
    LangGraph, Vulkan and others cut for length (still searchable).
 5. Building-only bar stays at 200 repos (AMD Xilinx, 152, misses; "FPGAs" covers it).
 
+Dec 20, 2026: the domain "Robotics & Physical Operations" is renamed "Robotics & Autonomy" (same 14 topics), so every Categories tile name fits two lines. Old `?cat=` links still open it.
+
 ## Appendix: exact labels and search terms
 
 Measured Nov 5–6 (before cleansing). Terms use the search box syntax. Task 3 of
@@ -139,20 +141,20 @@ Measured Nov 5–6 (before cleansing). Terms use the search box syntax. Task 3 o
 | Industrial & IoT | Bluetooth LE | `ble, bluetooth low energy` |
 | Industrial & IoT | Home Assistant | `home assistant, homeassistant` |
 | Industrial & IoT | 3D printing | `3d printing, 3d printer` |
-| Robotics & Physical Operations | Robotics | `robotics, robot, robots` |
-| Robotics & Physical Operations | Humanoid robots | `humanoid` |
-| Robotics & Physical Operations | ROS 2 | `ros2, ros 2` |
-| Robotics & Physical Operations | LeRobot | `lerobot` |
-| Robotics & Physical Operations | Gazebo | `gazebo` |
-| Robotics & Physical Operations | NVIDIA Isaac | `isaac sim, isaac lab, isaacsim, isaaclab` |
-| Robotics & Physical Operations | MuJoCo | `mujoco` |
-| Robotics & Physical Operations | Drones | `drone, drones` |
-| Robotics & Physical Operations | PX4 | `px4` |
-| Robotics & Physical Operations | ArduPilot | `ardupilot` |
-| Robotics & Physical Operations | Self-driving | `self driving, autonomous driving` |
-| Robotics & Physical Operations | Lidar | `lidar` |
-| Robotics & Physical Operations | SLAM | `slam` |
-| Robotics & Physical Operations | Autoware | `autoware` |
+| Robotics & Autonomy | Robotics | `robotics, robot, robots` |
+| Robotics & Autonomy | Humanoid robots | `humanoid` |
+| Robotics & Autonomy | ROS 2 | `ros2, ros 2` |
+| Robotics & Autonomy | LeRobot | `lerobot` |
+| Robotics & Autonomy | Gazebo | `gazebo` |
+| Robotics & Autonomy | NVIDIA Isaac | `isaac sim, isaac lab, isaacsim, isaaclab` |
+| Robotics & Autonomy | MuJoCo | `mujoco` |
+| Robotics & Autonomy | Drones | `drone, drones` |
+| Robotics & Autonomy | PX4 | `px4` |
+| Robotics & Autonomy | ArduPilot | `ardupilot` |
+| Robotics & Autonomy | Self-driving | `self driving, autonomous driving` |
+| Robotics & Autonomy | Lidar | `lidar` |
+| Robotics & Autonomy | SLAM | `slam` |
+| Robotics & Autonomy | Autoware | `autoware` |
 | Cloud & Infrastructure | Kubernetes | `kubernetes, k8s` |
 | Cloud & Infrastructure | Docker | `docker` |
 | Cloud & Infrastructure | Serverless | `serverless, aws lambda, cloudflare workers` |

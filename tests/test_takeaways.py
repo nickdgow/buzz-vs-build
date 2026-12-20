@@ -329,13 +329,13 @@ def test_stick_describes_the_newest_judged_year_with_a_pattern():
                                           Cohort(2024, 40, 30)))
     assert plain(stick_takeaway(result, REF, 2023)) == (
         "39% of the repos started in 2023 were still active a year later (typical topic: "
-        "24%). A bigger share stuck than for 9 in 10 everyday tech topics.")
+        "24%). Retention was higher than for 9 in 10 everyday tech topics.")
 
 
 def test_stick_smaller_share():
     result = replace(STICK_BASE, cohorts=(Cohort(2023, 200, 20),))
     assert plain(stick_takeaway(result, REF, 2023)).endswith(
-        " A smaller share stuck than for 9 in 10 everyday tech topics.")
+        " Retention was lower than for 9 in 10 everyday tech topics.")
 
 
 def test_stick_pattern_needs_two_standard_errors():
@@ -358,7 +358,7 @@ def test_stick_no_pattern_on_thin_data():
 def test_stick_building_only_ignores_thin_talk():
     result = replace(STICK_BASE, cohorts=(Cohort(2023, 200, 78),), hn_start_stories=10)
     assert plain(stick_takeaway(result, REF, 2023, building=True)).endswith(
-        " A bigger share stuck than for 9 in 10 everyday tech topics.")
+        " Retention was higher than for 9 in 10 everyday tech topics.")
     thin = replace(result, gh_start_repos=10)
     assert "9 in 10" not in plain(stick_takeaway(thin, REF, 2023, building=True))
 
@@ -628,11 +628,11 @@ def test_lead_change_callout_only_with_since_title():
 def test_stick_title_matches_the_takeaway():
     bigger = replace(STICK_BASE, cohorts=(Cohort(2023, 200, 78),))
     assert stick_title(bigger, REF, 2023) == (
-        "A bigger share of its repos stuck than for 9 in 10 everyday tech topics")
+        "Higher repo retention than for 9 in 10 everyday tech topics")
     smaller = replace(STICK_BASE, cohorts=(Cohort(2023, 200, 20),))
     assert stick_title(smaller, REF, 2023) == (
-        "A smaller share of its repos stuck than for 9 in 10 everyday tech topics")
-    neutral = "Repos that stuck, by start year"
+        "Lower repo retention than for 9 in 10 everyday tech topics")
+    neutral = "Repo retention, by start year"
     assert stick_title(replace(STICK_BASE, cohorts=(Cohort(2023, 60, 18),)), REF, 2023) == neutral
     assert stick_title(replace(bigger, gh_start_repos=10), REF, 2023) == neutral
     assert stick_title(bigger, None, 2023) == neutral
@@ -641,9 +641,9 @@ def test_stick_title_matches_the_takeaway():
 
 def test_stick_title_follows_the_building_flag():
     thin_talk = replace(STICK_BASE, cohorts=(Cohort(2023, 200, 78),), hn_start_stories=10)
-    assert stick_title(thin_talk, REF, 2023) == "Repos that stuck, by start year"
+    assert stick_title(thin_talk, REF, 2023) == "Repo retention, by start year"
     assert stick_title(thin_talk, REF, 2023, building=True) == (
-        "A bigger share of its repos stuck than for 9 in 10 everyday tech topics")
+        "Higher repo retention than for 9 in 10 everyday tech topics")
 
 
 def test_who_title():
@@ -671,7 +671,7 @@ def test_report_has_at_most_three_of_each():
     assert built.takeaways == (trend_takeaway(result, REF, False),
                                stick_takeaway(result, REF, 2023), who_takeaway(result))
     assert built.trend_title == "Building has stayed ahead of talk since Sep 2021"
-    assert built.stick_title == "Repos that stuck, by start year"
+    assert built.stick_title == "Repo retention, by start year"
     assert built.who_title == "Who's building with it"
     assert [c.text for c in built.callouts] == ["Talk peak · Jul 2021 · 200",
                                                "Building peak · Nov 2021 · 200",
@@ -682,7 +682,7 @@ def test_report_has_at_most_three_of_each():
 def test_report_leaves_out_missing_takeaways():
     built = report(K8S_LIKE, REF, False, 2023)
     assert built.takeaways == (trend_takeaway(K8S_LIKE, REF, False),)
-    assert built.stick_title == "Repos that stuck, by start year"
+    assert built.stick_title == "Repo retention, by start year"
 
 
 def test_report_passes_the_building_flag_through():

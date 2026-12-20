@@ -19,8 +19,8 @@ def test_home_hero_has_channels_tagline_and_one_sentence():
     # Dec 17 instrument look: channel line, a question for the tagline, one plain sentence.
     html = landing.tagline_html()
     # Owner, Dec 18: plain labels beside square keys (the logo's squares).
-    assert '<span class="bvb-ch bvb-ch-talk">Hacker News stories</span>' in html
-    assert '<span class="bvb-ch bvb-ch-build">GitHub pushes</span>' in html
+    assert '<span class="bvb-ch bvb-ch-talk">Hacker News (HN) stories</span>' in html
+    assert '<span class="bvb-ch bvb-ch-build">GitHub (GH) pushes</span>' in html
     assert "CH1" not in html and "CH2" not in html
     assert '<h1 class="bvb-tagline">Is anyone building it?</h1>' in html
     assert ("Type a technology. We measure how much Hacker News talks about it against how much "
@@ -47,7 +47,7 @@ def test_tile_text_is_escaped():
 
 def test_all_topics_tile_counts_topics():
     html = landing.all_topics_tile_html(168)
-    assert "Browse all 168 topics →" in html and "sortable by talk, building, or stories" in html
+    assert "Browse all 168 topics →" in html and "sortable by HN stories, GH pushes, or story count" in html
 
 
 def test_row_has_lines_and_reads_quiet():

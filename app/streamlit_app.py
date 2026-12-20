@@ -65,7 +65,6 @@ AUTO_RANGE_KEY = "auto_range"         # a typed search may open on a shorter ran
 NEW_RANGE_KEY = "new_range"           # (preset, start, end) it steps down to, applied next run
 RANGE_NOTE_KEY = "range_note"         # (note, start, end): why it did, while that range shows
 SORT_KEY = "table_sort"               # the tables' Sort by control
-TYPE_FIRST = "Type a technology first."
 HELP_LINE = "Commas mean OR · a minus leaves a word out"
 CATEGORIES_MISSING = "Categories aren't available right now. Search for a topic from Home."
 DIALOG_KEY = "range_dialog"           # True: open the Custom dates dialog on this run
@@ -551,10 +550,8 @@ def request_topic(terms: str, source: str, preset: str | None = None,
 def compare(key: str) -> None:
     """Enter in a search box or its Measure click: open the topic page for the typed terms."""
     terms = st.session_state.get(key, "").strip()
-    if not terms:
-        st.session_state[ASSIST_NOTE_KEY] = TYPE_FIRST
-        return
-    request_topic(terms, "typed")
+    if terms:                            # an empty box does nothing (Dec 20: no note)
+        request_topic(terms, "typed")
 
 
 def topic_rows(browse: Browse | None, prefer: str | None = None) -> dict:
@@ -1022,12 +1019,15 @@ def categories_page() -> None:
         return
     tiles = category_tiles(browse)
     window = view.window_label(LAST_MONTH)
+    if view.renamed_category(st.query_params.get("cat")):   # an old link still opens it
+        st.query_params["cat"] = view.renamed_category(st.query_params["cat"])
     cat = st.query_params.get("cat")
     if cat != "all" and cat not in {tile.category for tile in tiles}:
         st.html('<h1 class="bvb-page-title">Categories</h1>'
                 f'<p class="bvb-note">{len(browse.rows)} topics in {len(tiles)} categories. '
                 f"Change in share over 12 months ({window}). Lines: "
-                '<span class="bvb-talk">talk</span> and <span class="bvb-build">building</span> '
+                f'<span class="bvb-talk">{view.LEGEND[view.HN]}</span> and '
+                f'<span class="bvb-build">{view.LEGEND[view.GH]}</span> '
                 "for each category's biggest gap, past two years.</p>")
         landing.show_grid(tiles, len(browse.rows), open_category)
         return
@@ -1054,6 +1054,7 @@ def apply_address() -> None:
     origin = params.get("from") if params.get("from") in ORIGINS else "home"
     st.session_state.update({TERMS_KEY: terms, EDIT_KEY: terms, PRESET_KEY: preset,
                              START_KEY: start, END_KEY: end, DIALOG_KEY: False, ASSIST_KEY: None,
+                             ASSIST_NOTE_KEY: None,    # a note never follows a page change
                              ORIGIN_KEY: (origin, params.get("cat"))})
     st.session_state[SOURCE_KEY] = st.session_state.pop(PENDING_SOURCE_KEY, "link")
     st.session_state[APPLIED_KEY] = params

@@ -61,7 +61,7 @@ def test_escape_markdown():
 
 def test_tiles():
     hn, gh, talk = tiles(BASE, typical=1.49)
-    assert (hn.label, hn.value) == ("Hacker News growth", "+50%")
+    assert (hn.label, hn.value) == ("Hacker News (HN) stories", "+50%")
     assert hn.caption == ("Share of all HN stories: 10% → 10% "
                           "(3-month average, Jan 2020 – Jun 2020). Based on 40 stories in "
                           "the first 3 months and 60 in the last 3.")
@@ -394,11 +394,11 @@ def test_building_only_note_counts_stories_in_the_range():
 def test_building_only_tiles_show_typical_growth_and_flag_stories():
     from app.view import building_only_tiles
     gh, repos, stories = building_only_tiles(replace(BASE, hn_start_stories=5), -0.39)
-    assert (gh.label, gh.value) == ("GitHub growth", "+20%")
+    assert (gh.label, gh.value) == ("GitHub (GH) pushes", "+20%")
     assert gh.caption.endswith("in the last 3. Typical topic, same dates: −39%.")
     assert (repos.label, repos.value) == ("Active repos", "40 → 50")
     assert repos.caption == "Repos with pushes in the first 3 months and the last 3."
-    assert (stories.label, stories.value, stories.flags) == ("Hacker News stories", "2", ("Thin data",))
+    assert (stories.label, stories.value, stories.flags) == ("Hacker News (HN) stories", "2", ("Thin data",))
     assert stories.caption == ("Matched stories in this range: too few to compare with building, "
                                "so this topic is rated on GitHub building.")
     assert "Typical topic" not in building_only_tiles(replace(BASE, hn_start_stories=5), None)[0].caption
@@ -722,7 +722,7 @@ def test_help_and_our_data_explain_repos_that_stuck_and_drop_the_download():
     from app.view import about_text, our_data_text
     data, about = our_data_text(87), about_text(87)
     for text in (data, about):
-        assert "Repos that stuck" in text and "12 to 23 months" in text
+        assert "Repo retention" in text and "12 to 23 months" in text
     assert "Download data (CSV)" not in data and "under the main chart" not in data
     assert "in the main chart's corner" in data
 
@@ -766,9 +766,9 @@ def test_lead_segments_follow_ahead_runs_without_crossings():
 
 
 def test_growth_tiles_are_keyed_by_side_not_position():
-    # Review fix: building-only topics put GitHub growth first; its number must stay indigo.
-    assert tile_key(Tile("GitHub growth", "+5%", ""), 0) == "bvbcard-build"
-    assert tile_key(Tile("Hacker News growth", "+5%", ""), 0) == "bvbcard-talk"
+    # Review fix: building-only topics put GitHub (GH) pushes first; its number must stay indigo.
+    assert tile_key(Tile("GitHub (GH) pushes", "+5%", ""), 0) == "bvbcard-build"
+    assert tile_key(Tile("Hacker News (HN) stories", "+5%", ""), 0) == "bvbcard-talk"
     assert tile_key(Tile("Active repos", "1 → 2", ""), 1) == "bvbcard-tile-1"
 
 
@@ -858,7 +858,7 @@ def test_finding_cell_has_name_lines_and_numbers():
     html_text = finding_html(finding())
     assert '<div class="bvb-fcell-name">Vibe coding</div>' in html_text
     assert "data:image/svg+xml;base64," in html_text                 # the 24-month lines
-    assert ('<span class="bvb-talk">Talk −42%</span><span class="bvb-build">Build +224%</span>'
+    assert ('<span class="bvb-talk">HN stories −42%</span><span class="bvb-build">GH pushes +224%</span>'
             in html_text)
     assert "building grew faster" not in html_text                   # mockup A: numbers, no phrase
     assert "bvb-no" not in html_text                                 # no number badges
@@ -867,7 +867,7 @@ def test_finding_cell_has_name_lines_and_numbers():
 def test_finding_numbers_match_the_tiles_and_text_is_escaped():
     from app.view import finding_html
     big = finding_html(finding(label="<i>A</i>", build=12.346))
-    assert "Build +1,235%" in big                                    # the tile's format, not "> +999%"
+    assert "GH pushes +1,235%" in big                                    # the tile's format, not "> +999%"
     assert "<i>A</i>" not in big and "&lt;i&gt;A&lt;/i&gt;" in big
 
 
@@ -905,7 +905,7 @@ def test_stuck_tile_has_one_line_notes():
 def test_tile_label_is_the_plain_label_and_flags_render_as_quiet_tags():
     from app.view import flags_html, tile_label
     tile = tiles(replace(BASE, hn_start_stories=5))[0]
-    assert tile.flags == ("Thin data",) and tile_label(tile) == "Hacker News growth"
+    assert tile.flags == ("Thin data",) and tile_label(tile) == "Hacker News (HN) stories"
     assert flags_html(tile) == '<div class="bvb-flags"><span class="bvb-flag">Thin data</span></div>'
     assert flags_html(tiles(BASE)[0]) == ""
     assert "&lt;b&gt;" in flags_html(replace(tile, flags=("<b>",)))
@@ -936,3 +936,11 @@ def test_suggestion_header_escapes_the_topic_and_counts_terms():
     assert suggestion_header("c*", 1) == (r"**Claude suggested 1 term for *c\**.** We counted "
                                           "each one in our data. Untick any that don't fit.")
     assert "6 terms" in suggestion_header("rust", 6)
+
+
+def test_an_old_category_name_maps_to_its_new_one():
+    from app.view import renamed_category
+    from pipeline.categories import CATEGORIES
+    assert renamed_category("Robotics & Physical Operations") == "Robotics & Autonomy"
+    assert "Robotics & Autonomy" in [name for name, _ in CATEGORIES]
+    assert renamed_category("Databases") is None and renamed_category(None) is None

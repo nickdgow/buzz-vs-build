@@ -26,7 +26,7 @@ GH_TOTALS_SCHEMA = "month DATE, pushes BIGINT, prs BIGINT, active_repos BIGINT"
 DATA_ERROR = "The data files can't be read right now. Try again, or rebuild them."
 
 
-TILES = ["Hacker News growth", "GitHub growth", "Talk vs. building", "Repos that stuck"]   # Dec 17: one row of four
+TILES = ["Hacker News (HN) stories", "GitHub (GH) pushes", "Talk vs. building", "Repo retention"]   # Dec 17: one row of four
 
 
 def base_label(metric) -> str:
@@ -285,10 +285,10 @@ def test_repos_that_stuck_says_too_early_or_too_few(sample_app):
     at = sample_app.run()
     set_range(at, JAN, JUN)                          # 2020 only: no full start year yet
     at.text_input[0].input("ros").run()
-    stuck = next(m for m in at.metric if base_label(m) == "Repos that stuck")
+    stuck = next(m for m in at.metric if base_label(m) == "Repo retention")
     assert stuck.value == "Too early"
     set_range(at, date(2019, 11, 1), JUN)            # 2019: one new repo, under 50
-    stuck = next(m for m in at.metric if base_label(m) == "Repos that stuck")
+    stuck = next(m for m in at.metric if base_label(m) == "Repo retention")
     assert stuck.value == "—"
 
 
@@ -593,7 +593,7 @@ def test_our_data_tab_explains_the_sources(sample_app):
     assert [t.value for t in at.title] == ["Our data"]
     text = " ".join(md.value for md in at.markdown)
     for phrase in ("GH Archive", "Algolia", "Jan 2015 – May 2026", "Why GitHub data ends in May 2026",
-                   "No IP addresses", "Repos that stuck", "87 everyday tech",
+                   "No IP addresses", "Repo retention", "87 everyday tech",
                    "12-month change", "outpacing", "Thin data", "New this year"):
         assert phrase in text, phrase
 
@@ -746,12 +746,12 @@ def test_quiet_search_shows_building_only_view(quiet_app):
     captions = [c.value for c in at.caption]
     assert ("Too little Hacker News talk to compare (6 stories in this range), so this topic is "
             "rated on GitHub building.") in captions
-    gh_tile = next(m for m in at.metric if base_label(m) == "GitHub growth")
+    gh_tile = next(m for m in at.metric if base_label(m) == "GitHub (GH) pushes")
     # Direction A (Dec 18): a one-line note under the number, the full caption on hover.
     assert "Typical topic, same dates: +95%" in captions
     assert gh_tile.proto.help.endswith("Typical topic, same dates: +95%.")
-    assert [base_label(m) for m in at.metric] == ["GitHub growth", "Active repos",
-                                                  "Hacker News stories", "Repos that stuck"]
+    assert [base_label(m) for m in at.metric] == ["GitHub (GH) pushes", "Active repos",
+                                                  "Hacker News (HN) stories", "Repo retention"]
     assert [m.value for m in at.metric][2] == "6" and [m.value for m in at.metric][1] == "35 → 35"
     assert RATIO_TITLE not in [md.value for md in at.markdown]
 
@@ -977,11 +977,12 @@ def test_home_search_opens_the_topic_page_with_its_address(sample_app):
     assert not at.get("button_group")                              # the chips are gone
 
 
-def test_compare_with_an_empty_box_asks_for_a_topic(sample_app):
+def test_compare_with_an_empty_box_does_nothing(sample_app):
+    # Dec 20: no "Type a technology first." note; it could surface later on a topic page.
     at = sample_app.run()
     at.button(key="compare_home_terms").click().run()
     assert not at.query_params.get("q")
-    assert any(c.value == "Type a technology first." for c in at.caption)
+    assert not any("Type a technology" in c.value for c in at.caption)
 
 
 def test_topic_title_is_the_first_term(sample_app):
@@ -1155,7 +1156,7 @@ def test_a_tile_opens_its_table_in_strength_order(table_app):
 
 def test_sorting_a_table(table_app):
     at = open_page(table_app, "categories", cat="Data & databases")
-    at.segmented_control(key="table_sort").set_value("Talk").run()
+    at.segmented_control(key="table_sort").set_value("HN stories").run()
     page = html_text(at)
     assert page.index(">Thin<") < page.index("Mild") < page.index("Strong")
 
@@ -1348,7 +1349,7 @@ def test_home_shows_four_findings_with_talk_and_build(findings_app):
         "find_open_0", "find_open_1", "find_open_2", "find_open_3"]
     names = [page.index(f'bvb-fcell-name">{n}<') for n in ("ROS", "SLAM", "Nav", "Lidar")]
     assert names == sorted(names)
-    assert ('<span class="bvb-talk">Talk −42%</span><span class="bvb-build">Build +224%</span>'
+    assert ('<span class="bvb-talk">HN stories −42%</span><span class="bvb-build">GH pushes +224%</span>'
             in page)
     assert 'class="bvb-no"' not in page and "Typical topic, same months" not in page
 
@@ -1426,3 +1427,4 @@ def test_charts_tag_their_lines_for_the_on_line_hover(sample_app):
         tagged = [t for t in spec["data"] if t.get("hoverinfo") != "skip"]
         assert tagged and all(t["hoverinfo"] == "none" and "customdata" in t for t in tagged)
         assert spec["layout"]["hovermode"] == "x"
+

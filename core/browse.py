@@ -122,17 +122,17 @@ def all_topics(browse: Browse) -> list[TopicRow]:
     return _movers(browse.rows)
 
 
-SORTS = ("Biggest movers", "Talk", "Building", "Stories")
+SORTS = ("Biggest movers", "HN stories", "GH pushes", "Story count")   # Dec 20 labels
 
 
 def sort_rows(rows, how: str) -> list[TopicRow]:
     """A table's rows in one of SORTS' orders. Quiet talk and missing changes go last."""
     movers = _movers(rows)
-    if how == "Talk":
+    if how == "HN stories":
         return sorted(movers, key=lambda r: (r.quiet or r.talk is None, -(r.talk or 0.0)))
-    if how == "Building":
+    if how == "GH pushes":
         return sorted(movers, key=lambda r: (r.build is None, -(r.build or 0.0)))
-    if how == "Stories":
+    if how == "Story count":
         return sorted(movers, key=lambda r: -r.stories_12m)
     return movers
 

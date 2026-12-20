@@ -24,8 +24,8 @@ GRID_COLUMNS = 3
 def tagline_html() -> str:
     """Home's channel line, the question, and the one-sentence explainer (Dec 17)."""
     return ('<div class="bvb-home-hero"><div class="bvb-channels">'
-            '<span class="bvb-ch bvb-ch-talk">Hacker News stories</span>'
-            '<span class="bvb-ch bvb-ch-build">GitHub pushes</span></div>'
+            f'<span class="bvb-ch bvb-ch-talk">{view.LEGEND[view.HN]}</span>'
+            f'<span class="bvb-ch bvb-ch-build">{view.LEGEND[view.GH]}</span></div>'
             f'<h1 class="bvb-tagline">{TAGLINE}</h1><p class="bvb-lede">{LEDE}</p></div>')
 
 
@@ -53,14 +53,14 @@ def all_topics_tile_html(count: int) -> str:
     """The grid's last tile: every topic in one table."""
     return (f'<div class="bvb-card bvb-ctile bvb-ctile-all"><div class="bvb-ctile-name">'
             f'Browse all {count} topics →</div><div class="bvb-ctile-count">'
-            "One table, sortable by talk, building, or stories.</div></div>")
+            "One table, sortable by HN stories, GH pushes, or story count.</div></div>")
 
 
 def head_html() -> str:
     """The table's column names."""
-    cells = ("Topic", "2 years", "Talk", "Building", "Signal")
+    cells = ("Topic", "2 years", "HN stories", "GH pushes", "Signal")
     return ('<div class="bvb-row bvb-row-head">' + "".join(f"<span>{c}</span>" for c in cells)
-            + '<span class="bvb-row-stories">Stories</span></div>')
+            + '<span class="bvb-row-stories">Story count</span></div>')
 
 
 def row_html(row: TopicRow, show_category: bool = False) -> str:

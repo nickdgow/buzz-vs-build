@@ -317,13 +317,13 @@ def tiles(result: SearchResult, typical: float | None = None) -> tuple[Tile, Til
         name = escape_markdown(result.top_repos[0].name)     # st.caption renders Markdown
         gh_caption += f" One repo, {name}, holds {share:.0%} of matched pushes."
     return (
-        Tile("Hacker News growth", format_growth(result.hn_growth),
+        Tile(LEGEND[HN], format_growth(result.hn_growth),
              f"Share of all HN stories: {format_share(first.hn_avg)} → "
              f"{format_share(last.hn_avg)} ({span}). "
              + counts_sentence(result.hn_start_stories, result.hn_end_stories, "stories"),
              (THIN,) if hn_thin else (),
              counts_note(result.hn_start_stories, result.hn_end_stories, "stories")),
-        Tile("GitHub growth", format_growth(result.gh_growth), gh_caption, gh_flags,
+        Tile(LEGEND[GH], format_growth(result.gh_growth), gh_caption, gh_flags,
              counts_note(result.gh_start_repos, result.gh_end_repos, "repos")),
         Tile("Talk vs. building", format_ratio(result.signal_to_code_now),
              talk_vs_building(result.signal_to_code_now, typical),
@@ -356,7 +356,7 @@ first month to the last.
 because GitHub keeps filling with repos whose names mention no technology, so
 compare it with the typical topic for the same dates (shown on the tile), not with 1.
 
-**Repos that stuck.** Of the repos that started on your topic each year (a repo's first
+**Repo retention.** Of the repos that started on your topic each year (a repo's first
 month with pushes, from 2016), the share that pushed again 12 to 23 months later, beside
 the typical topic's share for the same year. Start years from 2024 are too recent to
 judge, and a year needs 50 new repos.
@@ -455,7 +455,7 @@ included.
   talk grew faster than building. It often sits above 1 for every topic, because
   GitHub keeps filling with projects whose names mention no technology, so compare
   it with the typical topic shown on the tile, not with 1.
-- **Repos that stuck.** A repo starts in its first month with pushes (from 2016; our
+- **Repo retention.** A repo starts in its first month with pushes (from 2016; our
   GitHub data begins in 2013, so it's new) and is still active if it pushed again
   12 to 23 months later. The tile shows that share for each start year in your range, beside
   the typical topic's. Years from 2024 are too recent to judge, a year needs 50 new
@@ -558,7 +558,7 @@ def lead_segments(months: list, talk: list[float], build: list[float]
     return [tuple(piece) for piece in pieces]
 
 
-GROWTH_SIDES = {"Hacker News growth": "talk", "GitHub growth": "build"}
+GROWTH_SIDES = {LEGEND[HN]: "talk", LEGEND[GH]: "build"}
 
 
 def tile_key(tile: Tile, position: int) -> str:
@@ -764,7 +764,7 @@ def building_only_tiles(result: SearchResult,
     repos = Tile("Active repos", f"{result.gh_start_repos:,} → {result.gh_end_repos:,}",
                  "Repos with pushes in the first 3 months and the last 3.",
                  note="Pushing in the first and last 3 months")
-    stories = Tile("Hacker News stories", f"{range_stories(result):,}",
+    stories = Tile(LEGEND[HN], f"{range_stories(result):,}",
                    "Matched stories in this range: too few to compare with building, "
                    "so this topic is rated on GitHub building.", (THIN,),
                    "Too few to compare with building")
@@ -861,6 +861,15 @@ ASSIST_STEPS = ("Step 1 of 3 · Asking Claude for search terms…",
                 "Step 3 of 3 · Checking when each term came into use…")
 EXCLUDE_LINE = "Optional: tick a word to leave out every match that contains it."
 OFFER_BUTTON = "Try suggested terms"
+
+# Categories renamed since launch, old name → new (Dec 20), so shared links keep working.
+RENAMED_CATEGORIES = {"Robotics & Physical Operations": "Robotics & Autonomy"}
+
+
+def renamed_category(cat: str | None) -> str | None:
+    """The new name for a category link that uses an old one, else None."""
+    return RENAMED_CATEGORIES.get(cat) if cat else None
+
 
 ASSIST_EMPTY = "Type a topic first, then ask for suggestions."
 ASSIST_FAILED = "Suggestions aren't available right now. Search still works as usual."
@@ -993,7 +1002,7 @@ def start_label(month: date) -> str:
 
 # Repos that stuck (docs/specs/2026-12-11-repos-that-stuck-design.md): the tile beside
 # the growth tiles. A column per start year in the range, the newest judged one as the number.
-STUCK_LABEL = "Repos that stuck"
+STUCK_LABEL = "Repo retention"
 STUCK_SCALE = 0.6           # the columns' fixed top, so heights compare across topics
 SHORT_YEARS = 7             # more columns than this: '16-style year labels
 
@@ -1168,5 +1177,5 @@ def finding_html(finding: Finding) -> str:
     lines = sparkline_img(row.talk_series, row.build_series, 140, 30, row.label,
                           css_class="bvb-fcell-spark")
     return (f'<div class="bvb-fcell"><div class="bvb-fcell-name">{html.escape(row.label)}</div>'
-            f'{lines}<div class="bvb-fcell-vals"><span class="bvb-talk">Talk {format_growth(row.talk)}'
-            f'</span><span class="bvb-build">Build {format_growth(row.build)}</span></div></div>')
+            f'{lines}<div class="bvb-fcell-vals"><span class="bvb-talk">HN stories {format_growth(row.talk)}'
+            f'</span><span class="bvb-build">GH pushes {format_growth(row.build)}</span></div></div>')

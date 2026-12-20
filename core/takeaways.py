@@ -27,6 +27,7 @@ HN, GH = "Hacker News", "GitHub"
 WHO_TOP = 6                  # repos named in "Who's building with it" (and "the top six")
 STEADY = 5                   # a change under 5% either way "held about steady"
 PATTERN_TAIL = "for 9 in 10 everyday tech topics"
+RETENTION = {"bigger": "higher", "smaller": "lower"}   # Repo retention (Dec 20)
 STABLE_ENDS = 3              # the end month and the two before it
 SIDE_WORD = {"talk": "talk", "build": "building"}
 NUMBER_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
@@ -40,7 +41,7 @@ RECENT = 3                   # no peak callout in the last 3 months
 MAX_CALLOUTS = 3
 NEUTRAL_TITLE = "Hacker News talk vs. GitHub building"
 BUILDING_TITLE = "GitHub building"           # the building-only chart's neutral title
-STICK_NEUTRAL = "Repos that stuck, by start year"
+STICK_NEUTRAL = "Repo retention, by start year"
 WHO_NEUTRAL = "Who's building with it"
 LINE_WORD = {HN: "talk", GH: "building"}
 
@@ -435,7 +436,7 @@ def stick_takeaway(result: SearchResult, reference: Reference | None,
         pieces.append((f" (typical topic: {stick.typical:.0%})", None))
     pieces.append((".", None))
     if stick.size:
-        pieces.append((f" A {stick.size} share stuck than {PATTERN_TAIL}.", None))
+        pieces.append((f" Retention was {RETENTION[stick.size]} than {PATTERN_TAIL}.", None))
     return tuple(pieces)
 
 
@@ -550,7 +551,7 @@ def stick_title(result: SearchResult, reference: Reference | None, last_judged: 
     stick = _stick(result, reference, last_judged, building)
     if stick is None or stick.size is None:
         return STICK_NEUTRAL
-    return f"A {stick.size} share of its repos stuck than {PATTERN_TAIL}"
+    return f"{RETENTION[stick.size].capitalize()} repo retention than {PATTERN_TAIL}"
 
 
 def who_title(result: SearchResult) -> str:

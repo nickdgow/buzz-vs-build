@@ -23,7 +23,7 @@ STORY_SCHEMA = ("id BIGINT, title VARCHAR, author VARCHAR, created_at TIMESTAMP,
                 "points INTEGER, num_comments INTEGER, month DATE")
 REPO_MONTH_SCHEMA = ("repo_id BIGINT, repo_name VARCHAR, month DATE, pushes BIGINT, "
                      "prs BIGINT, contributors BIGINT")
-NAMES = ["Chips & Accelerators", "Industrial & IoT", "Robotics & Physical Operations",
+NAMES = ["Chips & Accelerators", "Industrial & IoT", "Robotics & Autonomy",
          "Cloud & Infrastructure", "Databases", "Data & Analytics", "APIs & Integration",
          "AI & Machine Learning", "Languages & Runtimes", "App Frameworks",
          "Developer Tools & DevOps", "Security & Identity", "Blockchain & Digital Assets"]
@@ -285,11 +285,11 @@ def test_sort_rows_orders():
             replace(ranked("q", "A", 3.0, 0.1, stories=50), quiet=True),
             replace(ranked("n", "A", None, 0.3, stories=5), signal="New this year")]
     labels = lambda how: [r.label for r in sort_rows(rows, how)]
-    assert SORTS == ("Biggest movers", "Talk", "Building", "Stories")
+    assert SORTS == ("Biggest movers", "HN stories", "GH pushes", "Story count")
     assert labels("Biggest movers") == ["b", "a", "q", "n"]
-    assert labels("Talk") == ["a", "b", "q", "n"]              # quiet and missing talk go last
-    assert labels("Building") == ["b", "n", "q", "a"]
-    assert labels("Stories") == ["b", "q", "a", "n"]
+    assert labels("HN stories") == ["a", "b", "q", "n"]              # quiet and missing talk go last
+    assert labels("GH pushes") == ["b", "n", "q", "a"]
+    assert labels("Story count") == ["b", "q", "a", "n"]
 
 
 def test_all_topics_spans_categories():

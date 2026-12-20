@@ -41,7 +41,7 @@ CATEGORIES: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("Home Assistant", "home assistant, homeassistant"),
         ("3D printing", "3d printing, 3d printer"),
     )),
-    ("Robotics & Physical Operations", (
+    ("Robotics & Autonomy", (
         ("Robotics", "robotics, robot, robots"),
         ("Humanoid robots", "humanoid"),
         ("ROS 2", "ros2, ros 2"),

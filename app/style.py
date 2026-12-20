@@ -263,14 +263,17 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
 /* Categories grid: a tile per category, the whole tile clickable (bvbtap-cat-*). */
 .bvb-ctile {{ padding: 14px 16px; height: 100%; display: flex; flex-direction: column; }}
 .bvb-ctile-head {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }}
+/* Dec 20: every name keeps room for two lines and the gap line sits at the foot, so all
+   tiles are one height at any width (a row still stretches to a rare third line). */
 .bvb-ctile-name {{ font: 750 1.05rem/1.25 {DISPLAY}; font-variation-settings: "wdth" 112;
-  color: var(--bvb-ink); }}
+  color: var(--bvb-ink); min-height: 2.5em; }}
+.bvb-ctile-all .bvb-ctile-name {{ min-height: 0; }}
 .bvb-ctile-count {{ font: 500 11px/1.4 {MONO}; letter-spacing: .04em; text-transform: uppercase;
   color: var(--bvb-muted); margin-top: 4px; }}
 .bvb-ctile-spark {{ width: 96px; height: 36px; flex: none; display: block; }}
 .bvb-ctile-gap {{ margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--bvb-line);
   font: 400 .85rem/1.45 {TEXT}; color: var(--bvb-ink); }}
-.bvb-ctile-head + .bvb-ctile-gap {{ margin-top: .8rem; }}
+.bvb-ctile-head {{ margin-bottom: .8rem; }}
 .bvb-ctile-all {{ border-style: dashed; justify-content: center; }}
 .bvb-ctile-all .bvb-ctile-name {{ color: var(--bvb-build-text); }}
 @media (min-width: 641px) {{
@@ -278,7 +281,18 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
   .st-key-bvb-grid [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {{ height: 100%; }}
   .st-key-bvb-grid [data-testid="stColumn"] [data-testid="stLayoutWrapper"],
   .st-key-bvb-grid [class*="st-key-bvbtap-cat"] {{ flex: 1 1 auto; }}
-  .st-key-bvb-grid [class*="st-key-bvbtap-cat"] .stHtml {{ height: 100%; }}
+  .st-key-bvb-grid [class*="st-key-bvbtap-cat"] [data-testid="stElementContainer"]:has(> .stHtml) {{
+    flex: 1 1 auto; display: flex; flex-direction: column; }}      /* Dec 20: the tile fills its row */
+  .st-key-bvb-grid [class*="st-key-bvbtap-cat"] .stHtml {{ flex: 1 1 auto; height: auto; }}
+}}
+/* Dec 20: on narrower windows the mini chart goes under the name, so every name has the
+   tile's full width and stays within its two lines. */
+@media (min-width: 641px) and (max-width: 1149px) {{
+  .bvb-ctile-head {{ flex-direction: column; gap: 8px; }}
+}}
+/* Below 1200px a "Biggest gap" line can wrap, so it too keeps room for two lines. */
+@media (min-width: 641px) and (max-width: 1199px) {{
+  .bvb-ctile-gap {{ min-height: calc(2.9em + .6rem + 1px); box-sizing: border-box; }}
 }}
 
 /* The topic page's header (Nov 10): back line, name and "?", terms chip and range. */
