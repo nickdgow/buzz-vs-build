@@ -165,8 +165,11 @@ html[data-bvb-scheme="dark"] :is([data-testid="stPopoverBody"], [data-testid="st
   border-radius: 0; }}
 .st-key-back_home button {{ padding-left: 0; color: var(--bvb-muted); }}
 
+/* Every page starts 20px under the 60px header bar (Streamlit leaves 128px, Dec 20). */
+[data-testid="stMainBlockContainer"] {{ padding-top: 5rem; }}
+
 /* Home (Dec 17): a channel line, a wide question, one sentence, the bar; left-aligned. */
-.st-key-bvb-home {{ max-width: 45rem; margin: 0 auto; padding-top: 7vh; }}
+.st-key-bvb-home {{ max-width: 45rem; margin: 0 auto; padding-top: 2vh; }}
 .bvb-home-hero {{ text-align: left; }}
 .bvb-channels {{ display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; margin: 0 0 1.1rem;
   font: 500 11.5px/1.3 {MONO}; letter-spacing: .04em; text-transform: uppercase; color: var(--bvb-muted); }}
