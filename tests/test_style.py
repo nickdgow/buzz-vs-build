@@ -404,3 +404,14 @@ def test_stylesheet_has_no_tag_like_text():
     from app.style import CSS
     body = CSS.removeprefix("<style>").removesuffix("</style>")
     assert not re.findall(r"<[a-zA-Z/!]", body)
+
+
+def test_logo_squares_are_the_same_size_side_by_side():
+    # Dec 20: the purple square used to overlap the orange one, so orange looked smaller.
+    import re
+    from pathlib import Path
+    svg = Path(__file__).resolve().parents[1].joinpath("app", "static", "logo.svg").read_text()
+    (x1, y1, w1, h1), (x2, y2, w2, h2) = [tuple(float(v) for v in m) for m in re.findall(
+        r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"', svg)]
+    assert w1 == h1 == w2 == h2 and y1 == y2          # two equal squares on one line
+    assert x2 >= x1 + w1                              # side by side, no overlap
