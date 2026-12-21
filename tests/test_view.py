@@ -944,3 +944,22 @@ def test_an_old_category_name_maps_to_its_new_one():
     assert renamed_category("Robotics & Physical Operations") == "Robotics & Autonomy"
     assert "Robotics & Autonomy" in [name for name, _ in CATEGORIES]
     assert renamed_category("Databases") is None and renamed_category(None) is None
+
+
+def test_our_data_explains_how_its_built():
+    from app.view import our_data_text
+    text = our_data_text(87)
+    built = text[text.index("### How it's built"):text.index("### Privacy")]
+    assert "https://github.com/nickdgow/buzz-vs-build" in built
+    for part in ("Data pipeline", "Search engine", "Data quality", "Measurement",
+                 "AI where it helps", "Shipping"):
+        assert part in built
+    assert "87 everyday tech topics" in built              # the baseline count follows the data
+    assert "never from AI" in built
+
+
+def test_our_data_dollar_amounts_are_not_read_as_math():
+    # Streamlit reads text between two bare "$" signs as a formula.
+    import re
+    from app.view import our_data_text
+    assert not re.search(r"(?<!\\)\$\d", our_data_text(87))

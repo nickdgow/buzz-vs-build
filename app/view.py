@@ -529,6 +529,41 @@ growing over that time, so this is a gap in the recording, not a real decline. O
 projects drop out for the numbers to be trusted. Later months need another source
 for GitHub activity.
 
+### How it's built
+
+Buzz vs. Build is a small data product, built end to end: from raw public data,
+through its own search engine, to this site. The code is public on
+[GitHub](https://github.com/nickdgow/buzz-vs-build).
+
+- **Data pipeline.** Every Hacker News story since 2006 comes from the Algolia HN
+  Search API, loaded month by month with retries, so a failed month picks up where it
+  stopped. GitHub activity since 2013 comes from GH Archive, in Google BigQuery.
+- **One build instead of a bill per question.** The original analysis searched GH
+  Archive directly, at \\$50–165 a question. Instead, one export for about \\$4.50
+  condensed the GitHub record into a compact monthly index: about 90 million
+  project-months in 1.8 GB. Every BigQuery query is priced with a dry run first and
+  has a hard spending cap.
+- **Search engine.** One set of matching rules for both sources finds whole words in
+  story titles and repo names, turns counts into monthly shares, and returns every
+  chart's numbers. It runs on DuckDB, an embedded analytics database, straight from
+  compressed files on this site's server, so a search costs nothing to run. What you
+  type reaches the database only as a query parameter, never as code.
+- **Data quality.** Bots, test systems, and repo farms (about 800,000 repos) are
+  removed before anything is counted. Every data build carries an ID, so the site
+  never mixes files from different builds.
+- **Measurement.** Each topic is compared with {market_terms} everyday tech topics
+  over the same dates. A chart title names a pattern only when the data is solid and
+  the pattern still holds if the range ends a month or two earlier.
+- **AI where it helps, not where it decides.** Claude, Anthropic's AI model, suggests
+  search terms, and each one is counted in our data before you see it. It also writes
+  the topic overviews, which are cached and capped per day and per visitor. The
+  numbers, chart titles, and findings come from fixed rules, never from AI.
+- **Charts and design.** Interactive Plotly charts with a custom hover layer, in one
+  visual system across the site, in light and dark mode.
+- **Shipping.** More than 650 automated tests check the search, the numbers, and the
+  pages before every change. The site runs in Docker on an AWS Lightsail server, with
+  Caddy for HTTPS, and a search log with no personal data shows what visitors look for.
+
 ### Privacy
 
 Searches are logged (the words, dates, and settings, with the time to the minute)
