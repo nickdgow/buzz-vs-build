@@ -27,7 +27,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
-from app import landing, owner, searchlog, style, view
+from app import landing, owner, searchlog, slots, style, view
 from core.browse import (SORTS, Browse, TopicRow, all_topics, browse_stamp, category_tiles,
                          home_findings, load_browse, sort_rows)
 from core import assist, overview
@@ -106,7 +106,7 @@ def cached_search(terms: str, start: date, end: date, include_automated: bool, f
                   builds: tuple[tuple[str, str], ...]) -> SearchResult:
     """search() on its own cursor. `builds` is unused here; it keys the cache, so a
     data rebuild never serves a stale result (search spec carry-over)."""
-    with connection(folder).cursor() as cur:
+    with slots.search_slot(), connection(folder).cursor() as cur:
         return search(terms, start, end, con=cur, include_automated=include_automated)
 
 
@@ -889,7 +889,7 @@ def show_suggestions(topic: str, start: date, end: date, folder: str,
 def cached_history(terms: tuple[str, ...], folder: str, builds: tuple[tuple[str, str], ...]
                    ) -> dict[str, tuple[date | None, date | None]]:
     """term_history on its own cursor; `builds` keys the cache like cached_search."""
-    with connection(folder).cursor() as cur:
+    with slots.search_slot(), connection(folder).cursor() as cur:
         return term_history(cur, list(terms))
 
 
@@ -897,7 +897,7 @@ def cached_history(terms: tuple[str, ...], folder: str, builds: tuple[tuple[str,
 def cached_counts(terms: tuple[str, ...], start: date, end: date, folder: str,
                   builds: tuple[tuple[str, str], ...]) -> dict[str, tuple[int, int]]:
     """term_counts on its own cursor; `builds` keys the cache like cached_search."""
-    with connection(folder).cursor() as cur:
+    with slots.search_slot(), connection(folder).cursor() as cur:
         return term_counts(cur, list(terms), start, end)
 
 

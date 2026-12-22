@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from app import view
+from app import slots, view
 from core.metrics import month_range
 from pipeline.build_gh_names import build_names
 from pipeline.hn_combine import CLEAN_TITLE
@@ -1428,3 +1428,29 @@ def test_charts_tag_their_lines_for_the_on_line_hover(sample_app):
         assert tagged and all(t["hoverinfo"] == "none" and "customdata" in t for t in tagged)
         assert spec["layout"]["hovermode"] == "x"
 
+
+def test_only_new_searches_wait_for_a_slot(sample_app, monkeypatch):
+    """A new search takes a slot; the same search again is cached and takes none."""
+    taken, real = [], slots.search_slot
+    monkeypatch.setattr(slots, "search_slot", lambda: taken.append(1) or real())
+    at = sample_app.run()
+    set_range(at, JAN, JUN)
+    at.text_input[0].input("ros").run()
+    assert not at.exception and at.metric
+    first = len(taken)
+    assert first >= 1
+    at.run()
+    assert len(taken) == first
+
+
+def test_suggested_terms_are_counted_in_a_slot(assist_app, monkeypatch):
+    """Counting the terms and checking their years each read the data files."""
+    at, _ = assist_app
+    at.run()
+    taken, real = [], slots.search_slot
+    monkeypatch.setattr(slots, "search_slot", lambda: taken.append(1) or real())
+    at.text_input[0].input("robots that see").run()
+    before = len(taken)
+    at.button(key="suggest").click().run()
+    assert not at.exception
+    assert len(taken) == before + 2
