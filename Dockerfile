@@ -23,5 +23,7 @@ USER appuser
 EXPOSE 8501
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"
+# No file watcher: it rescans the code for every new visitor, which only helps while
+# editing. Without it, 25 visitors at once drew Home about 5x faster (Dec 21).
 CMD ["python", "-m", "streamlit", "run", "app/streamlit_app.py", \
-     "--server.port=8501", "--server.address=0.0.0.0"]
+     "--server.port=8501", "--server.address=0.0.0.0", "--server.fileWatcherType=none"]
