@@ -47,6 +47,20 @@ cut the name match to about 2 s with identical results (not built yet).
 Decision: launch anyway, with the Try chips warmed at start-up and an honest
 "about 15 seconds" message, then speed up the search as the next task.
 
+**Burst test on the live site (Dec 21):** simulated visitors opening pages at the
+same moment. Before the changes: Home took 1.6 s for 1 visitor, 8 s for 10 and
+18 s for 25; three new searches at once took 29–32 s, with app memory peaking at
+911 MB. Nothing failed. Two changes followed:
+- The Docker image turns off Streamlit's file watcher, which rescans the code for
+  every new visitor. On the laptop, 25 visitors at once went from 5 s to 1 s.
+- At most two new searches run at once (`app/slots.py`); the rest wait their turn.
+
+After, on the live site: Home took 0.8 s for 1 visitor, 2 s for 10, 3–4 s for 25
+and 9 s for 50. New searches didn't get faster: one alone took 10–12 s, three at
+once 28–34 s (57–60 s in one run, while the server was short of memory and disk).
+Two together take about 27 s, longer than one after the other, so a limit of one
+may be better still (not tried yet).
+
 ## First-time setup
 
 ### 1. Create the server (Lightsail console)
